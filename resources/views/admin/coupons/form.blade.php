@@ -1,0 +1,66 @@
+@extends('admin.layout')
+@section('title', $coupon->exists ? __('Edit coupon') : __('New coupon'))
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs"><a href="{{ route('admin.coupons.index') }}">{{ __('Coupons') }}</a> / {{ $coupon->exists ? $coupon->code : __('New') }}</div>
+        <h1>{{ $coupon->exists ? $coupon->code : __('New coupon') }}</h1>
+    </div>
+    @if($coupon->exists)
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+    @endif
+</div>
+<div class="card" style="max-width:680px">
+<form method="POST" action="{{ $coupon->exists ? route('admin.coupons.update', $coupon) : route('admin.coupons.store') }}">
+    @csrf @if($coupon->exists) @method('PUT') @endif
+    <div class="grid3">
+        <div><label>{{ __('Code') }}</label><input name="code" class="mono" style="text-transform:uppercase" value="{{ old('code', $coupon->code) }}" required></div>
+        <div><label>{{ __('Type') }}</label><select name="type"><option value="percent" @selected(old('type', $coupon->type) === 'percent')>{{ __('Percent %') }}</option><option value="fixed" @selected(old('type', $coupon->type) === 'fixed')>{{ __('Fixed amount') }}</option></select></div>
+        <div><label>{{ __('Value') }}</label><input name="value" type="number" step="0.01" value="{{ old('value', $coupon->value) }}" required></div>
+    </div>
+    <div class="grid2">
+        <div><label>{{ __('Scope') }}</label><select name="scope" id="coupon-scope"><option value="all" @selected(old('scope', $coupon->scope) === 'all')>{{ __('All products') }}</option><option value="product" @selected(old('scope', $coupon->scope) === 'product')>{{ __('One product') }}</option></select></div>
+        <div id="coupon-product-wrap">
+            <label>{{ __('Product') }}</label>
+            <select name="product_id" id="coupon-product">
+                <option value="">— {{ __('Select') }} —</option>
+                @foreach($products as $p)
+                    <option value="{{ $p->id }}" @selected((string) old('product_id', $coupon->product_id ?? '') === (string) $p->id)>#{{ $p->id }} — {{ $p->name() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div id="coupon-extra-wrap">
+            <label>{{ __('Extra products') }}</label>
+            <select name="extra_product_ids[]" multiple size="5">
+                @foreach($products as $p)
+                    <option value="{{ $p->id }}" @selected(in_array((string) $p->id, old('extra_product_ids', $extraProductIds ?? []), true))>#{{ $p->id }} — {{ $p->name() }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div><label>{{ __('Max uses') }}</label><input name="max_uses" type="number" value="{{ old('max_uses', $coupon->max_uses) }}"></div>
+        <div><label>{{ __('Max uses per user') }}</label><input name="max_uses_per_user" type="number" min="1" value="{{ old('max_uses_per_user', $coupon->max_uses_per_user) }}"></div>
+        <div><label>{{ __('Min total') }}</label><input name="min_total" type="number" step="0.01" value="{{ old('min_total', $coupon->min_total) }}"></div>
+        <div><label>{{ __('Starts at') }}</label><input name="starts_at" type="date" value="{{ old('starts_at', $coupon->starts_at?->format('Y-m-d')) }}"></div>
+        <div><label>{{ __('Expires at') }}</label><input name="expires_at" type="date" value="{{ old('expires_at', $coupon->expires_at?->format('Y-m-d')) }}"></div>
+    </div>
+    <label><input type="checkbox" name="active" value="1" @checked(old('active', $coupon->active ?? true))> {{ __('Active') }}</label>
+    <label><input type="checkbox" name="recurring" value="1" @checked(old('recurring', $coupon->recurring ?? false))> {{ __('Recurring discount on renewals') }}</label>
+    <br><button class="btn">{{ __('Save coupon') }}</button>
+</form>
+</div>
+<script>
+(function () {
+    var scope = document.getElementById('coupon-scope');
+    var wrap = document.getElementById('coupon-product-wrap');
+    var extra = document.getElementById('coupon-extra-wrap');
+    if (!scope || !wrap) return;
+    function sync() {
+        var show = scope.value === 'product';
+        wrap.style.display = show ? '' : 'none';
+        if (extra) extra.style.display = show ? '' : 'none';
+    }
+    scope.addEventListener('change', sync);
+    sync();
+})();
+</script>
+@endsection

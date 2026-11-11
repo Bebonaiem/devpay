@@ -1,0 +1,32 @@
+@extends('admin.layout')
+@section('title', $meta['name'])
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs"><a href="{{ route('admin.servers.index') }}">{{ __('Servers') }}</a> / {{ $meta['name'] }}</div>
+        <h1>{{ $meta['name'] }} <small class="mut mono">v{{ $meta['version'] }}</small></h1>
+    </div>
+</div>
+<div class="split">
+<div class="card">
+    <h3>{{ __('Connection') }}</h3>
+    <form method="POST" action="{{ route('admin.servers.update', $slug) }}">
+        @csrf @method('PUT')
+        <label><input type="checkbox" name="enabled" value="1" @checked($meta['enabled'])> {{ __('Enabled') }}</label>
+        @foreach($fields as $field)
+            <label>{{ $field['label'] }}@if(!empty($field['help'])) <small class="mut">({{ $field['help'] }})</small>@endif</label>
+            <input type="{{ $field['type'] === 'password' ? 'password' : 'text' }}" name="{{ $field['name'] }}"
+                value="{{ ($field['type'] ?? '') === 'password' ? '' : old($field['name'], $values[$field['name']] ?? '') }}"
+                placeholder="{{ ($field['type'] ?? '') === 'password' ? __('•••••• (leave blank to keep)') : '' }}">
+        @endforeach
+        <button class="btn">{{ __('Save & test') }}</button>
+    </form>
+</div>
+<aside class="help">
+    <h4>{{ __('Live check') }}</h4>
+    <p>{{ $test ?? __('Not tested.') }}</p>
+    <h4>{{ __('Products use it') }}</h4>
+    <p>{{ __('Once connected, nest / egg / node IDs appear live inside the product form — assign this server to any product.') }}</p>
+</aside>
+</div>
+@endsection

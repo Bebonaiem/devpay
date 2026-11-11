@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\Locales;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
+
+class Product extends Model
+{
+    protected $fillable = [
+        'slug', 'image', 'category_id', 'name', 'description',
+        'server_type', 'settings', 'setup_fee', 'active', 'featured', 'sort',
+    ];
+
+    protected $casts = [
+        'name' => 'array',
+        'description' => 'array',
+        'settings' => 'array',
+        'setup_fee' => 'decimal:2',
+        'active' => 'boolean',
+        'featured' => 'boolean',
+    ];
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ProductPrice::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function services(): HasMany
+    {
+        return $this->hasMany(Service::class);
+    }
+
+    public function configOptions(): BelongsToMany
+    {
+        return $this->belongsToMany(ConfigOption::class, 'config_option_product')
+            ->where('config_options.active', true)
+            ->orderBy('config_options.sort');
+    }
+
+    public function name(?string $locale = null): string
+    {
+        return (string) (Locales::pick($this->name, $locale) ?? '');
+    }
+
+    public function description(?string $locale = null): ?string
+    {
+        return Locales::pick($this->description, $locale);
+    }
+
+    public function priceFor(string $cycle): ?ProductPrice
+    {
+        return $this->prices->firstWhere('cycle', $cycle);
+    }
+
+    /**
+     * Public URL of the product image, or null when none was uploaded.
+     */
+    public function imageUrl(): ?string
+    {
+        if (! $this->image) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->image);
+    }
+}

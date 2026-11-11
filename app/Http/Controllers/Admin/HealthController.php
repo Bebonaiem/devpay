@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use App\Services\Pterodactyl\PterodactylClient;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class HealthController extends Controller
+{
+    public function index()
+    {
+        $checks = [];
+
+        $checks[] = $this->check('Database', function () {
+            DB::select('select 1');
+
+            return true;
+        });
+
+        $checks[] = $this->check('Migrations', function () {
+            $ran = DB::table('migrations')->count();
+            $files = count(glob(database_path('migrations/*.php')));
+
+            return $ran >= $files ?: throw new \RuntimeException("{$ran}/{$files} migrations applied");
+        });
+
+        $checks[] = $this->check('Queue', function () {
+            if (config('queue.default') === 'sync') {
+                return 'sync driver (no worker needed)';
+            }
+
+            $pending = DB::table('jobs')->count();
+            $failed = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
+
+            if ($failed > 0) {
+                throw new \RuntimeException("{$failed} failed jobs need attention");
+            }
+
+            return "{$pending} pending, {$failed} failed";
+        });
+
+        $checks[] = $this->check('Storage', function () {
+            $file = storage_path('app/healthcheck.txt');
+            file_put_contents($file, 'ok');
+            $ok = file_get_contents($file) === 'ok';
+            @unlink($file);
+
+            return $ok ?: throw new \RuntimeException('storage/app is not writable');
+        });
+
+        $checks[] = $this->check('Mail', function () {
+            $driver = Setting::get('mail.driver', config('mail.default'));
+
+            if ($driver === 'log') {
+                return 'log driver (dev only)';
+            }
+
+            return $driver.' driver';
+        });
+
+        $checks[] = $this->check('Pterodactyl panel', function () {
+            if (Setting::get('server.pterodactyl.enabled', '0') !== '1') {
+                return 'integration disabled';
+            }
+
+            (new PterodactylClient)->nodes();
+
+            return true;
+        });
+
+        $checks[] = $this->check('Debug mode', function () {
+            if (app()->environment('production') && config('app.debug')) {
+                throw new \RuntimeException('APP_DEBUG is on in production');
+            }
+
+            return config('app.debug') ? 'on (non-production)' : 'off';
+        });
+
+        $ok = collect($checks)->every(fn ($c) => $c['ok']);
+
+        return view('admin.health.index', compact('checks', 'ok'));
+    }
+
+    /** @return array{name: string, ok: bool, detail: string} */
+    protected function check(string $name, callable $fn): array
+    {
+        try {
+            $detail = $fn();
+
+            return ['name' => $name, 'ok' => true, 'detail' => is_string($detail) ? $detail : 'ok'];
+        } catch (\Throwable $e) {
+            return ['name' => $name, 'ok' => false, 'detail' => $e->getMessage()];
+        }
+    }
+}

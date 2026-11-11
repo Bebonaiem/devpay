@@ -1,0 +1,24 @@
+@extends('admin.layout')
+@section('title', __('Servers'))
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs">Devliopay Ops / {{ __('Extensions') }}</div>
+        <h1>{{ __('Server integrations') }}</h1>
+        <p class="sub">{{ __('Drop a folder into :dir — panels plug in automatically.', ['dir' => 'Servers/']) }}</p>
+    </div>
+</div>
+<div class="card">
+    @foreach($servers as $srv)
+        <div class="ext">
+            <div class="logo">{{ mb_substr($srv['name'], 0, 1) }}</div>
+            <div class="grow">
+                <b>{{ $srv['name'] }} <small class="mut mono">v{{ $srv['version'] }}</small></b>
+                <small>{{ __('by :author', ['author' => $srv['author'] ?: '—']) }} · <code>{{ $srv['slug'] }}</code></small>
+            </div>
+            <span class="badge {{ $srv['enabled'] ? 'active' : 'closed' }}">{{ $srv['enabled'] ? __('enabled') : __('disabled') }}</span>
+            <a class="btn secondary" href="{{ route('admin.servers.edit', $srv['slug']) }}">{{ __('Configure') }}</a>
+        </div>
+    @endforeach
+</div>
+@endsection

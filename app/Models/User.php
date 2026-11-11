@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
+
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
+
+    protected $fillable = [
+        'name', 'first_name', 'last_name', 'email', 'password', 'lang', 'country',
+        'referral_code', 'referred_by', 'ptero_user_id', 'email_verified_at',
+        'balance',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'email_code_expires_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_recovery_codes' => 'array',
+            'password' => 'hashed',
+            'balance' => 'decimal:2',
+        ];
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+    }
+
+    public function logins(): HasMany
+    {
+        return $this->hasMany(Login::class)->latest();
+    }
+
+    public function webhookEndpoints(): HasMany
+    {
+        return $this->hasMany(WebhookEndpoint::class)->latest();
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->email_verified_at !== null;
+    }
+
+    /**
+     * Issue a fresh 6-digit email code (hashed at rest, 15 minutes).
+     * Returns the plain code so it can be emailed.
+     */
+    public function issueVerificationCode(): string
+    {
+        $code = (string) random_int(100000, 999999);
+
+        $this->forceFill([
+            'email_code' => Hash::make($code),
+            'email_code_expires_at' => now()->addMinutes(15),
+        ])->save();
+
+        return $code;
+    }
+
+    public function verificationCodeValid(string $code): bool
+    {
+        if (! $this->email_code || ! $this->email_code_expires_at) {
+            return false;
+        }
+
+        if ($this->email_code_expires_at->isPast()) {
+            return false;
+        }
+
+        return Hash::check($code, $this->email_code);
+    }
+
+    public function markEmailVerified(): void
+    {
+        $this->forceFill([
+            'email_verified_at' => now(),
+            'email_code' => null,
+            'email_code_expires_at' => null,
+        ])->save();
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function services(): HasMany
+    {
+        return $this->hasMany(Service::class);
+    }
+
+    public function walletTransactions(): HasMany
+    {
+        return $this->hasMany(WalletTransaction::class)->latest();
+    }
+
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class)->latest();
+    }
+
+    public function notificationPreferences(): HasMany
+    {
+        return $this->hasMany(NotificationPreference::class);
+    }
+
+    public function savedCart(): HasOne
+    {
+        return $this->hasOne(Cart::class);
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->hasRole(['admin', 'support', 'accountant']);
+    }
+}

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class WebhookEndpoint extends Model
+{
+    public const EVENTS = [
+        'invoice.paid',
+        'invoice.created',
+        'service.created',
+        'service.suspended',
+        'service.unsuspended',
+        'service.terminated',
+        'ticket.created',
+        'ticket.reply',
+    ];
+
+    protected $fillable = [
+        'user_id', 'name', 'url', 'secret', 'events', 'active',
+        'last_status', 'last_delivered_at',
+    ];
+
+    protected $casts = [
+        'events' => 'array',
+        'active' => 'boolean',
+        'last_delivered_at' => 'datetime',
+    ];
+
+    protected $hidden = ['secret'];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}

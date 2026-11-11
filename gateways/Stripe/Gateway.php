@@ -1,0 +1,491 @@
+<?php
+
+namespace Gateways\Stripe;
+
+use App\Contracts\PaymentGateway;
+use App\Models\Currency;
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\BillingService;
+use App\Services\GatewayManager;
+use App\Services\NotificationService;
+use Illuminate\Http\Request;
+use Stripe\Exception\InvalidRequestException;
+use Stripe\StripeClient;
+use Stripe\Webhook;
+
+/**
+ * Stripe gateway: Checkout (one-time) + saved cards for auto-renewal.
+ * Drop-in folder — auto-discovered by GatewayManager.
+ */
+class Gateway implements PaymentGateway
+{
+    /**
+     * Restricted key (rk_...) preferred; legacy secret key (sk_...) still works.
+     * Per Stripe docs, restricted keys are drop-in replacements for secret keys.
+     */
+    protected function apiKey(): ?string
+    {
+        return GatewayManager::config('stripe', 'restricted_key')
+            ?? GatewayManager::config('stripe', 'secret_key');
+    }
+
+    protected function client(): StripeClient
+    {
+        $key = $this->apiKey();
+
+        abort_if(! $key, 422, 'Stripe is not configured.');
+
+        return new StripeClient($key);
+    }
+
+    public static function webhookUrl(): string
+    {
+        return route('webhooks.handle', 'stripe');
+    }
+
+    /** @var array<int, string> */
+    public static function requiredEvents(): array
+    {
+        return ['checkout.session.completed', 'payment_intent.payment_failed', 'charge.refunded'];
+    }
+
+    /**
+     * Verify the restricted key works and carries the permissions we need.
+     * Listing webhook endpoints proves both at once.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function testConnection(): array
+    {
+        if (! $this->apiKey()) {
+            return ['ok' => false, 'message' => 'No restricted key saved yet.'];
+        }
+
+        try {
+            $this->client()->webhookEndpoints->all(['limit' => 1]);
+
+            $key = (string) $this->apiKey();
+            $mode = str_starts_with($key, 'rk_live_') || str_starts_with($key, 'sk_live_') ? 'live' : 'test';
+
+            return ['ok' => true, 'message' => 'Connected. Key is valid (mode: '.$mode.').'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
+        }
+    }
+
+    /**
+     * Stripe only returns an endpoint secret at creation time, so
+     * "auto-generate" = delete any stale endpoint for our URL, then create
+     * a fresh one and store its id + secret automatically.
+     *
+     * Stripe rejects non-public URLs at creation, so on localhost we stop
+     * early with instructions instead of a raw API error.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function autoConfigureWebhook(): array
+    {
+        if (! $this->apiKey()) {
+            return ['ok' => false, 'message' => 'Save a restricted key first.'];
+        }
+
+        $url = self::webhookUrl();
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        if (in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || ! str_starts_with($url, 'https://')) {
+            return ['ok' => false, 'message' => __('Auto-create needs a public HTTPS URL, but the app URL is local (:url) so Stripe refuses it. For local testing run: :cmd — payments still complete through success-page verification.', [
+                'url' => $url,
+                'cmd' => 'stripe listen --forward-to '.$url.' --events checkout.session.completed,charge.refunded',
+            ])];
+        }
+
+        try {
+            $client = $this->client();
+
+            foreach ($client->webhookEndpoints->all(['limit' => 100]) as $existing) {
+                if (($existing->url ?? null) === $url) {
+                    $client->webhookEndpoints->delete($existing->id);
+                }
+            }
+
+            $endpoint = $client->webhookEndpoints->create([
+                'url' => $url,
+                'enabled_events' => self::requiredEvents(),
+                'description' => config('app.name').' billing webhooks (auto-created)',
+            ]);
+
+            GatewayManager::setConfig('stripe', 'webhook_endpoint_id', $endpoint->id);
+            GatewayManager::setConfig('stripe', 'webhook_secret', $endpoint->secret);
+            Setting::flushCache();
+
+            return ['ok' => true, 'message' => 'Webhook created ('.$endpoint->id.') and secret stored automatically.'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
+        }
+    }
+
+    /** @return array{endpoint_id: string|null, secret_set: bool} */
+    public function webhookStatus(): array
+    {
+        return [
+            'endpoint_id' => GatewayManager::config('stripe', 'webhook_endpoint_id'),
+            'secret_set' => (bool) GatewayManager::config('stripe', 'webhook_secret'),
+        ];
+    }
+
+    /**
+     * Refund a paid invoice through Stripe (full amount).
+     * Requires the Refunds: Write permission on the restricted key.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function refund(Invoice $invoice): array
+    {
+        if ($invoice->status !== Invoice::STATUS_PAID) {
+            return ['ok' => false, 'message' => 'Only paid invoices can be refunded.'];
+        }
+
+        if (! $this->apiKey()) {
+            return ['ok' => false, 'message' => 'Stripe is not configured.'];
+        }
+
+        $payment = $invoice->payments()
+            ->where('gateway', 'stripe')->where('status', 'succeeded')
+            ->latest()->first();
+
+        if (! $payment || ! str_starts_with((string) $payment->txn_id, 'pi_')) {
+            return ['ok' => false, 'message' => 'No refundable Stripe payment found for this invoice.'];
+        }
+
+        try {
+            $refund = $this->client()->refunds->create(['payment_intent' => $payment->txn_id]);
+
+            $payment->update(['status' => 'refunded']);
+            $invoice->update(['status' => Invoice::STATUS_REFUNDED]);
+
+            return ['ok' => true, 'message' => 'Refunded via Stripe ('.$refund->id.').'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
+        }
+    }
+
+    /**
+     * Fallback fulfillment: verify a Checkout Session directly with Stripe
+     * and mark its invoice paid. Used on the success-return page so payment
+     * completes even when webhooks can't reach the app (localhost, delays).
+     * Idempotent — safe to call alongside the webhook handler.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verifyCheckoutSession(string $sessionId, ?int $expectedInvoiceId = null): array
+    {
+        if (! $this->apiKey()) {
+            return ['ok' => false, 'message' => 'Stripe is not configured.'];
+        }
+
+        try {
+            $session = $this->client()->checkout->sessions->retrieve($sessionId);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
+        }
+
+        $meta = (array) ($session->metadata ?? []);
+
+        if (($session->payment_status ?? null) !== 'paid') {
+            return ['ok' => false, 'message' => 'Session is not paid yet ('.($session->payment_status ?? 'unknown').').'];
+        }
+
+        if (! isset($meta['invoice_id'])) {
+            return ['ok' => false, 'message' => 'Session has no invoice attached.'];
+        }
+
+        $invoice = Invoice::query()->find((int) $meta['invoice_id']);
+
+        if (! $invoice) {
+            return ['ok' => false, 'message' => 'Invoice not found.'];
+        }
+
+        if ($expectedInvoiceId !== null && (int) $invoice->id !== $expectedInvoiceId) {
+            return ['ok' => false, 'message' => 'Session does not belong to this invoice.'];
+        }
+
+        if (! $this->sessionAmountMatches($session, $invoice)) {
+            return ['ok' => false, 'message' => 'Session amount does not match the invoice total.'];
+        }
+
+        if (! $invoice->isPayable()) {
+            return ['ok' => true, 'message' => 'Invoice is already paid.'];
+        }
+
+        app(BillingService::class)->markInvoicePaid(
+            $invoice, 'stripe', (string) ($session->payment_intent ?? $session->id), (array) $session
+        );
+
+        return ['ok' => true, 'message' => 'Payment verified and invoice marked as paid.'];
+    }
+
+    protected function sessionAmountMatches(object $session, Invoice $invoice): bool
+    {
+        $currency = strtolower((string) ($session->currency ?? ''));
+        $expectedCurrency = strtolower((string) $invoice->currency);
+
+        if ($currency !== '' && $currency !== $expectedCurrency) {
+            return false;
+        }
+
+        if (! isset($session->amount_total)) {
+            return true;
+        }
+
+        $expectedUnits = Currency::gatewayUnits((float) $invoice->total, (string) $invoice->currency);
+
+        return (int) $session->amount_total === $expectedUnits;
+    }
+
+    public function slug(): string
+    {
+        return 'stripe';
+    }
+
+    public function pay(Invoice $invoice): string
+    {
+        $invoice->loadMissing('user');
+
+        $currency = strtolower($invoice->currency);
+        $units = Currency::gatewayUnits((float) $invoice->total, $invoice->currency);
+
+        abort_unless(preg_match('/^[a-z]{3}$/', $currency) === 1, 422, 'Invoice currency is not a valid ISO code.');
+        abort_if($units <= 0, 422, 'Invoice total is too small to charge.');
+
+        try {
+            $session = $this->client()->checkout->sessions->create(
+                [
+                    'mode' => 'payment',
+                    'customer_email' => $invoice->user->email,
+                    'line_items' => [[
+                        'price_data' => [
+                            'currency' => $currency,
+                            'unit_amount' => $units,
+                            'product_data' => ['name' => config('app.name')." Invoice #{$invoice->id}"],
+                        ],
+                        'quantity' => 1,
+                    ]],
+                    'metadata' => [
+                        'invoice_id' => (string) $invoice->id,
+                        'type' => 'payment',
+                    ],
+                    'success_url' => route('checkout.success', ['invoice' => $invoice->id]).'?session_id={CHECKOUT_SESSION_ID}',
+                    'cancel_url' => route('invoices.show', $invoice->id),
+                ],
+                ['idempotency_key' => 'invoice-pay-'.$invoice->id.'-'.$units.$currency]
+            );
+        } catch (InvalidRequestException $e) {
+            abort(422, 'Stripe rejected this payment ('.$e->getMessage().'). The invoice currency may be unsupported by Stripe.');
+        }
+
+        $invoice->update(['gateway' => 'stripe', 'gateway_ref' => $session->id]);
+
+        return $session->url;
+    }
+
+    public function handleWebhook(Request $request): void
+    {
+        $secret = GatewayManager::config('stripe', 'webhook_secret');
+
+        abort_if(! $secret, 400, 'Invalid signature.');
+
+        $this->handleEvent($this->parseEvent(
+            $request->getContent(),
+            (string) $request->header('Stripe-Signature'),
+            (string) $secret
+        ));
+    }
+
+    /**
+     * Verify the signature and decode the event. Separated for testability.
+     */
+    protected function parseEvent(string $payload, string $signature, string $secret): object
+    {
+        try {
+            return Webhook::constructEvent($payload, $signature, $secret);
+        } catch (\Throwable $e) {
+            abort(400, 'Invalid signature.');
+        }
+    }
+
+    /**
+     * Dispatch a verified Stripe event. Separated for testability.
+     */
+    public function handleEvent(object $event): void
+    {
+        $billing = app(BillingService::class);
+
+        match ($event->type) {
+            'checkout.session.completed' => $this->onCheckoutCompleted($event->data->object, $billing),
+            'payment_intent.payment_failed' => $this->onPaymentFailed($event->data->object),
+            'charge.refunded' => $this->onRefunded($event->data->object),
+            default => null,
+        };
+    }
+
+    protected function onCheckoutCompleted(object $session, BillingService $billing): void
+    {
+        $meta = (array) ($session->metadata ?? []);
+
+        // Saved-card flow
+        if (($meta['type'] ?? null) === 'setup' && isset($meta['user_id'])) {
+            $this->storeSetupCard($session, (int) $meta['user_id']);
+
+            return;
+        }
+
+        if (! isset($meta['invoice_id'])) {
+            return;
+        }
+
+        $invoice = Invoice::query()->find((int) $meta['invoice_id']);
+
+        if (! $invoice || ! $invoice->isPayable()) {
+            return;
+        }
+
+        if (! $this->sessionAmountMatches($session, $invoice)) {
+            return;
+        }
+
+        $txn = $session->payment_intent ?? $session->id;
+
+        $billing->markInvoicePaid($invoice, 'stripe', (string) $txn, (array) $session);
+    }
+
+    protected function storeSetupCard(object $session, int $userId): void
+    {
+        $user = User::query()->find($userId);
+
+        if (! $user) {
+            return;
+        }
+
+        $setupIntent = $this->client()->setupIntents->retrieve($session->setup_intent);
+
+        $user->forceFill([
+            'stripe_customer_id' => $session->customer,
+            'stripe_pm_id' => $setupIntent->payment_method,
+        ])->save();
+    }
+
+    protected function onPaymentFailed(object $intent): void
+    {
+        $meta = (array) ($intent->metadata ?? []);
+
+        $invoice = isset($meta['invoice_id'])
+            ? Invoice::query()->find((int) $meta['invoice_id'])
+            : Invoice::query()->where('gateway_ref', $intent->id ?? '')->first();
+
+        if (! $invoice || ! $invoice->isPayable()) {
+            return;
+        }
+
+        $reason = $intent->last_payment_error->message
+            ?? $intent->last_payment_error->code
+            ?? 'card declined';
+
+        Payment::query()->create([
+            'invoice_id' => $invoice->id,
+            'gateway' => 'stripe',
+            'txn_id' => (string) ($intent->id ?? ''),
+            'amount' => $invoice->total,
+            'currency' => $invoice->currency,
+            'status' => 'failed',
+            'raw' => ['failure' => (string) $reason],
+        ]);
+
+        app(NotificationService::class)->send('invoice.payment_failed', $invoice->user, [
+            'invoice' => $invoice,
+            'reason' => (string) $reason,
+        ]);
+    }
+
+    protected function onRefunded(object $charge): void
+    {
+        $intentId = $charge->payment_intent ?? null;
+
+        if (! $intentId) {
+            return;
+        }
+
+        $invoice = Invoice::query()->where('gateway_ref', $intentId)->orWhere('gateway_ref', $charge->id ?? '')->first();
+
+        if ($invoice && $invoice->status === Invoice::STATUS_PAID) {
+            $invoice->update(['status' => Invoice::STATUS_REFUNDED]);
+        }
+    }
+
+    public function supportsBillingAgreements(): bool
+    {
+        return true;
+    }
+
+    public function createBillingAgreement(User $user): string
+    {
+        $params = [
+            'mode' => 'setup',
+            'customer_email' => $user->email,
+            'payment_method_types' => ['card'],
+            'metadata' => ['type' => 'setup', 'user_id' => (string) $user->id],
+            'success_url' => route('wallet.cards').'?saved=1',
+            'cancel_url' => route('wallet.cards'),
+        ];
+
+        if ($user->stripe_customer_id) {
+            $params['customer'] = $user->stripe_customer_id;
+            unset($params['customer_email']);
+        }
+
+        $session = $this->client()->checkout->sessions->create($params);
+
+        return $session->url;
+    }
+
+    public function charge(Invoice $invoice, User $user): bool
+    {
+        if (! $user->stripe_customer_id || ! $user->stripe_pm_id) {
+            return false;
+        }
+
+        $currency = strtolower($invoice->currency);
+        $units = Currency::gatewayUnits((float) $invoice->total, $invoice->currency);
+
+        if (preg_match('/^[a-z]{3}$/', $currency) !== 1 || $units <= 0) {
+            return false;
+        }
+
+        try {
+            $intent = $this->client()->paymentIntents->create(
+                [
+                    'amount' => $units,
+                    'currency' => $currency,
+                    'customer' => $user->stripe_customer_id,
+                    'payment_method' => $user->stripe_pm_id,
+                    'off_session' => true,
+                    'confirm' => true,
+                    'metadata' => ['invoice_id' => (string) $invoice->id],
+                ],
+                ['idempotency_key' => 'invoice-'.$invoice->id.'-'.$units.$currency]
+            );
+
+            if ($intent->status === 'succeeded') {
+                app(BillingService::class)->markInvoicePaid($invoice, 'stripe', $intent->id, $intent->toArray());
+
+                return true;
+            }
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return false;
+    }
+}

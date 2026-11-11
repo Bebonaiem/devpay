@@ -1,0 +1,171 @@
+@extends('admin.layout')
+@section('title', __('Settings'))
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs">Devliopay Ops / {{ __('System') }}</div>
+        <h1>{{ __('Settings') }}</h1>
+        <p class="sub">{{ __('Store identity, money rules, notifications, and mail — one save applies everywhere.') }}</p>
+    </div>
+</div>
+<form method="POST" action="{{ route('admin.settings.update') }}" id="settings-form">
+@csrf @method('PUT')
+<div class="grid2">
+    <div class="card">
+        <h3>{{ __('General') }}</h3>
+        <label>{{ __('Site name') }}</label><input name="site[name]" value="{{ old('site.name', $settings['site.name'] ?? 'Devliopay') }}">
+        <label>{{ __('Default display currency') }} <small class="mut">({{ __('guests see prices in this — charging is always :base', ['base' => config('devliopay.base_currency')]) }})</small></label>
+        <select name="site[currency]">
+            @foreach($currencies->where('active') as $c)
+                <option value="{{ $c->code }}" @selected(old('site.currency', $settings['site.currency'] ?? 'USD') === $c->code)>{{ $c->code }} — {{ $c->name }} ({{ $c->symbol }})</option>
+            @endforeach
+        </select>
+        <label>{{ __('Referral reward %') }}</label><input name="referral[percent]" type="number" step="0.01" value="{{ old('referral.percent', $settings['referral.percent'] ?? 10) }}">
+    </div>
+    <div class="card">
+        <h3>{{ __('SEO') }}</h3>
+        <label>{{ __('Meta title') }}</label><input name="site[meta_title]" value="{{ old('site.meta_title', $settings['site.meta_title'] ?? '') }}">
+        <label>{{ __('Meta description') }}</label><textarea name="site[meta_description]" rows="2">{{ old('site.meta_description', $settings['site.meta_description'] ?? '') }}</textarea>
+        <p class="mut"><a href="{{ route('sitemap') }}" target="_blank">sitemap.xml</a> {{ __('is generated automatically.') }}</p>
+    </div>
+    <div class="card">
+        <h3>{{ __('Staff security') }}</h3>
+        <label><input type="checkbox" name="security[require_staff_2fa]" value="1" @checked(($settings['security.require_staff_2fa'] ?? '0') === '1')> {{ __('Require 2FA for all staff') }}</label>
+    </div>
+    <div class="card">
+        <h3>{{ __('Bot protection (Cloudflare Turnstile)') }}</h3>
+        <p class="mut">{{ __('Empty = off. Shown on the register form when set.') }}</p>
+        <label>{{ __('Site key') }}</label><input name="site[turnstile_site_key]" value="{{ old('site.turnstile_site_key', $settings['site.turnstile_site_key'] ?? '') }}">
+        <label>{{ __('Secret key') }}</label><input name="site[turnstile_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+    </div>
+    <div class="card">
+        <h3>{{ __('Company (shown on invoices)') }}</h3>
+        <label>{{ __('Company name') }}</label><input name="site[company_name]" value="{{ old('site.company_name', $settings['site.company_name'] ?? '') }}">
+        <label>{{ __('Address') }}</label><input name="site[company_address]" value="{{ old('site.company_address', $settings['site.company_address'] ?? '') }}">
+        <div class="grid2">
+            <div><label>{{ __('Phone') }}</label><input name="site[company_phone]" value="{{ old('site.company_phone', $settings['site.company_phone'] ?? '') }}"></div>
+            <div><label>{{ __('Tax ID') }}</label><input name="site[tax_id]" value="{{ old('site.tax_id', $settings['site.tax_id'] ?? '') }}"></div>
+        </div>
+    </div>
+    <div class="card">
+        <h3>{{ __('Notifications') }}</h3>
+        <label><input type="checkbox" name="notify[mail_enabled]" value="1" @checked(($settings['notify.mail_enabled'] ?? '1') === '1')> {{ __('Email enabled') }}</label>
+        <label>{{ __('Discord webhook URL') }}</label><input name="notify[discord_webhook]" value="{{ old('notify.discord_webhook', $settings['notify.discord_webhook'] ?? '') }}">
+        <label>{{ __('Telegram bot token') }}</label><input name="notify[telegram_bot_token]" value="{{ old('notify.telegram_bot_token', $settings['notify.telegram_bot_token'] ?? '') }}">
+        <label>{{ __('Telegram chat ID') }}</label><input name="notify[telegram_chat_id]" value="{{ old('notify.telegram_chat_id', $settings['notify.telegram_chat_id'] ?? '') }}">
+    </div>
+    <div class="card">
+        <h3>{{ __('Email (SMTP)') }}</h3>
+        <label>{{ __('Driver') }}</label>
+        <select name="mail[driver]">
+            <option value="log" @selected(($settings['mail.driver'] ?? 'log') === 'log')>Log (dev)</option>
+            <option value="smtp" @selected(($settings['mail.driver'] ?? '') === 'smtp')>SMTP</option>
+        </select>
+        <div class="grid2">
+            <div><label>{{ __('SMTP host') }}</label><input name="mail[host]" value="{{ old('mail.host', $settings['mail.host'] ?? '') }}" placeholder="smtp.gmail.com"></div>
+            <div><label>{{ __('Port') }}</label><input name="mail[port]" type="number" value="{{ old('mail.port', $settings['mail.port'] ?? 587) }}"></div>
+            <div><label>{{ __('Username') }}</label><input name="mail[username]" value="{{ old('mail.username', $settings['mail.username'] ?? '') }}"></div>
+            <div><label>{{ __('Password') }}</label><input name="mail[password]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}"></div>
+            <div><label>{{ __('Encryption') }}</label><select name="mail[encryption]"><option value="tls" @selected(($settings['mail.encryption'] ?? 'tls') === 'tls')>TLS</option><option value="ssl" @selected(($settings['mail.encryption'] ?? '') === 'ssl')>SSL</option><option value="none" @selected(($settings['mail.encryption'] ?? '') === 'none')>None</option></select></div>
+            <div><label>{{ __('From name') }}</label><input name="mail[from_name]" value="{{ old('mail.from_name', $settings['mail.from_name'] ?? 'Devliopay') }}"></div>
+        </div>
+        <label>{{ __('From address') }}</label><input name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com">
+    </div>
+    <div class="card">
+        <h3>{{ __('Test delivery') }}</h3>
+        <p class="mut">{{ __('Save first, then send a branded test email through the configured driver.') }}</p>
+        <button class="btn" type="submit">{{ __('Save all settings') }}</button>
+    </div>
+</div>
+</form>
+
+<div class="grid2">
+    <div class="card">
+        <h3>{{ __('Languages') }}</h3>
+        <table>
+            <tr><th>{{ __('Code') }}</th><th>{{ __('Name') }}</th><th>{{ __('Direction') }}</th><th></th></tr>
+            @foreach($contentLocales as $code => $meta)
+                <tr>
+                    <td class="mono"><b>{{ $code }}</b></td>
+                    <td>{{ $meta['name'] }} @if($code === $defaultContentLocale)<span class="badge">{{ __('default content') }}</span>@endif</td>
+                    <td>{{ $meta['rtl'] ? 'RTL' : 'LTR' }}</td>
+                    <td>
+                        @if(array_key_exists($code, config('devliopay.extra_locales', [])))
+                            <form class="inline" method="POST" action="{{ route('admin.settings.locales.destroy', $code) }}" onsubmit="return confirm('{{ __('Disable? Content in this language is kept.') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Disable') }}</button></form>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+        </table>
+        @if(count($extraLocales))
+            <form class="inline" method="POST" action="{{ route('admin.settings.locales.store') }}" style="display:flex;gap:8px;margin-top:10px">@csrf
+                <select name="code" style="margin:0">
+                    @foreach($extraLocales as $code => $meta)
+                        <option value="{{ $code }}">{{ $meta['name'] }} ({{ $code }})</option>
+                    @endforeach
+                </select>
+                <button class="btn">+ {{ __('Add language') }}</button>
+            </form>
+        @else
+            <p class="mut">{{ __('All available languages are enabled.') }}</p>
+        @endif
+        <form class="inline" method="POST" action="{{ route('admin.settings.locales.default') }}" style="display:flex;gap:8px;margin-top:10px">@csrf
+            <select name="code" style="margin:0">
+                @foreach($contentLocales as $code => $meta)
+                    <option value="{{ $code }}" @selected($code === $defaultContentLocale)>{{ $meta['name'] }} ({{ $code }})</option>
+                @endforeach
+            </select>
+            <button class="btn secondary">{{ __('Set default content') }}</button>
+        </form>
+    </div>
+    <div class="card">
+        <h3>{{ __('Send test email') }}</h3>
+        <form class="inline" method="POST" action="{{ route('admin.settings.test-mail') }}">@csrf
+            <div style="display:flex;gap:8px">
+                <input name="email" type="email" placeholder="you@example.com" style="margin:0" required>
+                <button class="btn secondary">{{ __('Send') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="grid2">
+    <div class="card flat">
+        <h3>{{ __('Currencies') }} <small class="mut">({{ __('rate = units per 1 :base', ['base' => config('devliopay.base_currency')]) }})</small></h3>
+        <table>
+            <tr><th>{{ __('Code') }}</th><th>{{ __('Symbol') }}</th><th>{{ __('Rate') }}</th><th>{{ __('Active') }}</th><th></th></tr>
+            @foreach($currencies as $c)
+                <tr><td class="mono"><b>{{ $c->code }}</b></td><td>{{ $c->symbol }}</td><td class="mono">{{ $c->rate }}</td><td><span class="badge {{ $c->active ? 'active' : 'closed' }}">{{ $c->active ? __('on') : __('off') }}</span></td>
+                <td><form class="inline" method="POST" action="{{ route('admin.settings.currencies.toggle', $c) }}">@csrf<button class="btn secondary">{{ __('Toggle') }}</button></form></td></tr>
+            @endforeach
+        </table>
+        <form class="inline" method="POST" action="{{ route('admin.settings.currencies.store') }}" style="padding:0 20px 16px;display:block">@csrf
+            <div style="display:flex;gap:8px">
+                <input name="code" placeholder="EGP" style="margin:0;max-width:90px" required>
+                <input name="name" placeholder="{{ __('Egyptian Pound') }}" style="margin:0" required>
+                <input name="symbol" placeholder="E£" style="margin:0;max-width:70px" required>
+                <input name="rate" type="number" step="0.000001" min="0.000001" placeholder="48" style="margin:0;max-width:100px" required>
+                <button class="btn">{{ __('Add') }}</button>
+            </div>
+        </form>
+    </div>
+    <div class="card flat">
+        <h3>{{ __('Tax rules') }}</h3>
+        <table>
+            <tr><th>{{ __('Country') }}</th><th>{{ __('Name') }}</th><th>{{ __('Rate %') }}</th><th></th></tr>
+            @foreach($taxes as $t)
+                <tr><td class="mono"><b>{{ $t->country }}</b></td><td>{{ $t->name }}</td><td class="mono">{{ $t->rate }}</td>
+                <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
+            @endforeach
+        </table>
+        <form class="inline" method="POST" action="{{ route('admin.settings.taxes.store') }}" style="padding:0 20px 16px;display:block">@csrf
+            <div style="display:flex;gap:8px">
+                <input name="country" placeholder="EG" maxlength="2" style="margin:0;max-width:70px" required>
+                <input name="name" placeholder="VAT" style="margin:0" required>
+                <input name="rate" type="number" step="0.01" placeholder="14" style="margin:0;max-width:90px" required>
+                <button class="btn">{{ __('Add rule') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection

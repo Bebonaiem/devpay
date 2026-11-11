@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Contracts;
+
+use App\Models\Service;
+
+/**
+ * Contract every server-integration folder must implement.
+ *
+ * A server lives in Servers/{Slug}/ with a config.json file and a
+ * Server.php class implementing this interface. Auto-discovered by
+ * App\Services\ServerManager.
+ */
+interface GameServer
+{
+    /**
+     * Machine name, e.g. "pterodactyl".
+     */
+    public function slug(): string;
+
+    /**
+     * Fetch selectable options from the panel (nests, eggs, nodes...).
+     * Used to build the admin product form dynamically.
+     *
+     * @return array<string, mixed>
+     */
+    public function fetchOptions(): array;
+
+    /**
+     * Provision the server after the first invoice is paid.
+     */
+    public function createServer(Service $service, array $settings, array $properties): void;
+
+    public function suspendServer(Service $service, array $settings, array $properties): void;
+
+    public function unsuspendServer(Service $service, array $settings, array $properties): void;
+
+    public function terminateServer(Service $service, array $settings, array $properties): void;
+
+    /**
+     * Change resources (memory/cpu/disk...) without deleting the server.
+     */
+    public function upgradeServer(Service $service, array $settings, array $properties): void;
+
+    /**
+     * Direct login URL for the customer (SSO) if the panel supports it.
+     */
+    public function loginUrl(Service $service, array $settings, array $properties): ?string;
+
+    /**
+     * Node health for the public status page.
+     *
+     * @return array<int, array{node: string, online: bool, detail?: string}>
+     */
+    public function nodeStatus(): array;
+
+    /**
+     * Verify the panel connection and credentials.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function testConnection(): array;
+}

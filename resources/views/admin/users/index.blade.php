@@ -1,0 +1,35 @@
+@extends('admin.layout')
+@section('title', __('Clients'))
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs">Devliopay Ops / {{ __('Manage') }}</div>
+        <h1>{{ __('Clients') }}</h1>
+        <p class="sub">{{ __(':n registered accounts.', ['n' => $users->total()]) }}</p>
+    </div>
+</div>
+<div class="card flat">
+    <div class="toolbar" style="padding:16px 20px 0">
+        <form class="search" method="GET" action="{{ route('admin.users.index') }}">
+            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search name or email…') }}">
+            <button class="btn secondary">{{ __('Search') }}</button>
+        </form>
+        <span class="count">{{ __(':n found', ['n' => $users->total()]) }}</span>
+    </div>
+<table>
+    <tr><th>{{ __('Client') }}</th><th>{{ __('Balance') }}</th><th>{{ __('Roles') }}</th><th>{{ __('Joined') }}</th><th></th></tr>
+    @forelse($users as $u)
+        <tr>
+            <td class="rowlink"><a href="{{ route('admin.users.show', $u) }}">{{ $u->name }}</a><br><small class="mut">{{ $u->email }}</small></td>
+            <td class="mono">{{ $u->balance }}</td>
+            <td>@foreach($u->roles as $r)<span class="badge">{{ $r->name }}</span> @endforeach</td>
+            <td class="mono mut">{{ $u->created_at->format('Y-m-d') }}</td>
+            <td><a href="{{ route('admin.users.show', $u) }}">{{ __('Open') }}</a></td>
+        </tr>
+    @empty
+        <tr><td colspan="5"><div class="empty">@include('admin.partials.icon', ['name' => 'users']){{ __('No clients match.') }}</div></td></tr>
+    @endforelse
+</table>
+</div>
+{{ $users->links() }}
+@endsection

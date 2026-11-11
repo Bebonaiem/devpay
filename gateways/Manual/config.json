@@ -1,0 +1,30 @@
+{
+  "slug": "manual",
+  "name": "Manual / Cash",
+  "version": "1.0.0",
+  "author": "Devliopay",
+  "class": "Gateways\\Manual\\Gateway",
+  "fields": [
+    {
+      "name": "instructions",
+      "label": "Payment instructions",
+      "type": "textarea",
+      "required": true,
+      "help": "Shown to the customer, e.g. transfer steps"
+    },
+    {
+      "name": "account_details",
+      "label": "Account details",
+      "type": "textarea",
+      "required": true,
+      "help": "e.g. Vodafone Cash number, bank IBAN"
+    },
+    {
+      "name": "contact",
+      "label": "Contact (optional)",
+      "type": "text",
+      "required": false,
+      "help": "e.g. WhatsApp number for sending receipts"
+    }
+  ]
+}

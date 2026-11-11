@@ -1,0 +1,267 @@
+@extends('admin.layout')
+@section('title', $product->exists ? 'Edit product' : 'New product')
+@section('content')
+<div class="phead">
+    <div>
+        <div class="crumbs"><a href="{{ route('admin.products.index') }}">{{ __('Products') }}</a> / {{ $product->exists ? __('Edit') : __('New') }}</div>
+        <h1>{{ $product->exists ? $product->name() : __('New product') }}</h1>
+        <p class="sub">{{ __('What the customer sees, what the panel provisions, what it costs.') }}</p>
+    </div>
+    <div class="actions">
+        @if($product->exists)
+            <form class="inline" method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('{{ __('Delete this product?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form>
+        @endif
+    </div>
+</div>
+
+<form method="POST" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}" enctype="multipart/form-data">
+@csrf @if($product->exists) @method('PUT') @endif
+<div class="split">
+<div>
+    <div class="card">
+        <h3>{{ __('Storefront') }}</h3>
+        <label>{{ __('Product image') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
+        <div class="imgdrop" id="imgdrop">
+            <input type="file" name="image" id="f-image" accept="image/*" hidden>
+            <div class="imgdrop-preview" id="imgdrop-preview">
+                @if($product->image)
+                    <img src="{{ $product->imageUrl() }}" alt="">
+                    <span class="imgdrop-tag">{{ __('Current image') }}</span>
+                @else
+                    <span class="imgdrop-empty">@include('admin.partials.icon', ['name' => 'image'])</span>
+                @endif
+            </div>
+            <div class="imgdrop-body">
+                <b>{{ __('Drop an image here, or browse') }}</b>
+                <small class="mut">{{ __('Preview appears instantly — saving applies it.') }}</small>
+            </div>
+        </div>
+        @php($transValues = [])
+        @foreach(array_unique(array_merge(array_keys($product->name ?? []), array_keys($product->description ?? []))) as $lc)
+            @php($transValues[$lc] = ['name' => ($product->name ?? [])[$lc] ?? '', 'description' => ($product->description ?? [])[$lc] ?? ''])
+        @endforeach
+        @include('admin.partials.translatable', [
+            'name' => 'trans',
+            'locales' => $locales,
+            'extras' => $extras,
+            'default' => $defaultLocale,
+            'values' => $transValues,
+            'fields' => [
+                ['key' => 'name', 'label' => __('Name'), 'type' => 'text', 'required' => true],
+                ['key' => 'description', 'label' => __('Description'), 'type' => 'textarea'],
+            ],
+        ])
+        <div class="grid3">
+            <div><label><input type="checkbox" name="active" value="1" @checked(old('active', $product->active ?? true))> {{ __('Active') }}</label></div>
+            <div><label><input type="checkbox" name="featured" value="1" @checked(old('featured', $product->featured))> {{ __('Featured') }}</label></div>
+            <div><label>{{ __('Sort') }}</label><input name="sort" type="number" value="{{ old('sort', $product->sort ?? 0) }}"></div>
+        </div>
+        <div><label>{{ __('Category') }}</label>
+            <select name="category_id">
+                <option value="">— {{ __('None') }} —</option>
+                @foreach($categories as $cat)
+                    <option value="{{ $cat->id }}" @selected((string) old('category_id', $product->category_id ?? '') === (string) $cat->id)>{{ $cat->name() }}</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>{{ __('Pricing') }} <small class="mut">({{ __('base currency, empty = cycle disabled') }})</small></h3>
+        <div class="grid3">
+            @foreach(config('devliopay.cycles') as $cycle => $days)
+                <div><label>{{ $cycle }} <span class="mut">· {{ $days }}d</span></label><input name="prices[{{ $cycle }}]" value="{{ old('prices.'.$cycle, $product->prices->firstWhere('cycle', $cycle)?->price) }}" placeholder="—"></div>
+            @endforeach
+        </div>
+        <label>{{ __('Setup fee (charged once)') }}</label><input name="setup_fee" value="{{ old('setup_fee', $product->setup_fee) }}">
+    </div>
+
+    <div class="card">
+        <h3>{{ __('Provisioning') }}</h3>
+        <label>{{ __('Server type') }}</label>
+        <select name="server_type" id="server_type">
+            <option value="none">{{ __('None (no provisioning)') }}</option>
+            @foreach($serverTypes as $st)
+                <option value="{{ $st['slug'] }}" @selected(old('server_type', $product->server_type) === $st['slug'])>{{ $st['name'] }}</option>
+            @endforeach
+        </select>
+        <div id="panel-box">
+            <p class="mut" id="panel-status" style="font-size:.82rem"></p>
+            @php($saved = old('settings', $product->settings ?? []))
+            <div class="grid2">
+                <div>
+                    <label>{{ __('Nest') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <select name="settings[nest_id]" id="f-nest">
+                        <option value="">— {{ __('Select') }} —</option>
+                        @foreach(($panelOptions['nests'] ?? []) as $nest)
+                            <option value="{{ $nest['id'] }}" @selected((string) ($saved['nest_id'] ?? '') === (string) $nest['id'])>{{ $nest['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>{{ __('Egg') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <select name="settings[egg_id]" id="f-egg" data-saved="{{ $saved['egg_id'] ?? '' }}">
+                        <option value="">— {{ __('Select nest first') }} —</option>
+                        @foreach(($panelOptions['eggs'] ?? []) as $egg)
+                            <option value="{{ $egg['id'] }}" @selected((string) ($saved['egg_id'] ?? '') === (string) $egg['id'])>{{ $egg['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>{{ __('Node') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <select name="settings[node_id]" id="f-node">
+                        <option value="">— {{ __('Select') }} —</option>
+                        @foreach(($panelOptions['nodes'] ?? []) as $node)
+                            <option value="{{ $node['id'] }}" @selected((string) ($saved['node_id'] ?? '') === (string) $node['id'])>{{ $node['name'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label>{{ __('Allocation') }} <span class="mut">({{ __('free IP:port on the node') }})</span></label>
+                    <select name="settings[allocation_id]" id="f-allocation" data-saved="{{ $saved['allocation_id'] ?? '' }}">
+                        <option value="">— {{ __('Select node first') }} —</option>
+                        @if(! empty($saved['allocation_id']))
+                            <option value="{{ $saved['allocation_id'] }}" selected>{{ $saved['allocation_id'] }} ({{ __('saved') }})</option>
+                        @endif
+                    </select>
+                </div>
+            </div>
+            <div class="grid3">
+                <div><label>{{ __('Memory MB') }}</label><input name="settings[memory]" value="{{ old('settings.memory', $product->settings['memory'] ?? 1024) }}"></div>
+                <div><label>{{ __('Swap MB') }}</label><input name="settings[swap]" value="{{ old('settings.swap', $product->settings['swap'] ?? 0) }}"></div>
+                <div><label>{{ __('Disk MB') }}</label><input name="settings[disk]" value="{{ old('settings.disk', $product->settings['disk'] ?? 5120) }}"></div>
+                <div><label>{{ __('CPU %') }}</label><input name="settings[cpu]" value="{{ old('settings.cpu', $product->settings['cpu'] ?? 100) }}"></div>
+                <div><label>{{ __('IO') }}</label><input name="settings[io]" value="{{ old('settings.io', $product->settings['io'] ?? 500) }}"></div>
+                <div><label>{{ __('Databases') }}</label><input name="settings[databases]" value="{{ old('settings.databases', $product->settings['databases'] ?? 0) }}"></div>
+                <div><label>{{ __('Backups') }}</label><input name="settings[backups]" value="{{ old('settings.backups', $product->settings['backups'] ?? 0) }}"></div>
+                <div><label>{{ __('Extra ports') }}</label><input name="settings[allocations]" value="{{ old('settings.allocations', $product->settings['allocations'] ?? 0) }}"></div>
+            </div>
+            <label>{{ __('Docker image (override)') }}</label><input name="settings[docker_image]" value="{{ old('settings.docker_image', $product->settings['docker_image'] ?? '') }}">
+            <label>{{ __('Startup (override)') }}</label><input name="settings[startup]" value="{{ old('settings.startup', $product->settings['startup'] ?? '') }}">
+        </div>
+    </div>
+
+    <button class="btn" type="submit" style="padding:12px 34px">{{ __('Save product') }}</button>
+</div>
+<aside class="help">
+    <h4>{{ __('Live panel dropdowns') }}</h4>
+    <p>{{ __('Nest, egg, node and allocation all come from your Pterodactyl panel as dropdowns. Picking an egg auto-fills docker image + startup. Picking a node lists its free allocations.') }}</p>
+    <h4>{{ __('Upgrades') }}</h4>
+    <p>{{ __('Plans sharing a server_type become upgrade targets; customers pay only the prorated difference.') }}</p>
+    <h4>{{ __('Cycles') }}</h4>
+    <p>{{ __('Leave a cycle empty to disable it for this plan. Setup fee applies to first orders only.') }}</p>
+</aside>
+</div>
+</form>
+
+<script>
+const typeSel = document.getElementById('server_type');
+const panelBox = document.getElementById('panel-box');
+const statusEl = document.getElementById('panel-status');
+const nestSel = document.getElementById('f-nest');
+const eggSel = document.getElementById('f-egg');
+const nodeSel = document.getElementById('f-node');
+const allocSel = document.getElementById('f-allocation');
+const dockerInput = document.querySelector('input[name="settings[docker_image]"]');
+const startupInput = document.querySelector('input[name="settings[startup]"]');
+let eggCache = [];
+
+function fill(sel, items, textFn, saved) {
+    sel.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = '— Select —';
+    sel.appendChild(none);
+    (items || []).forEach(function (it) {
+        const o = document.createElement('option');
+        o.value = it.id;
+        o.textContent = textFn(it);
+        if (String(it.id) === String(saved)) o.selected = true;
+        sel.appendChild(o);
+    });
+}
+
+function loadEggs(nestId, keep) {
+    eggSel.innerHTML = '<option value="">Loading…</option>';
+    if (!nestId) { eggSel.innerHTML = '<option value="">— Select nest first —</option>'; return; }
+    fetch("{{ route('admin.products.eggs') }}?nest_id=" + nestId)
+        .then(r => r.json()).then(d => {
+            if (d.error) { statusEl.textContent = 'Eggs error: ' + d.error; eggSel.innerHTML = '<option value="">— Error —</option>'; return; }
+            eggCache = d;
+            fill(eggSel, d, e => e.id + ': ' + e.name, keep || eggSel.dataset.saved);
+        }).catch(e => { statusEl.textContent = 'Eggs error: ' + e; });
+}
+
+function loadAllocations(nodeId, keep) {
+    allocSel.innerHTML = '<option value="">Loading…</option>';
+    if (!nodeId) { allocSel.innerHTML = '<option value="">— Select node first —</option>'; return; }
+    fetch("{{ route('admin.products.allocations') }}?node_id=" + nodeId)
+        .then(r => r.json()).then(d => {
+            if (d.error) { statusEl.textContent = 'Allocations error: ' + d.error; allocSel.innerHTML = '<option value="">— Error —</option>'; return; }
+            fill(allocSel, d, a => a.id + ': ' + a.label, keep || allocSel.dataset.saved);
+        }).catch(e => { statusEl.textContent = 'Allocations error: ' + e; });
+}
+
+function refreshPanel() {
+    const t = typeSel.value;
+    panelBox.style.display = (t === 'none') ? 'none' : 'block';
+    if (t === 'none') return;
+    statusEl.textContent = 'Loading panel data…';
+    fetch("{{ url('admin/products/panel-options') }}/" + t)
+        .then(r => r.json()).then(d => {
+            if (d.error) { statusEl.textContent = 'Panel error: ' + d.error + ' — check Servers → Pterodactyl credentials.'; return; }
+            const keepNest = nestSel.value, keepNode = nodeSel.value;
+            fill(nestSel, d.nests, n => n.id + ': ' + n.name, keepNest);
+            fill(nodeSel, d.nodes, n => n.id + ': ' + n.name, keepNode);
+            statusEl.textContent = d.nests.length + ' nests · ' + d.nodes.length + ' nodes · live from panel ✓';
+            loadEggs(nestSel.value);
+            loadAllocations(nodeSel.value);
+        }).catch(e => { statusEl.textContent = 'Panel error: ' + e; });
+}
+
+nestSel.addEventListener('change', () => loadEggs(nestSel.value, ''));
+nodeSel.addEventListener('change', () => loadAllocations(nodeSel.value, ''));
+eggSel.addEventListener('change', function () {
+    const egg = eggCache.find(e => String(e.id) === String(this.value));
+    if (!egg) return;
+    if (dockerInput && !dockerInput.value && egg.docker_image) dockerInput.value = egg.docker_image;
+    if (startupInput && !startupInput.value && egg.startup) startupInput.value = egg.startup;
+});
+typeSel.addEventListener('change', refreshPanel);
+refreshPanel();
+if (nestSel.value) loadEggs(nestSel.value);
+if (nodeSel.value) loadAllocations(nodeSel.value);
+
+// Image dropzone with instant preview.
+(function () {
+    var zone = document.getElementById('imgdrop');
+    var input = document.getElementById('f-image');
+    var preview = document.getElementById('imgdrop-preview');
+    if (!zone || !input) return;
+    zone.addEventListener('click', function () { input.click(); });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+        zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add('over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+        zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.remove('over'); });
+    });
+    zone.addEventListener('drop', function (e) {
+        if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
+    });
+    input.addEventListener('change', show);
+    function show() {
+        var file = input.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        var url = URL.createObjectURL(file);
+        preview.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = url;
+        preview.appendChild(img);
+        var tag = document.createElement('span');
+        tag.className = 'imgdrop-tag new';
+        tag.textContent = '{{ __('New — saved on submit') }}';
+        preview.appendChild(tag);
+    }
+})();
+</script>
+@endsection
