@@ -165,6 +165,33 @@ class GrowthMiscTest extends TestCase
         $this->assertEquals('15', Setting::get('referral.percent'));
     }
 
+    public function test_smtp_driver_requires_host_port_and_from_address(): void
+    {
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'mail' => ['driver' => 'smtp'],
+        ])->assertSessionHasErrors(['mail.host', 'mail.port', 'mail.from_address']);
+
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'mail' => [
+                'driver' => 'smtp',
+                'host' => 'smtp.example.com',
+                'port' => 587,
+                'from_address' => 'billing@example.com',
+                'from_name' => 'Devliopay',
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertEquals('smtp', Setting::get('mail.driver'));
+        $this->assertEquals('smtp.example.com', Setting::get('mail.host'));
+
+        // Switching back to log needs no SMTP fields.
+        $this->actingAs($this->admin)->put(route('admin.settings.update'), [
+            'mail' => ['driver' => 'log', 'host' => '', 'port' => '', 'from_address' => ''],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertEquals('log', Setting::get('mail.driver'));
+    }
+
     public function test_currency_switch_and_display(): void
     {
         $this->seed();

@@ -589,6 +589,12 @@
           box-shadow: 0 14px 36px rgba(0,0,0,.4);
         }
         #settings-form { margin-bottom: 22px; }
+        input:disabled, select:disabled, textarea:disabled { opacity: .45; cursor: not-allowed; }
+        input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
+          -webkit-text-fill-color: var(--txt);
+          -webkit-box-shadow: 0 0 0 60px #121826 inset;
+          transition: background-color 9999s ease-out;
+        }
     </style>
 </head>
 <body>

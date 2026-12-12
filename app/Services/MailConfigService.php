@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Setting;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -26,6 +27,8 @@ class MailConfigService
             $host = Setting::get('mail.host');
 
             if (! $host) {
+                Log::warning('mail.driver is smtp but mail.host is empty; falling back to the log driver. Set the SMTP host in Admin → Settings → Email.');
+
                 return;
             }
 

@@ -71,15 +71,16 @@
             <option value="log" @selected(($settings['mail.driver'] ?? 'log') === 'log')>Log (dev)</option>
             <option value="smtp" @selected(($settings['mail.driver'] ?? '') === 'smtp')>SMTP</option>
         </select>
+        <p class="mut small" id="mail-driver-hint" style="margin:4px 0 10px">{{ __('SMTP settings apply only when Driver is SMTP.') }}</p>
         <div class="grid2">
-            <div><label for="set-mail-host">{{ __('SMTP host') }}</label><input id="set-mail-host" name="mail[host]" value="{{ old('mail.host', $settings['mail.host'] ?? '') }}" placeholder="smtp.gmail.com"></div>
+            <div><label for="set-mail-host">{{ __('SMTP host') }}</label><input id="set-mail-host" name="mail[host]" value="{{ old('mail.host', $settings['mail.host'] ?? '') }}" placeholder="smtp.gmail.com" autocomplete="off"></div>
             <div><label for="set-mail-port">{{ __('Port') }}</label><input id="set-mail-port" name="mail[port]" type="number" value="{{ old('mail.port', $settings['mail.port'] ?? 587) }}"></div>
-            <div><label for="set-mail-username">{{ __('Username') }}</label><input id="set-mail-username" name="mail[username]" value="{{ old('mail.username', $settings['mail.username'] ?? '') }}"></div>
-            <div><label for="set-mail-password">{{ __('Password') }}</label><input id="set-mail-password" name="mail[password]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}"></div>
+            <div><label for="set-mail-username">{{ __('Username') }}</label><input id="set-mail-username" name="mail[username]" value="{{ old('mail.username', $settings['mail.username'] ?? '') }}" autocomplete="off"></div>
+            <div><label for="set-mail-password">{{ __('Password') }}</label><input id="set-mail-password" name="mail[password]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" autocomplete="off"></div>
             <div><label for="set-mail-encryption">{{ __('Encryption') }}</label><select id="set-mail-encryption" name="mail[encryption]"><option value="tls" @selected(($settings['mail.encryption'] ?? 'tls') === 'tls')>TLS</option><option value="ssl" @selected(($settings['mail.encryption'] ?? '') === 'ssl')>SSL</option><option value="none" @selected(($settings['mail.encryption'] ?? '') === 'none')>None</option></select></div>
             <div><label for="set-mail-from-name">{{ __('From name') }}</label><input id="set-mail-from-name" name="mail[from_name]" value="{{ old('mail.from_name', $settings['mail.from_name'] ?? 'Devliopay') }}"></div>
         </div>
-        <label for="set-mail-from-address">{{ __('From address') }}</label><input id="set-mail-from-address" name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com">
+        <label for="set-mail-from-address">{{ __('From address') }}</label><input id="set-mail-from-address" name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com" autocomplete="off">
     </div>
     <div class="card" data-tab-panel="email" hidden>
         <h2>{{ __('Test delivery') }}</h2>
@@ -223,6 +224,30 @@
     try { saved = sessionStorage.getItem(KEY); } catch (e) {}
     var wanted = initial || saved || 'general';
     activate(tabs.some(function (b) { return b.dataset.setTab === wanted; }) ? wanted : 'general', false);
+})();
+</script>
+<script>
+(function () {
+    var sel = document.getElementById('set-mail-driver');
+    if (!sel) return;
+    var smtpFields = ['set-mail-host', 'set-mail-port', 'set-mail-username', 'set-mail-password', 'set-mail-encryption']
+        .map(function (id) { return document.getElementById(id); })
+        .filter(Boolean);
+    var requiredIds = ['set-mail-host', 'set-mail-port', 'set-mail-from-address'];
+    var hint = document.getElementById('mail-driver-hint');
+
+    function sync() {
+        var smtp = sel.value === 'smtp';
+        smtpFields.forEach(function (f) { f.disabled = !smtp; });
+        requiredIds.forEach(function (id) {
+            var f = document.getElementById(id);
+            if (f) f.required = smtp;
+        });
+        if (hint) hint.hidden = smtp;
+    }
+
+    sel.addEventListener('change', sync);
+    sync();
 })();
 </script>
 @endsection

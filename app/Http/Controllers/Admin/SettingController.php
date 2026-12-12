@@ -72,12 +72,12 @@ class SettingController extends Controller
             'notify.telegram_bot_token' => ['nullable', 'string', 'max:255'],
             'notify.telegram_chat_id' => ['nullable', 'string', 'max:255'],
             'mail.driver' => ['nullable', 'in:log,smtp'],
-            'mail.host' => ['nullable', 'string', 'max:255'],
-            'mail.port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'mail.host' => ['nullable', 'required_if:mail.driver,smtp', 'string', 'max:255'],
+            'mail.port' => ['nullable', 'required_if:mail.driver,smtp', 'integer', 'min:1', 'max:65535'],
             'mail.username' => ['nullable', 'string', 'max:255'],
             'mail.password' => ['nullable', 'string', 'max:1000'],
             'mail.encryption' => ['nullable', 'in:tls,ssl,none'],
-            'mail.from_address' => ['nullable', 'email', 'max:255'],
+            'mail.from_address' => ['nullable', 'required_if:mail.driver,smtp', 'email', 'max:255'],
             'mail.from_name' => ['nullable', 'string', 'max:255'],
         ]);
 
