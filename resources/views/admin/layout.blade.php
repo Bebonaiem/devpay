@@ -13,7 +13,7 @@
           --bg0: #06080c; --bg1: #0a0e15;
           --panel: #0e141d; --panel2: #141b27; --panel3: #1a2231;
           --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.13);
-          --txt: #eef1f7; --mut: #9aa4b8; --dim: #646e82;
+          --txt: #eef1f7; --mut: #9aa4b8; --dim: #7c8598;
           --amb: #f5a524; --amb2: #ffcf5c; --amb-ink: #221303;
           --amb-glow: rgba(245,165,36,.35);
           --ok: #3ddc84; --bad: #f05662; --info: #4aa8ff; --vio: #a78bfa;
