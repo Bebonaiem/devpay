@@ -166,7 +166,7 @@ a.chip:hover { border-color: var(--amb); color: var(--amb); text-decoration: non
 /* product image banner with graceful fallback */
 .pimg-wrap { overflow: hidden; border-radius: 10px; margin-bottom: 14px; border: 1px solid var(--line); }.pimg { display: block; width: 100%; object-fit: cover; margin: 0; border: 0; border-radius: 0; transition: transform 0.4s ease; }
 a.card:hover .pimg, .card.lift:hover .pimg { transform: scale(1.05); }.pimg-fallback { display: flex; align-items: center; justify-content: center; width: 100%; margin-bottom: 14px; font-family: var(--mono); font-weight: 700; text-shadow: 0 0 26px rgba(255, 178, 36, 0.4); }
-.pimg-hero { height: 300px; }
+.pimg-hero { height: auto; aspect-ratio: 16 / 9; }
 .spec { margin: 16px 0; border-top: 1px dashed var(--line2); }
 .spec > div { display: flex; align-items: baseline; gap: 8px; padding: 9px 2px; border-bottom: 1px dashed var(--line2); font-size: 0.9rem; }
 .spec dt { color: var(--mut); }
@@ -1173,9 +1173,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .card:focus-within
 
 /* product media inside plain cards keeps its rounded frame */
 .pimg-fallback { border-radius: 10px; margin-bottom: 14px; height: 168px; border: 1px solid var(--line2); }
-.pimg { height: 168px; }
+.pimg:not(.pimg-hero) { height: 168px; }
 .product-card .pc-media .pimg,
-.product-card .pc-media .pimg-fallback { height: 176px; border: 0; border-radius: 0; margin: 0; }
+.product-card .pc-media .pimg-fallback { height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 0; margin: 0; }
 
 /* dashboard due banner */
 .due-card {
