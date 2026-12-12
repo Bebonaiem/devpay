@@ -1625,3 +1625,87 @@ footer.site { background: linear-gradient(180deg, transparent, rgba(255, 255, 25
   .btn:hover, .plan-card:hover, .product-card:hover,
   .accside nav a:hover, .accside a.acc-link:hover, .bill-row:hover { transform: none !important; }
 }
+
+/* ===== layer: billing cards (standalone invoice/order cards) =====
+   Each bill-row is its own elevated card with a status accent bar,
+   instead of rows divided inside one shared panel. */
+.bill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+.bill-row {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 18px;
+  background: linear-gradient(160deg, var(--panel3) 0%, var(--panel2) 45%, var(--panel) 100%);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.bill-row::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--amb-hot), var(--amb));
+  opacity: 0.85;
+}
+.bill-row:has(.bill-ico.paid)::before { background: linear-gradient(180deg, #5ce79a, var(--ok)); }
+.bill-row:has(.bill-ico.overdue)::before,
+.bill-row:has(.bill-ico.cancelled)::before,
+.bill-row:has(.bill-ico.refunded)::before { background: linear-gradient(180deg, #ff8a94, var(--bad)); }
+.bill-row:hover {
+  background: linear-gradient(160deg, var(--panel3) 0%, var(--panel2) 45%, var(--panel) 100%);
+  border-color: rgba(255, 178, 36, 0.35);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 178, 36, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transform: translateY(-2px);
+}
+.bill-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  color: var(--mut);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.bill-ico svg { width: 22px; height: 22px; }
+.bill-ico.paid {
+  color: #5ce79a;
+  border-color: rgba(61, 220, 132, 0.4);
+  background: linear-gradient(160deg, rgba(61, 220, 132, 0.2), rgba(61, 220, 132, 0.06));
+}
+.bill-ico.pending {
+  color: var(--amb-hot);
+  border-color: rgba(255, 178, 36, 0.42);
+  background: linear-gradient(160deg, rgba(255, 178, 36, 0.2), rgba(255, 178, 36, 0.06));
+}
+.bill-ico.overdue {
+  color: #ff8a94;
+  border-color: rgba(240, 68, 82, 0.45);
+  background: linear-gradient(160deg, rgba(240, 68, 82, 0.2), rgba(240, 68, 82, 0.06));
+}
+.bill-ico.cancelled, .bill-ico.refunded {
+  color: #ff8a94;
+  border-color: rgba(240, 68, 82, 0.32);
+  background: linear-gradient(160deg, rgba(240, 68, 82, 0.12), rgba(240, 68, 82, 0.04));
+}
+.bill-title { font-size: 1.02rem; font-weight: 700; }
+.bill-meta { color: var(--mut); }
+.bill-amount .mono { font-size: 1.12rem; font-weight: 700; }
+.bill-row:has(.bill-ico.paid) .bill-amount .mono { color: #7dedab; }
+.bill-row:has(.bill-ico.overdue) .bill-amount .mono { color: #ff9aa2; }
+.bill-status .pill { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.bill-actions .btn.icon { border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .bill-row:hover { transform: none !important; }
+}

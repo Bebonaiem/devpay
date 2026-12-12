@@ -42,7 +42,7 @@
         <div class="bill-list" data-reveal>
             @foreach($invoices as $invoice)
                 <div class="bill-row">
-                    <span class="bill-ico {{ $invoice->status }}" aria-hidden="true">@include('partials.icon', ['name' => 'card'])</span>
+                    <span class="bill-ico {{ $invoice->status }}" aria-hidden="true">@include('partials.icon', ['name' => $invoice->status === 'paid' ? 'check-circle' : ($invoice->status === 'overdue' ? 'alert' : ($invoice->status === 'pending' ? 'clock' : 'card'))])</span>
 
                     <div class="bill-main">
                         <a class="bill-title" href="{{ route('invoices.show', $invoice) }}">{{ $invoice->displayNumber() }}</a>
