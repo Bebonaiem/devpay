@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Referral;
+use App\Models\SavedPaymentMethod;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use Illuminate\Http\Request;
@@ -67,7 +68,54 @@ class WalletController extends Controller
                 ->withErrors(['card' => __('We could not verify the saved card. Please try again.')]);
         }
 
-        return view('wallet.cards', ['user' => $user, 'tokens' => $user->tokens()->latest()->get()]);
+        // Cards saved under the old single-card scheme live only in
+        // users.stripe_pm_id; materialize them as a row on first visit
+        // so every card goes through the same list UI.
+        if ($user->stripe_pm_id && ! $user->savedPaymentMethods()->where('gateway_pm_id', $user->stripe_pm_id)->exists()) {
+            $user->savedPaymentMethods()->create([
+                'gateway' => 'stripe',
+                'gateway_pm_id' => $user->stripe_pm_id,
+                'is_default' => ! $user->savedPaymentMethods()->where('is_default', true)->exists(),
+            ]);
+        }
+
+        return view('wallet.cards', [
+            'user' => $user,
+            'cards' => $user->savedPaymentMethods()->get(),
+            'tokens' => $user->tokens()->latest()->get(),
+        ]);
+    }
+
+    public function makeDefaultCard(Request $request, int $cardId)
+    {
+        $card = $request->user()->savedPaymentMethods()->whereKey($cardId)->firstOrFail();
+        $card->markAsDefault();
+
+        return back()->with('status', __('Default card updated.'));
+    }
+
+    public function destroyCard(Request $request, int $cardId)
+    {
+        $user = $request->user();
+        $card = $user->savedPaymentMethods()->whereKey($cardId)->firstOrFail();
+        $wasDefault = $card->is_default;
+
+        $gateway = app(GatewayManager::class)->find('stripe');
+        if ($gateway && method_exists($gateway, 'detachSavedMethod')) {
+            $gateway->detachSavedMethod($card);
+        }
+
+        $card->delete();
+
+        if ($wasDefault) {
+            // Promote the oldest remaining card so auto-renewals
+            // keep working; syncLegacyColumns clears the legacy
+            // mirror when none remain.
+            ($user->savedPaymentMethods()->oldest('id')->first()?->markAsDefault())
+                ?? SavedPaymentMethod::syncLegacyColumns($user);
+        }
+
+        return back()->with('status', __('Card removed.'));
     }
 
     public function saveCard(Request $request)

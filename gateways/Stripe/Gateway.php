@@ -6,6 +6,7 @@ use App\Contracts\PaymentGateway;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\SavedPaymentMethod;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillingService;
@@ -433,15 +434,54 @@ class Gateway implements PaymentGateway
         }
 
         $paymentMethod = $setupIntent->payment_method;
+        $card = $paymentMethod instanceof StripeObject ? $paymentMethod->card : null;
         if ($paymentMethod instanceof StripeObject) {
             $paymentMethod = $paymentMethod->id;
         }
 
-        $user->forceFill([
-            // Never overwrite a known customer with null.
-            'stripe_customer_id' => $customerId ?? $user->stripe_customer_id,
-            'stripe_pm_id' => $paymentMethod,
+        if (! $paymentMethod) {
+            return;
+        }
+
+        // Display details (brand/last4/expiry) come from the payment
+        // method itself; a lookup failure just leaves the row plainly
+        // labelled.
+        if ($card === null) {
+            try {
+                $card = $this->client()->paymentMethods->retrieve($paymentMethod)->card ?? null;
+            } catch (\Throwable) {
+                $card = null;
+            }
+        }
+
+        // Never overwrite a known customer with null.
+        if ($customerId) {
+            $user->forceFill(['stripe_customer_id' => $customerId])->save();
+        }
+
+        $existing = $user->savedPaymentMethods()
+            ->where('gateway', 'stripe')
+            ->where('gateway_pm_id', $paymentMethod)
+            ->first();
+
+        $hasDefault = $user->savedPaymentMethods()->where('is_default', true)->exists();
+
+        $method = $existing ?? new SavedPaymentMethod([
+            'user_id' => $user->id,
+            'gateway' => 'stripe',
+            'gateway_pm_id' => $paymentMethod,
+        ]);
+        $method->forceFill([
+            'brand' => $card->brand ?? null,
+            'last4' => $card->last4 ?? null,
+            'exp_month' => $card->exp_month ?? null,
+            'exp_year' => $card->exp_year ?? null,
+            // The first saved card becomes the auto-renewal default;
+            // re-saving an existing card keeps its current status.
+            'is_default' => $existing?->is_default ?? ! $hasDefault,
         ])->save();
+
+        SavedPaymentMethod::syncLegacyColumns($user);
     }
 
     protected function onPaymentFailed(object $intent): void
@@ -549,7 +589,13 @@ class Gateway implements PaymentGateway
 
     public function charge(Invoice $invoice, User $user): bool
     {
-        if (! $user->stripe_customer_id || ! $user->stripe_pm_id) {
+        // Auto-renewals charge the user's default saved card; the
+        // legacy users.stripe_pm_id mirror is the fallback for cards
+        // saved before multi-card support.
+        $customerId = $user->stripe_customer_id;
+        $paymentMethodId = $user->defaultSavedPaymentMethod()?->gateway_pm_id ?? $user->stripe_pm_id;
+
+        if (! $customerId || ! $paymentMethodId) {
             return false;
         }
 
@@ -565,8 +611,8 @@ class Gateway implements PaymentGateway
                 [
                     'amount' => $units,
                     'currency' => $currency,
-                    'customer' => $user->stripe_customer_id,
-                    'payment_method' => $user->stripe_pm_id,
+                    'customer' => $customerId,
+                    'payment_method' => $paymentMethodId,
                     'off_session' => true,
                     'confirm' => true,
                     'metadata' => ['invoice_id' => (string) $invoice->id],
@@ -586,6 +632,20 @@ class Gateway implements PaymentGateway
         }
 
         return false;
+    }
+
+    /**
+     * Detach a saved card from its Stripe customer (best effort —
+     * deleting the local row is what gates future charges).
+     */
+    public function detachSavedMethod(SavedPaymentMethod $method): void
+    {
+        try {
+            $this->client()->paymentMethods->detach($method->gateway_pm_id);
+        } catch (\Throwable) {
+            // Already detached, or the gateway is unreachable; the
+            // caller removes the local row regardless.
+        }
     }
 
     protected function recordChargeFailure(Invoice $invoice, User $user, ?string $intentId, string $reason): void

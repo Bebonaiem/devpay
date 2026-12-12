@@ -22,24 +22,47 @@
     <div class="grid-2" style="margin-top:18px">
         <div class="card" data-reveal>
             <div class="card-head">
-                <h2>{{ __('Auto-renew card') }}</h2>
-                @if($user->stripe_pm_id)
+                <h2>{{ __('Saved cards') }}</h2>
+                @if($cards->count())
                     <span class="pill ok">{{ __('Active') }}</span>
                 @else
                     <span class="pill">{{ __('Not set') }}</span>
                 @endif
             </div>
-            <p class="mut small">
-                @if($user->stripe_pm_id)
-                    {{ __('A card is saved for auto-renewal. Renewal invoices are charged automatically when they are due.') }}
-                @else
-                    {{ __('No card saved. Add one to let renewals charge automatically instead of waiting for a manual payment.') }}
-                @endif
-            </p>
+            @if($cards->count())
+                <p class="mut small">{{ __('A card is saved for auto-renewal. Renewal invoices are charged automatically when they are due.') }}</p>
+                @foreach($cards as $card)
+                    <div class="list-row" style="padding:11px 0">
+                        <div class="lr-main">
+                            <div class="lr-title" style="font-size:.9rem">
+                                @include('partials.icon', ['name' => 'card']) {{ $card->brandLabel() }}
+                                @if($card->is_default)
+                                    <span class="pill ok">{{ __('default') }}</span>
+                                @endif
+                            </div>
+                            @if($card->expiryLabel())
+                                <div class="lr-sub">{{ __('Expires') }} {{ $card->expiryLabel() }}</div>
+                            @endif
+                        </div>
+                        <div class="row-flex">
+                            @unless($card->is_default)
+                                <form method="POST" action="{{ route('wallet.cards.default', $card) }}" data-submit-loading>@csrf
+                                    <button class="btn ghost sm" type="submit">{{ __('Make default') }}</button>
+                                </form>
+                            @endunless
+                            <form method="POST" action="{{ route('wallet.cards.destroy', $card) }}" data-submit-loading>@csrf @method('DELETE')
+                                <button class="btn danger sm" type="submit" data-confirm="{{ __('Remove this card?') }}">{{ __('Remove') }}</button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            @else
+                <p class="mut small">{{ __('No card saved. Add one to let renewals charge automatically instead of waiting for a manual payment.') }}</p>
+            @endif
             <form method="POST" action="{{ route('wallet.cards.save') }}" data-submit-loading>
                 @csrf
-                <button class="btn {{ $user->stripe_pm_id ? 'ghost' : '' }} block" type="submit">
-                    @include('partials.icon', ['name' => 'card']) {{ $user->stripe_pm_id ? __('Replace card') : __('Save card') }}
+                <button class="btn {{ $cards->count() ? 'ghost' : '' }} block" type="submit">
+                    @include('partials.icon', ['name' => 'card']) {{ $cards->count() ? __('Add another card') : __('Save card') }}
                 </button>
             </form>
             <ul class="trust-list">

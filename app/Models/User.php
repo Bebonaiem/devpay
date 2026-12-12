@@ -109,6 +109,23 @@ class User extends Authenticatable
         return $this->hasMany(WebhookEndpoint::class)->latest();
     }
 
+    /**
+     * Cards saved for one-click renewals, default card first.
+     */
+    public function savedPaymentMethods(): HasMany
+    {
+        return $this->hasMany(SavedPaymentMethod::class)
+            ->orderByDesc('is_default')
+            ->oldest('id');
+    }
+
+    public function defaultSavedPaymentMethod(): ?SavedPaymentMethod
+    {
+        return $this->savedPaymentMethods()
+            ->where('is_default', true)
+            ->first();
+    }
+
     public function isVerified(): bool
     {
         return $this->email_verified_at !== null;

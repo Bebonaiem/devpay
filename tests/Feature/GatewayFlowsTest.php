@@ -6,6 +6,7 @@ use App\Mail\DevliopayMail;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
+use App\Models\SavedPaymentMethod;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
@@ -88,6 +89,29 @@ class GatewayFlowsTest extends TestCase
         $client->checkout = $checkout;
 
         return $client;
+    }
+
+    /** Gateway double whose setup flow completes with the given card. */
+    protected function gatewayForSetup(User $user, string $sessionId, string $pmId, string $customerId, object $card): StripeGateway
+    {
+        $session = (object) [
+            'status' => 'complete',
+            'customer' => $customerId,
+            'setup_intent' => 'seti_'.$pmId,
+            'metadata' => (object) ['type' => 'setup', 'user_id' => (string) $user->id],
+        ];
+        $sessions = Mockery::mock();
+        $sessions->shouldReceive('retrieve')->with($sessionId)->once()->andReturn($session);
+
+        $client = $this->stripeClientWithSessions($sessions);
+        $intents = Mockery::mock();
+        $intents->shouldReceive('retrieve')->with('seti_'.$pmId)->once()->andReturn((object) ['payment_method' => $pmId]);
+        $client->setupIntents = $intents;
+        $pms = Mockery::mock();
+        $pms->shouldReceive('retrieve')->with($pmId)->once()->andReturn((object) ['card' => $card]);
+        $client->paymentMethods = $pms;
+
+        return $this->stripeGatewayWith($client);
     }
 
     public function test_stripe_verify_checkout_session_marks_invoice_paid(): void
@@ -220,12 +244,21 @@ class GatewayFlowsTest extends TestCase
         $intents = Mockery::mock();
         $intents->shouldReceive('retrieve')->with('seti_1')->once()->andReturn((object) ['payment_method' => 'pm_saved_1']);
         $client->setupIntents = $intents;
+        $pms = Mockery::mock();
+        $pms->shouldReceive('retrieve')->with('pm_saved_1')->once()
+            ->andReturn((object) ['card' => (object) ['brand' => 'visa', 'last4' => '4242', 'exp_month' => 12, 'exp_year' => 2034]]);
+        $client->paymentMethods = $pms;
 
         $gateway = $this->stripeGatewayWith($client);
 
         $this->assertTrue($gateway->verifySetupSession('cs_setup_1', $this->client)['ok']);
         $this->assertEquals('cus_saved_1', $this->client->fresh()->stripe_customer_id);
         $this->assertEquals('pm_saved_1', $this->client->fresh()->stripe_pm_id);
+        $row = SavedPaymentMethod::query()->where('user_id', $this->client->id)->first();
+        $this->assertEquals('pm_saved_1', $row->gateway_pm_id);
+        $this->assertEquals('visa', $row->brand);
+        $this->assertEquals('4242', $row->last4);
+        $this->assertTrue($row->is_default);
 
         // Sessions created without an explicit customer leave
         // session->customer empty; the id must come from the SetupIntent.
@@ -246,6 +279,10 @@ class GatewayFlowsTest extends TestCase
         $intents3->shouldReceive('retrieve')->with('seti_2')->once()
             ->andReturn((object) ['payment_method' => 'pm_2', 'customer' => 'cus_from_intent']);
         $client3->setupIntents = $intents3;
+        $pms3 = Mockery::mock();
+        $pms3->shouldReceive('retrieve')->with('pm_2')->once()
+            ->andReturn((object) ['card' => (object) ['brand' => 'mastercard', 'last4' => '5555', 'exp_month' => 3, 'exp_year' => 2031]]);
+        $client3->paymentMethods = $pms3;
         $gateway3 = $this->stripeGatewayWith($client3);
 
         $this->assertTrue($gateway3->verifySetupSession('cs_setup_2', $nocust)['ok']);
@@ -299,6 +336,110 @@ class GatewayFlowsTest extends TestCase
 
         $this->assertSame('https://checkout.stripe.com/setup/1', $gateway->createBillingAgreement($user));
         $this->assertEquals('cus_created_1', $user->fresh()->stripe_customer_id);
+    }
+
+    public function test_second_saved_card_keeps_first_as_default(): void
+    {
+        $visa = (object) ['brand' => 'visa', 'last4' => '4242', 'exp_month' => 12, 'exp_year' => 2034];
+        $mc = (object) ['brand' => 'mastercard', 'last4' => '5555', 'exp_month' => 3, 'exp_year' => 2031];
+
+        $this->gatewayForSetup($this->client, 'cs_one', 'pm_one', 'cus_multi', $visa)
+            ->verifySetupSession('cs_one', $this->client);
+        $this->gatewayForSetup($this->client, 'cs_two', 'pm_two', 'cus_multi', $mc)
+            ->verifySetupSession('cs_two', $this->client);
+
+        $cards = $this->client->fresh()->savedPaymentMethods()->get();
+        $this->assertCount(2, $cards);
+        $this->assertEquals('pm_one', $cards->firstWhere('is_default', true)->gateway_pm_id);
+        $this->assertEquals('pm_one', $this->client->fresh()->stripe_pm_id);
+
+        // Re-verifying the same session (page refresh) must not duplicate.
+        $this->gatewayForSetup($this->client, 'cs_one_again', 'pm_one', 'cus_multi', $visa)
+            ->verifySetupSession('cs_one_again', $this->client);
+        $this->assertCount(2, $this->client->fresh()->savedPaymentMethods);
+    }
+
+    public function test_default_and_destroy_card_routes_manage_multiple_cards(): void
+    {
+        $this->client->forceFill(['stripe_customer_id' => 'cus_multi'])->save();
+
+        $first = SavedPaymentMethod::factory()->for($this->client)->defaultCard()->create(['gateway_pm_id' => 'pm_first']);
+        $second = SavedPaymentMethod::factory()->for($this->client)->create(['gateway_pm_id' => 'pm_second']);
+        SavedPaymentMethod::syncLegacyColumns($this->client);
+        $this->assertEquals('pm_first', $this->client->fresh()->stripe_pm_id);
+
+        $other = User::query()->create([
+            'name' => 'Other', 'email' => 'other2@test.com', 'password' => 'password', 'email_verified_at' => now(),
+        ]);
+        $foreign = SavedPaymentMethod::factory()->for($other)->defaultCard()->create();
+
+        $this->actingAs($this->client)
+            ->post(route('wallet.cards.default', $foreign))
+            ->assertNotFound();
+
+        $this->actingAs($this->client)
+            ->from(route('wallet.cards'))
+            ->post(route('wallet.cards.default', $second))
+            ->assertRedirect(route('wallet.cards'));
+        $this->assertTrue($second->fresh()->is_default);
+        $this->assertFalse($first->fresh()->is_default);
+        $this->assertEquals('pm_second', $this->client->fresh()->stripe_pm_id);
+
+        $this->actingAs($this->client)
+            ->from(route('wallet.cards'))
+            ->delete(route('wallet.cards.destroy', $second))
+            ->assertRedirect(route('wallet.cards'));
+        $this->assertTrue($first->fresh()->is_default);
+        $this->assertEquals('pm_first', $this->client->fresh()->stripe_pm_id);
+
+        $this->actingAs($this->client)
+            ->from(route('wallet.cards'))
+            ->delete(route('wallet.cards.destroy', $first))
+            ->assertRedirect(route('wallet.cards'));
+        $this->assertNull($this->client->fresh()->stripe_pm_id);
+        $this->assertEquals('cus_multi', $this->client->fresh()->stripe_customer_id);
+    }
+
+    public function test_charge_uses_default_saved_card(): void
+    {
+        $this->client->forceFill(['stripe_customer_id' => 'cus_1', 'stripe_pm_id' => 'pm_legacy'])->save();
+        SavedPaymentMethod::factory()->for($this->client)->defaultCard()->create(['gateway_pm_id' => 'pm_first']);
+        $second = SavedPaymentMethod::factory()->for($this->client)->create(['gateway_pm_id' => 'pm_second']);
+        $second->markAsDefault();
+        $invoice = $this->makeInvoice();
+
+        $client = new StripeClient('sk_test_fake');
+        $intent = Mockery::mock();
+        $intent->id = 'pi_default_1';
+        $intent->status = 'succeeded';
+        $intent->shouldReceive('toArray')->andReturn(['id' => 'pi_default_1', 'status' => 'succeeded']);
+        $intents = Mockery::mock();
+        $intents->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(fn ($params) => ($params['payment_method'] ?? null) === 'pm_second' && ($params['customer'] ?? null) === 'cus_1'), Mockery::any())
+            ->andReturn($intent);
+        $client->paymentIntents = $intents;
+
+        $gateway = $this->stripeGatewayWith($client);
+
+        $this->assertTrue($gateway->charge($invoice->fresh(), $this->client->fresh()));
+        $this->assertEquals(Invoice::STATUS_PAID, $invoice->fresh()->status);
+    }
+
+    public function test_legacy_single_card_materializes_on_cards_page(): void
+    {
+        $this->client->forceFill(['stripe_customer_id' => 'cus_legacy', 'stripe_pm_id' => 'pm_legacy'])->save();
+
+        $this->actingAs($this->client)
+            ->get(route('wallet.cards'))
+            ->assertOk()
+            ->assertDontSee('pm_legacy', false);
+
+        $this->assertDatabaseHas('saved_payment_methods', [
+            'user_id' => $this->client->id,
+            'gateway_pm_id' => 'pm_legacy',
+            'is_default' => true,
+        ]);
     }
 
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void

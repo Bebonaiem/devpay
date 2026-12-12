@@ -746,7 +746,9 @@ class BillingService
                 foreach ($batch as $invoice) {
                     $user = $invoice->user;
 
-                    if (! $user || ! $user->stripe_customer_id || ! $user->stripe_pm_id) {
+                    $hasCard = $user && ($user->defaultSavedPaymentMethod() || $user->stripe_pm_id);
+
+                    if (! $user || ! $user->stripe_customer_id || ! $hasCard) {
                         continue;
                     }
 

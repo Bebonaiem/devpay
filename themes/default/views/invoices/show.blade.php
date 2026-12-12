@@ -141,7 +141,7 @@
                         @endif
                         <button class="btn block lg" type="submit">{{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}</button>
                     </form>
-                    @if(auth()->user()->stripe_pm_id)
+                    @if(auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id)
                         <form method="POST" action="{{ route('invoices.auto-renew', $invoice) }}" style="margin-top:8px">@csrf
                             <button class="btn ghost block" type="submit">{{ __('Charge saved card') }}</button>
                         </form>

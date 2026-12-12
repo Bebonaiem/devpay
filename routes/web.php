@@ -130,6 +130,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:checkout')->name('wallet.topup');
     Route::get('/wallet/cards', [WalletController::class, 'cards'])->name('wallet.cards');
     Route::post('/wallet/cards', [WalletController::class, 'saveCard'])->middleware('throttle:checkout')->name('wallet.cards.save');
+    Route::post('/wallet/cards/{card}/default', [WalletController::class, 'makeDefaultCard'])->middleware('throttle:forms')->name('wallet.cards.default');
+    Route::delete('/wallet/cards/{card}', [WalletController::class, 'destroyCard'])->middleware('throttle:forms')->name('wallet.cards.destroy');
     Route::post('/invoices/{invoice}/auto-renew', [WalletController::class, 'autoRenew'])->middleware('throttle:checkout')->name('invoices.auto-renew');
     Route::delete('/wallet/tokens/{tokenId}', [WalletController::class, 'destroyToken'])->middleware('throttle:forms')->name('wallet.tokens.destroy');
 
