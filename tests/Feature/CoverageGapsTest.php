@@ -13,6 +13,7 @@ use App\Models\WalletTransaction;
 use App\Services\BillingService;
 use App\Services\ProvisioningService;
 use App\Services\WalletService;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -493,6 +494,20 @@ class CoverageGapsTest extends TestCase
             'options' => [['option_id' => $option->id, 'value' => 'req10']],
         ]]);
         $this->assertEquals(103.0, $quote['subtotal']);
+    }
+
+    public function test_seeder_refuses_default_admin_password_in_production(): void
+    {
+        $this->app->instance('env', 'production');
+
+        try {
+            (new DatabaseSeeder)->run();
+            $this->fail('Expected RuntimeException for default admin password in production.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('ADMIN_PASSWORD', $e->getMessage());
+        } finally {
+            $this->app->instance('env', 'testing');
+        }
     }
 
     public function test_admin_invoice_search_matches_display_number(): void

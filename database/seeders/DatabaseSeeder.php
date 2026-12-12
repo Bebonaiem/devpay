@@ -62,9 +62,16 @@ class DatabaseSeeder extends Seeder
 
         $email = env('ADMIN_EMAIL', 'admin@devliopay.test');
 
+        // The documented dev default password must never silently ship
+        // to production: seeding there requires an explicit secret.
+        $adminPassword = env('ADMIN_PASSWORD', 'password');
+        if (app()->environment('production') && ($adminPassword === '' || $adminPassword === 'password')) {
+            throw new \RuntimeException('Refusing to seed the default admin password in production. Set a strong ADMIN_PASSWORD in .env first.');
+        }
+
         $admin = User::query()->firstOrCreate(['email' => $email], [
             'name' => 'Admin',
-            'password' => env('ADMIN_PASSWORD', 'password'),
+            'password' => $adminPassword,
             'lang' => 'ar',
             'referral_code' => strtoupper(Str::random(8)),
         ]);
