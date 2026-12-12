@@ -13,19 +13,19 @@
 <div class="grid2">
     <div class="card">
         <h2>{{ __('General') }}</h2>
-        <label>{{ __('Site name') }}</label><input name="site[name]" value="{{ old('site.name', $settings['site.name'] ?? 'Devliopay') }}">
-        <label>{{ __('Default display currency') }} <small class="mut">({{ __('guests see prices in this — charging is always :base', ['base' => config('devliopay.base_currency')]) }})</small></label>
-        <select name="site[currency]">
+        <label for="set-site-name">{{ __('Site name') }}</label><input id="set-site-name" name="site[name]" value="{{ old('site.name', $settings['site.name'] ?? 'Devliopay') }}">
+        <label for="set-site-currency">{{ __('Default display currency') }} <small class="mut">({{ __('guests see prices in this — charging is always :base', ['base' => config('devliopay.base_currency')]) }})</small></label>
+        <select id="set-site-currency" name="site[currency]">
             @foreach($currencies->where('active') as $c)
                 <option value="{{ $c->code }}" @selected(old('site.currency', $settings['site.currency'] ?? 'USD') === $c->code)>{{ $c->code }} — {{ $c->name }} ({{ $c->symbol }})</option>
             @endforeach
         </select>
-        <label>{{ __('Referral reward %') }}</label><input name="referral[percent]" type="number" step="0.01" value="{{ old('referral.percent', $settings['referral.percent'] ?? 10) }}">
+        <label for="set-referral-percent">{{ __('Referral reward %') }}</label><input id="set-referral-percent" name="referral[percent]" type="number" step="0.01" value="{{ old('referral.percent', $settings['referral.percent'] ?? 10) }}">
     </div>
     <div class="card">
         <h2>{{ __('SEO') }}</h2>
-        <label>{{ __('Meta title') }}</label><input name="site[meta_title]" value="{{ old('site.meta_title', $settings['site.meta_title'] ?? '') }}">
-        <label>{{ __('Meta description') }}</label><textarea name="site[meta_description]" rows="2">{{ old('site.meta_description', $settings['site.meta_description'] ?? '') }}</textarea>
+        <label for="set-meta-title">{{ __('Meta title') }}</label><input id="set-meta-title" name="site[meta_title]" value="{{ old('site.meta_title', $settings['site.meta_title'] ?? '') }}">
+        <label for="set-meta-description">{{ __('Meta description') }}</label><textarea id="set-meta-description" name="site[meta_description]" rows="2">{{ old('site.meta_description', $settings['site.meta_description'] ?? '') }}</textarea>
         <p class="mut"><a href="{{ route('sitemap') }}" target="_blank">sitemap.xml</a> {{ __('is generated automatically.') }}</p>
     </div>
     <div class="card">
@@ -35,41 +35,41 @@
     <div class="card">
         <h2>{{ __('Bot protection (Cloudflare Turnstile)') }}</h2>
         <p class="mut">{{ __('Empty = off. Shown on the register form when set.') }}</p>
-        <label>{{ __('Site key') }}</label><input name="site[turnstile_site_key]" value="{{ old('site.turnstile_site_key', $settings['site.turnstile_site_key'] ?? '') }}">
-        <label>{{ __('Secret key') }}</label><input name="site[turnstile_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+        <label for="set-turnstile-site-key">{{ __('Site key') }}</label><input id="set-turnstile-site-key" name="site[turnstile_site_key]" value="{{ old('site.turnstile_site_key', $settings['site.turnstile_site_key'] ?? '') }}">
+        <label for="set-turnstile-secret">{{ __('Secret key') }}</label><input id="set-turnstile-secret" name="site[turnstile_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
     </div>
     <div class="card">
         <h2>{{ __('Company (shown on invoices)') }}</h2>
-        <label>{{ __('Company name') }}</label><input name="site[company_name]" value="{{ old('site.company_name', $settings['site.company_name'] ?? '') }}">
-        <label>{{ __('Address') }}</label><input name="site[company_address]" value="{{ old('site.company_address', $settings['site.company_address'] ?? '') }}">
+        <label for="set-company-name">{{ __('Company name') }}</label><input id="set-company-name" name="site[company_name]" value="{{ old('site.company_name', $settings['site.company_name'] ?? '') }}">
+        <label for="set-company-address">{{ __('Address') }}</label><input id="set-company-address" name="site[company_address]" value="{{ old('site.company_address', $settings['site.company_address'] ?? '') }}">
         <div class="grid2">
-            <div><label>{{ __('Phone') }}</label><input name="site[company_phone]" value="{{ old('site.company_phone', $settings['site.company_phone'] ?? '') }}"></div>
-            <div><label>{{ __('Tax ID') }}</label><input name="site[tax_id]" value="{{ old('site.tax_id', $settings['site.tax_id'] ?? '') }}"></div>
+            <div><label for="set-company-phone">{{ __('Phone') }}</label><input id="set-company-phone" name="site[company_phone]" value="{{ old('site.company_phone', $settings['site.company_phone'] ?? '') }}"></div>
+            <div><label for="set-tax-id">{{ __('Tax ID') }}</label><input id="set-tax-id" name="site[tax_id]" value="{{ old('site.tax_id', $settings['site.tax_id'] ?? '') }}"></div>
         </div>
     </div>
     <div class="card">
         <h2>{{ __('Notifications') }}</h2>
         <label><input type="checkbox" name="notify[mail_enabled]" value="1" @checked(($settings['notify.mail_enabled'] ?? '1') === '1')> {{ __('Email enabled') }}</label>
-        <label>{{ __('Discord webhook URL') }}</label><input name="notify[discord_webhook]" value="{{ old('notify.discord_webhook', $settings['notify.discord_webhook'] ?? '') }}">
-        <label>{{ __('Telegram bot token') }}</label><input name="notify[telegram_bot_token]" value="{{ old('notify.telegram_bot_token', $settings['notify.telegram_bot_token'] ?? '') }}">
-        <label>{{ __('Telegram chat ID') }}</label><input name="notify[telegram_chat_id]" value="{{ old('notify.telegram_chat_id', $settings['notify.telegram_chat_id'] ?? '') }}">
+        <label for="set-discord-webhook">{{ __('Discord webhook URL') }}</label><input id="set-discord-webhook" name="notify[discord_webhook]" value="{{ old('notify.discord_webhook', $settings['notify.discord_webhook'] ?? '') }}">
+        <label for="set-telegram-bot-token">{{ __('Telegram bot token') }}</label><input id="set-telegram-bot-token" name="notify[telegram_bot_token]" value="{{ old('notify.telegram_bot_token', $settings['notify.telegram_bot_token'] ?? '') }}">
+        <label for="set-telegram-chat-id">{{ __('Telegram chat ID') }}</label><input id="set-telegram-chat-id" name="notify[telegram_chat_id]" value="{{ old('notify.telegram_chat_id', $settings['notify.telegram_chat_id'] ?? '') }}">
     </div>
     <div class="card">
         <h2>{{ __('Email (SMTP)') }}</h2>
-        <label>{{ __('Driver') }}</label>
-        <select name="mail[driver]">
+        <label for="set-mail-driver">{{ __('Driver') }}</label>
+        <select id="set-mail-driver" name="mail[driver]">
             <option value="log" @selected(($settings['mail.driver'] ?? 'log') === 'log')>Log (dev)</option>
             <option value="smtp" @selected(($settings['mail.driver'] ?? '') === 'smtp')>SMTP</option>
         </select>
         <div class="grid2">
-            <div><label>{{ __('SMTP host') }}</label><input name="mail[host]" value="{{ old('mail.host', $settings['mail.host'] ?? '') }}" placeholder="smtp.gmail.com"></div>
-            <div><label>{{ __('Port') }}</label><input name="mail[port]" type="number" value="{{ old('mail.port', $settings['mail.port'] ?? 587) }}"></div>
-            <div><label>{{ __('Username') }}</label><input name="mail[username]" value="{{ old('mail.username', $settings['mail.username'] ?? '') }}"></div>
-            <div><label>{{ __('Password') }}</label><input name="mail[password]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}"></div>
-            <div><label>{{ __('Encryption') }}</label><select name="mail[encryption]"><option value="tls" @selected(($settings['mail.encryption'] ?? 'tls') === 'tls')>TLS</option><option value="ssl" @selected(($settings['mail.encryption'] ?? '') === 'ssl')>SSL</option><option value="none" @selected(($settings['mail.encryption'] ?? '') === 'none')>None</option></select></div>
-            <div><label>{{ __('From name') }}</label><input name="mail[from_name]" value="{{ old('mail.from_name', $settings['mail.from_name'] ?? 'Devliopay') }}"></div>
+            <div><label for="set-mail-host">{{ __('SMTP host') }}</label><input id="set-mail-host" name="mail[host]" value="{{ old('mail.host', $settings['mail.host'] ?? '') }}" placeholder="smtp.gmail.com"></div>
+            <div><label for="set-mail-port">{{ __('Port') }}</label><input id="set-mail-port" name="mail[port]" type="number" value="{{ old('mail.port', $settings['mail.port'] ?? 587) }}"></div>
+            <div><label for="set-mail-username">{{ __('Username') }}</label><input id="set-mail-username" name="mail[username]" value="{{ old('mail.username', $settings['mail.username'] ?? '') }}"></div>
+            <div><label for="set-mail-password">{{ __('Password') }}</label><input id="set-mail-password" name="mail[password]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}"></div>
+            <div><label for="set-mail-encryption">{{ __('Encryption') }}</label><select id="set-mail-encryption" name="mail[encryption]"><option value="tls" @selected(($settings['mail.encryption'] ?? 'tls') === 'tls')>TLS</option><option value="ssl" @selected(($settings['mail.encryption'] ?? '') === 'ssl')>SSL</option><option value="none" @selected(($settings['mail.encryption'] ?? '') === 'none')>None</option></select></div>
+            <div><label for="set-mail-from-name">{{ __('From name') }}</label><input id="set-mail-from-name" name="mail[from_name]" value="{{ old('mail.from_name', $settings['mail.from_name'] ?? 'Devliopay') }}"></div>
         </div>
-        <label>{{ __('From address') }}</label><input name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com">
+        <label for="set-mail-from-address">{{ __('From address') }}</label><input id="set-mail-from-address" name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com">
     </div>
     <div class="card">
         <h2>{{ __('Test delivery') }}</h2>
@@ -99,7 +99,7 @@
         </tbody></table>
         @if(count($extraLocales))
             <form class="inline" method="POST" action="{{ route('admin.settings.locales.store') }}" style="display:flex;gap:8px;margin-top:10px">@csrf
-                <select name="code" style="margin:0">
+                <select name="code" style="margin:0" aria-label="{{ __('Language to add') }}">
                     @foreach($extraLocales as $code => $meta)
                         <option value="{{ $code }}">{{ $meta['name'] }} ({{ $code }})</option>
                     @endforeach
@@ -110,7 +110,7 @@
             <p class="mut">{{ __('All available languages are enabled.') }}</p>
         @endif
         <form class="inline" method="POST" action="{{ route('admin.settings.locales.default') }}" style="display:flex;gap:8px;margin-top:10px">@csrf
-            <select name="code" style="margin:0">
+            <select name="code" style="margin:0" aria-label="{{ __('Default content language') }}">
                 @foreach($contentLocales as $code => $meta)
                     <option value="{{ $code }}" @selected($code === $defaultContentLocale)>{{ $meta['name'] }} ({{ $code }})</option>
                 @endforeach
@@ -122,7 +122,7 @@
         <h2>{{ __('Send test email') }}</h2>
         <form class="inline" method="POST" action="{{ route('admin.settings.test-mail') }}">@csrf
             <div style="display:flex;gap:8px">
-                <input name="email" type="email" placeholder="you@example.com" style="margin:0" required>
+                <input name="email" type="email" placeholder="you@example.com" style="margin:0" required aria-label="{{ __('Test email address') }}">
                 <button class="btn secondary">{{ __('Send') }}</button>
             </div>
         </form>
@@ -141,10 +141,10 @@
         </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.currencies.store') }}" style="padding:0 20px 16px;display:block">@csrf
             <div style="display:flex;gap:8px">
-                <input name="code" placeholder="EGP" style="margin:0;max-width:90px" required>
-                <input name="name" placeholder="{{ __('Egyptian Pound') }}" style="margin:0" required>
-                <input name="symbol" placeholder="E£" style="margin:0;max-width:70px" required>
-                <input name="rate" type="number" step="0.000001" min="0.000001" placeholder="48" style="margin:0;max-width:100px" required>
+                <input name="code" placeholder="EGP" style="margin:0;max-width:90px" required aria-label="{{ __('Currency code') }}">
+                <input name="name" placeholder="{{ __('Egyptian Pound') }}" style="margin:0" required aria-label="{{ __('Currency name') }}">
+                <input name="symbol" placeholder="E£" style="margin:0;max-width:70px" required aria-label="{{ __('Currency symbol') }}">
+                <input name="rate" type="number" step="0.000001" min="0.000001" placeholder="48" style="margin:0;max-width:100px" required aria-label="{{ __('Exchange rate') }}">
                 <button class="btn">{{ __('Add') }}</button>
             </div>
         </form>
@@ -160,9 +160,9 @@
         </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.taxes.store') }}" style="padding:0 20px 16px;display:block">@csrf
             <div style="display:flex;gap:8px">
-                <input name="country" placeholder="EG" maxlength="2" style="margin:0;max-width:70px" required>
-                <input name="name" placeholder="VAT" style="margin:0" required>
-                <input name="rate" type="number" step="0.01" placeholder="14" style="margin:0;max-width:90px" required>
+                <input name="country" placeholder="EG" maxlength="2" style="margin:0;max-width:70px" required aria-label="{{ __('Country code') }}">
+                <input name="name" placeholder="VAT" style="margin:0" required aria-label="{{ __('Tax name') }}">
+                <input name="rate" type="number" step="0.01" placeholder="14" style="margin:0;max-width:90px" required aria-label="{{ __('Tax rate %') }}">
                 <button class="btn">{{ __('Add rule') }}</button>
             </div>
         </form>
