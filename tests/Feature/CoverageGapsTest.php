@@ -436,6 +436,22 @@ class CoverageGapsTest extends TestCase
         $this->assertTrue($fresh->suspended_at->gt(now()->subDay()), 'suspended_at should be refreshed so the grace clock restarts');
     }
 
+    public function test_backup_command_fails_gracefully_for_unreachable_mysql(): void
+    {
+        Storage::fake('local');
+        config([
+            'database.default' => 'mysqltest',
+            'database.connections.mysqltest' => [
+                'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 1,
+                'database' => 'nope', 'username' => 'root', 'password' => '',
+            ],
+        ]);
+
+        $this->artisan('billing:backup')->assertExitCode(1);
+        config(['database.default' => 'sqlite']);
+        $this->assertEquals([], Storage::disk('local')->files('backups'));
+    }
+
     public function test_admin_invoice_search_matches_display_number(): void
     {
         $invoice = $this->makeInvoice($this->client);
@@ -444,6 +460,21 @@ class CoverageGapsTest extends TestCase
             ->get(route('admin.invoices.index', ['q' => $invoice->displayNumber()]))
             ->assertOk()
             ->assertSee($invoice->displayNumber());
+    }
+
+    public function test_paypal_gateway_test_button_path_is_graceful_without_credentials(): void
+    {
+        // No PayPal credentials stored: the generic test action must
+        // fail gracefully (not 500) and the edit page must offer it.
+        $this->actingAs($this->admin)
+            ->get(route('admin.gateways.edit', 'paypal'))
+            ->assertOk()
+            ->assertSee('Test connection');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.gateways.test', 'paypal'))
+            ->assertRedirect()
+            ->assertSessionHas('gateway_error');
     }
 
     public function test_two_factor_secret_is_encrypted_at_rest(): void
