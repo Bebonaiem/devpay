@@ -632,6 +632,8 @@
     "Wrong code. Try again.": "كود غلط. حاول تاني.",
     "Two-factor authentication disabled.": "التحقق بخطوتين اتقفل.",
     "Security": "الأمان",
+    "Company": "الشركة",
+    "Settings sections": "أقسام الإعدادات",
     "Developers": "المطورين",
     "Two-factor check": "تحقق بخطوتين",
     "Second lock": "القفل التاني",

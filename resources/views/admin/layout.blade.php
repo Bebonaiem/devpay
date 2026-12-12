@@ -556,6 +556,38 @@
         aside a.lnk.on .ic-tile { color: var(--amb-ink); }
         .side-foot { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 18px; }
         aside .ver { letter-spacing: .08em; }
+        /* settings tabs + sticky save bar */
+        .set-tabs {
+          display: flex; gap: 8px; flex-wrap: wrap;
+          margin: 0 0 20px; padding: 8px;
+          position: sticky; top: 88px; z-index: 15;
+          border-radius: 16px; border: 1px solid var(--line);
+          background: rgba(11,15,24,.78);
+          backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+          box-shadow: 0 12px 32px rgba(0,0,0,.35);
+        }
+        .set-tabs button {
+          background: transparent; border: 1px solid transparent; color: var(--mut);
+          padding: 8px 15px; border-radius: 11px; cursor: pointer;
+          font-family: var(--sans); font-size: .85rem; font-weight: 600;
+          transition: all var(--tr);
+        }
+        .set-tabs button:hover { color: #fff; background: rgba(255,255,255,.05); }
+        .set-tabs button.on {
+          background: linear-gradient(135deg, var(--amb2), var(--amb));
+          color: var(--amb-ink); font-weight: 800;
+          box-shadow: 0 6px 18px var(--amb-glow);
+        }
+        [data-tab-panel][hidden] { display: none !important; }
+        .set-savebar {
+          position: sticky; bottom: 14px; z-index: 15;
+          display: flex; justify-content: flex-end;
+          margin-top: 20px; padding: 12px;
+          border-radius: 16px; border: 1px solid var(--line);
+          background: rgba(11,15,24,.78);
+          backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+          box-shadow: 0 14px 36px rgba(0,0,0,.4);
+        }
     </style>
 </head>
 <body>
