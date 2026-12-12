@@ -38,10 +38,12 @@
 
         <div class="card" data-reveal>
             <div class="card-head"><h2>{{ __('Summary') }}</h2></div>
+            <dl class="kvlist">
             <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->subtotal) }}</dd></div>
             @if($order->setup_fee > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->setup_fee) }}</dd></div>@endif
             @if($order->discount > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $order->discount) }}</dd></div>@endif
             @if($order->tax > 0)<div class="kv"><dt>{{ __('Tax') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->tax) }}</dd></div>@endif
+            </dl>
             <div class="total-row" style="border-top:1px solid var(--line2)">
                 <span class="t-label">{{ __('Total') }}</span>
                 <span class="t-value">{{ \App\Services\BillingService::money((float) $order->total) }}</span>

@@ -28,7 +28,7 @@
             <div class="stack">
                 <section class="card" data-reveal>
                     <div class="card-head">
-                        <h3>{{ __('Your order') }}</h3>
+                        <h2>{{ __('Your order') }}</h2>
                         <a class="small" href="{{ route('cart.index') }}">{{ __('Edit') }}</a>
                     </div>
                     @foreach($items as $row)
@@ -107,10 +107,12 @@
 
                 @php($dual = \App\Services\BillingService::dual($total))
                 <div class="totals" style="margin-top:8px">
+                    <dl class="kvlist">
                     <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['subtotal']) }}</dd></div>
                     @if($quote['setup_fee'] > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['setup_fee']) }}</dd></div>@endif
                     @if($quote['discount'] > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $quote['discount']) }}</dd></div>@endif
                     @if($quote['tax'] > 0)<div class="kv"><dt>{{ __('Tax') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['tax']) }}</dd></div>@endif
+                    </dl>
                     <div class="total-row">
                         <span class="t-label">{{ __('Total') }}</span>
                         <span class="t-value">{{ $dual['display'] }}</span>

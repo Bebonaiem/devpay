@@ -47,9 +47,11 @@
 
         <div class="card" data-reveal>
             <div class="card-head"><h2>{{ __('This session') }}</h2></div>
+            <dl class="kvlist">
             <div class="kv"><dt>{{ __('IP address') }}</dt><dd class="mono">{{ request()->ip() }}</dd></div>
             <div class="kv"><dt>{{ __('Language') }}</dt><dd class="mono">{{ $user->lang }}</dd></div>
             <div class="kv"><dt>{{ __('Email verified') }}</dt><dd>{{ $user->isVerified() ? __('Yes') : __('No') }}</dd></div>
+            </dl>
             <div class="faint tiny mt-16">{{ __('If you see activity you do not recognise, change your password and contact support.') }}</div>
             <form method="POST" action="{{ route('security.logout-all') }}" data-confirm="{{ __('Sign out of all other sessions and revoke all API tokens?') }}" style="margin-top:16px">
                 @csrf

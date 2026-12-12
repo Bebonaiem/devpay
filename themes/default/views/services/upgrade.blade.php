@@ -35,11 +35,11 @@
                     <div class="kicker">{{ \App\Services\BillingService::cycleLabel($service->cycle) }}</div>
                     <h3 style="font-size:1.2rem;margin:0">{{ $plan->name() }}</h3>
                     <p class="mut small" style="margin:6px 0 0">{{ \Illuminate\Support\Str::limit($plan->description(), 90) }}</p>
-                    <div class="spec">
+                    <dl class="spec">
                         <div><dt>RAM</dt><dd class="mono">{{ $plan->settings['memory'] ?? '—' }} MB</dd></div>
                         <div><dt>CPU</dt><dd class="mono">{{ $plan->settings['cpu'] ?? '—' }}%</dd></div>
                         <div><dt>SSD</dt><dd class="mono">{{ $plan->settings['disk'] ?? '—' }} MB</dd></div>
-                    </div>
+                    </dl>
                     <div class="pc-price" style="margin:8px 0 2px">
                         {{ $cyclePrice !== null ? \App\Services\BillingService::money($newPrice, false) : '—' }}
                         <small>{{ \App\Models\Currency::resolveDisplayCode() }} / {{ \App\Services\BillingService::cycleLabel($service->cycle) }}</small>

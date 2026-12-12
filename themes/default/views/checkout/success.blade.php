@@ -12,9 +12,11 @@
             <p class="mut" style="font-size:1.02rem">{{ __('Invoice') }} <span class="mono">{{ $invoice->displayNumber() }}</span> {{ __('is settled.') }} {{ __('Your service is being provisioned. Check My Services in a minute.') }}</p>
 
             <div class="result-card">
+                <dl class="kvlist">
                 <div class="kv"><dt>{{ __('Invoice') }}</dt><dd>{{ $invoice->displayNumber() }}</dd></div>
                 <div class="kv"><dt>{{ __('Amount') }}</dt><dd>{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
                 <div class="kv"><dt>{{ __('Status') }}</dt><dd><span class="pill ok">{{ __($invoice->status) }}</span></dd></div>
+                </dl>
             </div>
 
             <div class="hero-cta" style="justify-content:center">

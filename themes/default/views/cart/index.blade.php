@@ -70,10 +70,12 @@
 
                 @if($quote)
                     <div class="totals mt-16">
+                        <dl class="kvlist">
                         <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['subtotal']) }}</dd></div>
                         @if($quote['setup_fee'] > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['setup_fee']) }}</dd></div>@endif
                         @if($quote['discount'] > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $quote['discount']) }}</dd></div>@endif
                         @if($quote['tax'] > 0)<div class="kv"><dt>{{ __('Tax') }}</dt><dd>{{ \App\Services\BillingService::money((float) $quote['tax']) }}</dd></div>@endif
+                        </dl>
                         <div class="total-row">
                             <span class="t-label">{{ __('Total') }}</span>
                             <span class="t-value">{{ \App\Services\BillingService::dual((float) $quote['total'])['display'] }}</span>

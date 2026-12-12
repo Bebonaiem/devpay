@@ -125,7 +125,9 @@
                 @endforeach
 
                 @if($product->setup_fee > 0)
+                    <dl class="kvlist">
                     <div class="kv" style="margin-top:6px"><dt>{{ __('Setup fee') }}</dt><dd>+ {{ \App\Services\BillingService::money((float) $product->setup_fee) }}</dd></div>
+                    </dl>
                 @endif
 
                 <button class="btn block lg" type="submit" style="margin-top:16px">@include('partials.icon', ['name' => 'cart']) {{ __('Add to cart') }}</button>

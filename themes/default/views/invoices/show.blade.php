@@ -39,9 +39,11 @@
             </div>
             <div class="card flat" data-reveal>
                 <div class="card-head"><h2>{{ __('Status') }}</h2></div>
+                <dl class="kvlist">
                 <div class="kv"><dt>{{ __('Invoice') }}</dt><dd>{{ $invoice->displayNumber() }}</dd></div>
                 <div class="kv"><dt>{{ __('Amount due') }}</dt><dd style="color:var(--amb)">{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
                 <div class="kv"><dt>{{ __('Current status') }}</dt><dd><span class="pill warn">{{ __($invoice->status) }}</span></dd></div>
+                </dl>
             </div>
         </div>
     @endif
@@ -149,9 +151,11 @@
             @else
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Receipt') }}</h2><span class="pill {{ $invoice->status === 'paid' ? 'ok' : '' }}">{{ __($invoice->status) }}</span></div>
+                    <dl class="kvlist">
                     <div class="kv"><dt>{{ __('Total') }}</dt><dd>{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
                     <div class="kv"><dt>{{ __('Paid at') }}</dt><dd>{{ $invoice->paid_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
                     <div class="kv"><dt>{{ __('Gateway') }}</dt><dd>{{ $invoice->gateway ?? '—' }}</dd></div>
+                    </dl>
                     <a class="btn ghost block mt-16" href="{{ route('invoices.pdf', $invoice) }}">@include('partials.icon', ['name' => 'download']) {{ __('Download PDF') }}</a>
                 </div>
             @endif
