@@ -588,6 +588,7 @@
           backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
           box-shadow: 0 14px 36px rgba(0,0,0,.4);
         }
+        #settings-form { margin-bottom: 22px; }
     </style>
 </head>
 <body>
