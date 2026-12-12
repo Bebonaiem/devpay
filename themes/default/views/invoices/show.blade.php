@@ -24,23 +24,7 @@
         </div>
     </div>
 
-    @if($invoice->isPayable() && $invoice->gateway === 'manual')
-        {{-- Transfer details live inside the payment modal (Manual section), not as a standalone card. --}}
-        <div class="card" style="margin-bottom:22px" data-reveal>
-            <div class="card-head"><h2>{{ __('Already paid?') }}</h2></div>
-            @if(! empty($invoice->meta['manual_claim']['claimed_at'] ?? null))
-                <div class="notice success" role="status">
-                    <span class="eico">@include('partials.icon', ['name' => 'check-circle'])</span>
-                    <div>{{ __('Claim submitted on :date', ['date' => \Illuminate\Support\Carbon::parse($invoice->meta['manual_claim']['claimed_at'])->format('Y-m-d H:i')]) }}@if(! empty($invoice->meta['manual_claim']['reference'])) · {{ $invoice->meta['manual_claim']['reference'] }}@endif</div>
-                </div>
-                <p class="mut small">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
-            @endif
-            @if(empty($invoice->meta['manual_claim']['claimed_at'] ?? null))
-                <p class="mut small">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
-            @endif
-            <button class="btn" type="button" data-open-pay="manual">@include('partials.icon', ['name' => 'check']) {{ __('Submit payment claim') }}</button>
-        </div>
-    @endif
+    {{-- Manual transfer details and the claim form live inside the payment modal. --}}
 
     <div class="invoice-layout">
         <div class="doc" data-reveal>
