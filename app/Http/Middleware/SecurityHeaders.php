@@ -27,6 +27,12 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // PHP adds X-Powered-By by default; it only advertises the
+        // runtime version to fingerprinting.
+        if (function_exists('header_remove')) {
+            header_remove('X-Powered-By');
+        }
+
         return $response;
     }
 }
