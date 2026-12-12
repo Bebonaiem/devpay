@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ThemeService;
 use App\Support\Locales;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -63,14 +64,23 @@ class Product extends Model
     }
 
     /**
-     * Public URL of the product image, or null when none was uploaded.
+     * Public URL of the product image: the uploaded image when one
+     * exists, otherwise the bundled theme artwork named for this slug
+     * under the default theme's img/products folder, else null.
      */
     public function imageUrl(): ?string
     {
-        if (! $this->image) {
-            return null;
+        if ($this->image) {
+            return Storage::disk('public')->url($this->image);
         }
 
-        return Storage::disk('public')->url($this->image);
+        foreach (['webp', 'png', 'jpg'] as $ext) {
+            $path = "img/products/{$this->slug}.{$ext}";
+            if (is_file(base_path('themes/default/assets/'.$path))) {
+                return app(ThemeService::class)->asset($path);
+            }
+        }
+
+        return null;
     }
 }

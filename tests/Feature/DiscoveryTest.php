@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\GameServer;
 use App\Contracts\PaymentGateway;
+use App\Models\Product;
 use App\Services\GatewayManager;
 use App\Services\ServerManager;
 use App\Services\ThemeService;
@@ -71,6 +72,18 @@ class DiscoveryTest extends TestCase
             'aurora glass identity',
             (string) file_get_contents(base_path('themes/aurora/assets/css/app.css'))
         );
+    }
+
+    public function test_product_without_upload_falls_back_to_bundled_artwork(): void
+    {
+        $product = new Product;
+        $product->forceFill(['slug' => 'starter-plan-ohei', 'image' => null]);
+
+        $this->assertStringContainsString('img/products/starter-plan-ohei.webp', (string) $product->imageUrl());
+
+        $bare = new Product;
+        $bare->forceFill(['slug' => 'definitely-no-artwork-xyz', 'image' => null]);
+        $this->assertNull($bare->imageUrl());
     }
 
     public function test_homepage_renders(): void
