@@ -2203,6 +2203,28 @@ footer.site {
   box-shadow: 0 18px 44px rgba(38, 44, 82, 0.12);
 }
 .foot-pay .card-brand { width: 34px; height: auto; }
+footer.site .status-line {
+  gap: 9px;
+  padding: 8px 16px 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(6, 118, 71, 0.08);
+  border: 1px solid rgba(6, 118, 71, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px rgba(38, 44, 82, 0.1);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+footer.site .status-line:hover {
+  background: rgba(6, 118, 71, 0.13);
+  border-color: rgba(6, 118, 71, 0.55);
+  transform: translateY(-1px);
+}
+footer.site .status-line .led {
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 0;
+  box-shadow: 0 0 10px rgba(6, 118, 71, 0.55);
+}
+footer.site .status-line .eico svg { width: 15px; height: 15px; }
 footer.site .cols a:hover { color: #7c3aed; }
 .foot-cta {
   display: flex;
