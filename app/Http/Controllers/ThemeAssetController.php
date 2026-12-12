@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ThemeService;
+use Illuminate\Http\Request;
 
 /**
  * Serves theme assets (css/js/images) straight from themes/{slug}/assets/.
@@ -10,7 +11,7 @@ use App\Services\ThemeService;
  */
 class ThemeAssetController extends Controller
 {
-    public function show(ThemeService $themes, string $slug, string $path)
+    public function show(Request $request, ThemeService $themes, string $slug, string $path)
     {
         if (! preg_match('/^[a-z0-9_-]+$/i', $slug) || str_contains($path, '..') || str_contains($path, "\0")) {
             abort(404);
@@ -52,7 +53,15 @@ class ThemeAssetController extends Controller
             if ($real && str_starts_with($real, $base) && is_file($real)) {
                 // Explicit MIME: content-sniffing would report text/plain and
                 // browsers refuse to apply stylesheets with the wrong type.
-                $headers = ['Content-Type' => $allowed[$ext]];
+                // ThemeService::asset() versions URLs with ?v=<mtime>, so
+                // versioned assets can be cached immutably for a year;
+                // unversioned requests stay fresh for an hour.
+                $headers = [
+                    'Content-Type' => $allowed[$ext],
+                    'Cache-Control' => $request->query('v') !== null
+                        ? 'public, max-age=31536000, immutable'
+                        : 'public, max-age=3600',
+                ];
 
                 if ($ext === 'svg') {
                     $headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";

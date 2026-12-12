@@ -438,6 +438,19 @@ class CoverageGapsTest extends TestCase
         $this->assertTrue($fresh->suspended_at->gt(now()->subDay()), 'suspended_at should be refreshed so the grace clock restarts');
     }
 
+    public function test_theme_assets_get_cache_headers(): void
+    {
+        $versioned = $this->get(route('theme.asset', ['slug' => 'default', 'path' => 'css/app.css', 'v' => 123]))
+            ->assertOk();
+        // Symfony normalizes directive order in Cache-Control.
+        $this->assertStringContainsString('immutable', $versioned->headers->get('Cache-Control'));
+        $this->assertStringContainsString('max-age=31536000', $versioned->headers->get('Cache-Control'));
+
+        $plain = $this->get(route('theme.asset', ['slug' => 'default', 'path' => 'css/app.css']))
+            ->assertOk();
+        $this->assertStringContainsString('max-age=3600', $plain->headers->get('Cache-Control'));
+    }
+
     public function test_backup_command_fails_gracefully_for_unreachable_mysql(): void
     {
         Storage::fake('local');
