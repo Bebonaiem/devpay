@@ -12,8 +12,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ $theme->asset('css/app.css') }}">
-    <link rel="stylesheet" href="{{ $theme->asset('css/app-v4.css') }}">
-    <link rel="stylesheet" href="{{ $theme->asset('css/flat.css') }}">
     @stack('head')
     <noscript><style>[data-reveal] { opacity: 1 !important; transform: none !important; }</style></noscript>
 </head>
