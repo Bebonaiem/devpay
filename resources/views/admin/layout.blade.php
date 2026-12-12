@@ -542,6 +542,20 @@
         .stat { border-radius: 16px; background: linear-gradient(165deg, var(--panel2), var(--panel)); }
         .imgdrop { border-radius: 16px; }
         code { border-radius: 7px; }
+        /* sidebar nav polish */
+        aside nav { gap: 3px; }
+        aside .sec { padding: 20px 12px 8px; }
+        aside nav .sec:first-child { padding-top: 4px; }
+        aside a.lnk { font-size: .9rem; font-weight: 550; letter-spacing: .005em; }
+        aside a.lnk .ic-tile { transition: all var(--tr); }
+        aside a.lnk:hover .ic-tile {
+          color: var(--amb2); border-color: rgba(245,165,36,.35);
+          transform: translateY(-1px);
+        }
+        aside a.lnk.on { font-weight: 700; color: #ffe1a1; }
+        aside a.lnk.on .ic-tile { color: var(--amb-ink); }
+        .side-foot { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 18px; }
+        aside .ver { letter-spacing: .08em; }
     </style>
 </head>
 <body>
@@ -555,17 +569,20 @@
     @php($r = request()->route()->getName())
     @php($ic = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')
     <nav>
-    <div class="sec">{{ __('Manage') }}</div>
+        <div class="sec">{{ __('Overview') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.dashboard') ? 'on' : '' }}" href="{{ route('admin.dashboard') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>{{ __('Dashboard') }}</a>
+    <div class="sec">{{ __('Catalog') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.products') ? 'on' : '' }}" href="{{ route('admin.products.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>{{ __('Products') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.categories') ? 'on' : '' }}" href="{{ route('admin.categories.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M20.59 13.41 11 3.83A2 2 0 0 0 9.59 3.24H4a1 1 0 0 0-1 1v5.59a2 2 0 0 0 .59 1.41l9.58 9.59a2 2 0 0 0 2.83 0l4.59-4.59a2 2 0 0 0 0-2.83z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>{{ __('Categories') }}</a>
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.config-options') ? 'on' : '' }}" href="{{ route('admin.config-options.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>{{ __('Config options') }}</a>@endrole
+    <div class="sec">{{ __('Sales') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.orders') ? 'on' : '' }}" href="{{ route('admin.orders.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></span>{{ __('Orders') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.invoices') ? 'on' : '' }}" href="{{ route('admin.invoices.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>{{ __('Invoices') }}</a>
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.coupons') ? 'on' : '' }}" href="{{ route('admin.coupons.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg></span>{{ __('Coupons') }}</a>@endrole
+    <a class="lnk {{ str_starts_with($r, 'admin.users') ? 'on' : '' }}" href="{{ route('admin.users.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>{{ __('Clients') }}</a>
+    <div class="sec">{{ __('Services') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.services') ? 'on' : '' }}" href="{{ route('admin.services.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span>{{ __('Services') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.cancellations') ? 'on' : '' }}" href="{{ route('admin.cancellations.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></span>{{ __('Cancellations') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.users') ? 'on' : '' }}" href="{{ route('admin.users.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>{{ __('Clients') }}</a>
-    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.coupons') ? 'on' : '' }}" href="{{ route('admin.coupons.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg></span>{{ __('Coupons') }}</a>@endrole
-    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.config-options') ? 'on' : '' }}" href="{{ route('admin.config-options.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>{{ __('Config options') }}</a>@endrole
     <div class="sec">{{ __('Support') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.tickets') ? 'on' : '' }}" href="{{ route('admin.tickets.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>{{ __('Tickets') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.canned') ? 'on' : '' }}" href="{{ route('admin.canned.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg></span>{{ __('Canned replies') }}</a>
