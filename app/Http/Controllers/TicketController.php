@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\StoresTicketAttachments;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\User;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 class TicketController extends Controller
 {
+    use StoresTicketAttachments;
+
     public function index()
     {
         $tickets = auth()->user()->tickets()->paginate(15);
@@ -60,16 +63,7 @@ class TicketController extends Controller
             'message' => $data['message'],
         ]);
 
-        foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments');
-
-            $reply->attachments()->create([
-                'path' => $path,
-                'filename' => $file->getClientOriginalName(),
-                'filesize' => $file->getSize(),
-                'mime_type' => $file->getMimeType(),
-            ]);
-        }
+        $this->storeAttachments($request, $reply);
 
         $notifications = app(NotificationService::class);
         $notifications->send('ticket.created', $ticket->user, ['ticket' => $ticket]);
@@ -107,16 +101,7 @@ class TicketController extends Controller
             'message' => $data['message'],
         ]);
 
-        foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments');
-
-            $reply->attachments()->create([
-                'path' => $path,
-                'filename' => $file->getClientOriginalName(),
-                'filesize' => $file->getSize(),
-                'mime_type' => $file->getMimeType(),
-            ]);
-        }
+        $this->storeAttachments($request, $reply);
 
         $ticket->update(['status' => 'open']);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\StoresTicketAttachments;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\CannedReply;
@@ -12,6 +13,8 @@ use Illuminate\Http\Request;
 
 class TicketController extends Controller
 {
+    use StoresTicketAttachments;
+
     public function index()
     {
         $tickets = Ticket::query()->with('user')->latest()->paginate(20);
@@ -40,16 +43,7 @@ class TicketController extends Controller
             'message' => $data['message'],
         ]);
 
-        foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments');
-
-            $reply->attachments()->create([
-                'path' => $path,
-                'filename' => $file->getClientOriginalName(),
-                'filesize' => $file->getSize(),
-                'mime_type' => $file->getMimeType(),
-            ]);
-        }
+        $this->storeAttachments($request, $reply);
 
         $ticket->update(['status' => 'answered']);
 

@@ -16,6 +16,7 @@ use App\Services\WalletService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -521,6 +522,31 @@ class CoverageGapsTest extends TestCase
         } finally {
             $this->app->instance('env', 'testing');
         }
+    }
+
+    public function test_ticket_upload_stores_attachment_on_private_disk(): void
+    {
+        Storage::fake('local');
+
+        $response = $this->actingAs($this->client)
+            ->post(route('tickets.store'), [
+                'subject' => 'With proof',
+                'priority' => 'medium',
+                'department' => 'technical',
+                'message' => 'See attached proof.',
+                'attachments' => [UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')],
+            ]);
+
+        $ticket = Ticket::query()->where('subject', 'With proof')->firstOrFail();
+        $response->assertRedirect(route('tickets.show', $ticket));
+
+        $attachment = $ticket->replies()->first()->attachments()->firstOrFail();
+        Storage::disk('local')->assertExists($attachment->path);
+        $this->assertFileDoesNotExist(storage_path('app/public/'.$attachment->path));
+
+        $this->actingAs($this->client)
+            ->get(route('tickets.attachments.show', [$ticket, $attachment]))
+            ->assertOk();
     }
 
     public function test_admin_invoice_search_matches_display_number(): void
