@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ConfigOption;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
@@ -450,6 +451,48 @@ class CoverageGapsTest extends TestCase
         $this->artisan('billing:backup')->assertExitCode(1);
         config(['database.default' => 'sqlite']);
         $this->assertEquals([], Storage::disk('local')->files('backups'));
+    }
+
+    public function test_checkout_success_with_bogus_session_stays_pending(): void
+    {
+        $invoice = $this->makeInvoice($this->client);
+
+        // No Stripe restricted key configured in this test DB, so the
+        // verification attempt fails gracefully and the invoice stays
+        // pending with the waiting-for-confirmation page.
+        $this->actingAs($this->client)
+            ->get(route('checkout.success', ['invoice' => $invoice->id, 'session_id' => 'cs_bogus999999']))
+            ->assertOk()
+            ->assertSee('Waiting for confirmation');
+
+        $this->assertEquals(Invoice::STATUS_PENDING, $invoice->fresh()->status);
+    }
+
+    public function test_quote_aborts_when_required_option_missing(): void
+    {
+        $option = ConfigOption::query()->create([
+            'name' => ['en' => 'Req Slots', 'ar' => 'خانات'],
+            'type' => 'select',
+            'values' => [['key' => 'req10', 'label' => '10 slots', 'price' => 3, 'setup' => 0]],
+            'required' => true,
+            'active' => true,
+        ]);
+        $option->products()->attach($this->product->id);
+
+        $billing = app(BillingService::class);
+
+        try {
+            $billing->quote([['product_id' => $this->product->id, 'cycle' => 'monthly']]);
+            $this->fail('Expected 422 for missing required option.');
+        } catch (HttpException $e) {
+            $this->assertEquals(422, $e->getStatusCode());
+        }
+
+        $quote = $billing->quote([[
+            'product_id' => $this->product->id, 'cycle' => 'monthly',
+            'options' => [['option_id' => $option->id, 'value' => 'req10']],
+        ]]);
+        $this->assertEquals(103.0, $quote['subtotal']);
     }
 
     public function test_admin_invoice_search_matches_display_number(): void

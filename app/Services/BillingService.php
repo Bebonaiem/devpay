@@ -58,10 +58,6 @@ class BillingService
         $setup = 0;
         $details = [];
 
-        if ($options === []) {
-            return ['price' => 0, 'setup' => 0, 'details' => []];
-        }
-
         $available = $product->configOptions->keyBy('id');
 
         foreach ($options as $chosen) {
