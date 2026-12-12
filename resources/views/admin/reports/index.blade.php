@@ -23,7 +23,7 @@
 </div>
 
 <div class="card">
-    <h3>{{ __('Revenue — last 12 months') }}</h3>
+    <h2>{{ __('Revenue — last 12 months') }}</h2>
     <div style="display:flex;align-items:flex-end;gap:6px;height:160px">
         @foreach($months as $month => $total)
             <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px" title="{{ $month }}: {{ $total }}">
@@ -36,32 +36,32 @@
 
 <div class="grid2">
     <div class="card flat">
-        <h3>{{ __('Orders by status') }}</h3>
+        <h2>{{ __('Orders by status') }}</h2>
         <table>
-            <tr><th>{{ __('Status') }}</th><th>{{ __('Count') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Count') }}</th></tr></thead><tbody>
             @foreach($ordersByStatus as $status => $count)
                 <tr><td><span class="badge {{ $status }}">{{ $status }}</span></td><td class="mono">{{ $count }}</td></tr>
             @endforeach
-        </table>
+        </tbody></table>
     </div>
     <div class="card flat">
-        <h3>{{ __('Services by status') }}</h3>
+        <h2>{{ __('Services by status') }}</h2>
         <table>
-            <tr><th>{{ __('Status') }}</th><th>{{ __('Count') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Count') }}</th></tr></thead><tbody>
             @foreach($servicesByStatus as $status => $count)
                 <tr><td><span class="badge {{ $status }}">{{ $status }}</span></td><td class="mono">{{ $count }}</td></tr>
             @endforeach
-        </table>
+        </tbody></table>
     </div>
 </div>
 
 <div class="card flat">
-    <h3>{{ __('Top products by active services') }}</h3>
+    <h2>{{ __('Top products by active services') }}</h2>
     <table>
-        <tr><th>{{ __('Product') }}</th><th>{{ __('Active services') }}</th></tr>
+        <thead><tr><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Active services') }}</th></tr></thead><tbody>
         @foreach($topProducts as $product)
             <tr><td>{{ $product->name() }}</td><td class="mono">{{ $product->active_services_count }}</td></tr>
         @endforeach
-    </table>
+    </tbody></table>
 </div>
 @endsection

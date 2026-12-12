@@ -32,21 +32,21 @@
         <div><dt>{{ __('Events') }}</dt><dd class="mono" style="font-size:.78rem">{{ implode(', ', $extra['events']) }}</dd></div>
     </dl>
     <div class="card">
-        <h3>{{ __('Restricted key permissions') }} <small class="mut">({{ __('Stripe Dashboard → API keys → Create restricted key') }})</small></h3>
+        <h2>{{ __('Restricted key permissions') }} <small class="mut">({{ __('Stripe Dashboard → API keys → Create restricted key') }})</small></h2>
         <p class="mut">{{ __('Start the key with no permissions, then grant Write on exactly these resources (Write includes Read):') }}</p>
         <table>
-            <tr><th>{{ __('Resource') }}</th><th>{{ __('Permission') }}</th><th>{{ __('Used for') }}</th></tr>
+            <thead><tr><th scope="col">{{ __('Resource') }}</th><th scope="col">{{ __('Permission') }}</th><th scope="col">{{ __('Used for') }}</th></tr></thead><tbody>
             <tr><td>Checkout Sessions</td><td><span class="badge">Write</span></td><td class="mut">{{ __('Creating payment + card-setup sessions') }}</td></tr>
             <tr><td>Setup Intents</td><td><span class="badge">Write</span></td><td class="mut">{{ __('Reading back saved cards') }}</td></tr>
             <tr><td>PaymentIntents</td><td><span class="badge">Write</span></td><td class="mut">{{ __('Charging saved cards (auto-renewal)') }}</td></tr>
             <tr><td>Webhook Endpoints</td><td><span class="badge">Write</span></td><td class="mut">{{ __('Connection test + auto-created webhook') }}</td></tr>
             <tr><td>Refunds</td><td><span class="badge">Write</span></td><td class="mut">{{ __('Refunding paid invoices from the panel') }}</td></tr>
-        </table>
+        </tbody></table>
     </div>
 @endif
 
 <div class="card" style="max-width:680px">
-    <h3>{{ __('Keys') }}</h3>
+    <h2>{{ __('Keys') }}</h2>
     <form method="POST" action="{{ route('admin.gateways.update', $slug) }}">
         @csrf @method('PUT')
         <label><input type="checkbox" name="enabled" value="1" @checked($meta['enabled'])> {{ __('Enabled') }}</label>

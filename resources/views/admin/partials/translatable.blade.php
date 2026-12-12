@@ -12,13 +12,13 @@
     <div class="trans-cards">
         @foreach($locales as $code => $meta)
             <div class="card trans-card" data-locale="{{ $code }}" @if($code !== $default) hidden @endif>
-                <h3 style="display:flex;align-items:center;gap:8px">
+                <h2 style="display:flex;align-items:center;gap:8px">
                     {{ $meta['name'] }} <small class="mut mono">{{ $code }}</small>
                     @if($code === $default)<span class="badge">{{ __('default') }}</span>@endif
                     @if($code !== $default)
                         <button type="button" class="btn danger trans-remove" style="margin-inline-start:auto;padding:4px 12px;font-size:.78rem">{{ __('Remove') }}</button>
                     @endif
-                </h3>
+                </h2>
                 @foreach($fields as $field)
                     @if(($field['type'] ?? 'text') === 'textarea')
                         <label>{{ $field['label'] }}@if(!empty($field['required']) && $code === $default) * @endif</label>
@@ -53,10 +53,10 @@
 
     <template class="trans-tpl">
         <div class="card trans-card" data-locale="__CODE__">
-            <h3 style="display:flex;align-items:center;gap:8px">
+            <h2 style="display:flex;align-items:center;gap:8px">
                 __NAME__ <small class="mut mono">__CODE__</small>
                 <button type="button" class="btn danger trans-remove" style="margin-inline-start:auto;padding:4px 12px;font-size:.78rem">{{ __('Remove') }}</button>
-            </h3>
+            </h2>
             @foreach($fields as $field)
                 @if(($field['type'] ?? 'text') === 'textarea')
                     <label>{{ $field['label'] }}</label>

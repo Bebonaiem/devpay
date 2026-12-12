@@ -20,7 +20,7 @@
 </dl>
 <div class="grid2">
     <div class="card">
-        <h3>{{ __('Adjust balance') }} <small class="mut">({{ \App\Models\Currency::baseCode() }})</small></h3>
+        <h2>{{ __('Adjust balance') }} <small class="mut">({{ \App\Models\Currency::baseCode() }})</small></h2>
         <form class="inline" method="POST" action="{{ route('admin.users.balance', $user) }}">@csrf
             <div style="display:flex;gap:8px">
                 <input name="amount" type="number" step="0.01" placeholder="+50 / −20" style="margin:0" aria-label="{{ __('Amount in :code', ['code' => \App\Models\Currency::baseCode()]) }}">
@@ -29,7 +29,7 @@
         </form>
     </div>
     <div class="card">
-        <h3>{{ __('Role') }}</h3>
+        <h2>{{ __('Role') }}</h2>
         <form class="inline" method="POST" action="{{ route('admin.users.role', $user) }}">@csrf
             <div style="display:flex;gap:8px">
                 <select name="role" style="margin:0">
@@ -42,18 +42,18 @@
 </div>
 <div class="grid2">
     <div class="card flat">
-        <h3>{{ __('Services') }}</h3>
+        <h2>{{ __('Services') }}</h2>
         <table>
-            <tr><th>#</th><th>{{ __('Product') }}</th><th>{{ __('Status') }}</th><th>{{ __('Expires') }}</th></tr>
+            <thead><tr><th scope="col">#</th><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Expires') }}</th></tr></thead><tbody>
             @foreach($user->services as $s)<tr><td class="mono">#{{ $s->id }}</td><td>{{ $s->product->name() }}</td><td><span class="badge {{ $s->status }}">{{ __($s->status) }}</span></td><td class="mono mut">{{ $s->expires_at?->format('Y-m-d') ?? '—' }}</td></tr>@endforeach
-        </table>
+        </tbody></table>
     </div>
     <div class="card flat">
-        <h3>{{ __('Invoices') }}</h3>
+        <h2>{{ __('Invoices') }}</h2>
         <table>
-            <tr><th>#</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th></tr>
+            <thead><tr><th scope="col">#</th><th scope="col">{{ __('Total') }}</th><th scope="col">{{ __('Status') }}</th></tr></thead><tbody>
             @foreach($user->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td></tr>@endforeach
-        </table>
+        </tbody></table>
     </div>
 </div>
 @endsection

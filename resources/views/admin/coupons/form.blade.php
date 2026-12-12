@@ -25,7 +25,7 @@
             <select name="product_id" id="coupon-product">
                 <option value="">— {{ __('Select') }} —</option>
                 @foreach($products as $p)
-                    <option value="{{ $p->id }}" @selected((string) old('product_id', $coupon->product_id ?? '') === (string) $p->id)>#{{ $p->id }} — {{ $p->name() }}</option>
+                    <option value="{{ $p->id }}" @selected((string) old('product_id', $primaryProductId ?? '') === (string) $p->id)>#{{ $p->id }} — {{ $p->name() }}</option>
                 @endforeach
             </select>
         </div>

@@ -12,7 +12,7 @@
 @csrf @method('PUT')
 <div class="grid2">
     <div class="card">
-        <h3>{{ __('General') }}</h3>
+        <h2>{{ __('General') }}</h2>
         <label>{{ __('Site name') }}</label><input name="site[name]" value="{{ old('site.name', $settings['site.name'] ?? 'Devliopay') }}">
         <label>{{ __('Default display currency') }} <small class="mut">({{ __('guests see prices in this — charging is always :base', ['base' => config('devliopay.base_currency')]) }})</small></label>
         <select name="site[currency]">
@@ -23,23 +23,23 @@
         <label>{{ __('Referral reward %') }}</label><input name="referral[percent]" type="number" step="0.01" value="{{ old('referral.percent', $settings['referral.percent'] ?? 10) }}">
     </div>
     <div class="card">
-        <h3>{{ __('SEO') }}</h3>
+        <h2>{{ __('SEO') }}</h2>
         <label>{{ __('Meta title') }}</label><input name="site[meta_title]" value="{{ old('site.meta_title', $settings['site.meta_title'] ?? '') }}">
         <label>{{ __('Meta description') }}</label><textarea name="site[meta_description]" rows="2">{{ old('site.meta_description', $settings['site.meta_description'] ?? '') }}</textarea>
         <p class="mut"><a href="{{ route('sitemap') }}" target="_blank">sitemap.xml</a> {{ __('is generated automatically.') }}</p>
     </div>
     <div class="card">
-        <h3>{{ __('Staff security') }}</h3>
+        <h2>{{ __('Staff security') }}</h2>
         <label><input type="checkbox" name="security[require_staff_2fa]" value="1" @checked(($settings['security.require_staff_2fa'] ?? '0') === '1')> {{ __('Require 2FA for all staff') }}</label>
     </div>
     <div class="card">
-        <h3>{{ __('Bot protection (Cloudflare Turnstile)') }}</h3>
+        <h2>{{ __('Bot protection (Cloudflare Turnstile)') }}</h2>
         <p class="mut">{{ __('Empty = off. Shown on the register form when set.') }}</p>
         <label>{{ __('Site key') }}</label><input name="site[turnstile_site_key]" value="{{ old('site.turnstile_site_key', $settings['site.turnstile_site_key'] ?? '') }}">
         <label>{{ __('Secret key') }}</label><input name="site[turnstile_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
     </div>
     <div class="card">
-        <h3>{{ __('Company (shown on invoices)') }}</h3>
+        <h2>{{ __('Company (shown on invoices)') }}</h2>
         <label>{{ __('Company name') }}</label><input name="site[company_name]" value="{{ old('site.company_name', $settings['site.company_name'] ?? '') }}">
         <label>{{ __('Address') }}</label><input name="site[company_address]" value="{{ old('site.company_address', $settings['site.company_address'] ?? '') }}">
         <div class="grid2">
@@ -48,14 +48,14 @@
         </div>
     </div>
     <div class="card">
-        <h3>{{ __('Notifications') }}</h3>
+        <h2>{{ __('Notifications') }}</h2>
         <label><input type="checkbox" name="notify[mail_enabled]" value="1" @checked(($settings['notify.mail_enabled'] ?? '1') === '1')> {{ __('Email enabled') }}</label>
         <label>{{ __('Discord webhook URL') }}</label><input name="notify[discord_webhook]" value="{{ old('notify.discord_webhook', $settings['notify.discord_webhook'] ?? '') }}">
         <label>{{ __('Telegram bot token') }}</label><input name="notify[telegram_bot_token]" value="{{ old('notify.telegram_bot_token', $settings['notify.telegram_bot_token'] ?? '') }}">
         <label>{{ __('Telegram chat ID') }}</label><input name="notify[telegram_chat_id]" value="{{ old('notify.telegram_chat_id', $settings['notify.telegram_chat_id'] ?? '') }}">
     </div>
     <div class="card">
-        <h3>{{ __('Email (SMTP)') }}</h3>
+        <h2>{{ __('Email (SMTP)') }}</h2>
         <label>{{ __('Driver') }}</label>
         <select name="mail[driver]">
             <option value="log" @selected(($settings['mail.driver'] ?? 'log') === 'log')>Log (dev)</option>
@@ -72,7 +72,7 @@
         <label>{{ __('From address') }}</label><input name="mail[from_address]" type="email" value="{{ old('mail.from_address', $settings['mail.from_address'] ?? '') }}" placeholder="billing@yourdomain.com">
     </div>
     <div class="card">
-        <h3>{{ __('Test delivery') }}</h3>
+        <h2>{{ __('Test delivery') }}</h2>
         <p class="mut">{{ __('Save first, then send a branded test email through the configured driver.') }}</p>
         <button class="btn" type="submit">{{ __('Save all settings') }}</button>
     </div>
@@ -81,9 +81,9 @@
 
 <div class="grid2">
     <div class="card">
-        <h3>{{ __('Languages') }}</h3>
+        <h2>{{ __('Languages') }}</h2>
         <table>
-            <tr><th>{{ __('Code') }}</th><th>{{ __('Name') }}</th><th>{{ __('Direction') }}</th><th></th></tr>
+            <thead><tr><th scope="col">{{ __('Code') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Direction') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($contentLocales as $code => $meta)
                 <tr>
                     <td class="mono"><b>{{ $code }}</b></td>
@@ -96,7 +96,7 @@
                     </td>
                 </tr>
             @endforeach
-        </table>
+        </tbody></table>
         @if(count($extraLocales))
             <form class="inline" method="POST" action="{{ route('admin.settings.locales.store') }}" style="display:flex;gap:8px;margin-top:10px">@csrf
                 <select name="code" style="margin:0">
@@ -119,7 +119,7 @@
         </form>
     </div>
     <div class="card">
-        <h3>{{ __('Send test email') }}</h3>
+        <h2>{{ __('Send test email') }}</h2>
         <form class="inline" method="POST" action="{{ route('admin.settings.test-mail') }}">@csrf
             <div style="display:flex;gap:8px">
                 <input name="email" type="email" placeholder="you@example.com" style="margin:0" required>
@@ -131,14 +131,14 @@
 
 <div class="grid2">
     <div class="card flat">
-        <h3>{{ __('Currencies') }} <small class="mut">({{ __('rate = units per 1 :base', ['base' => config('devliopay.base_currency')]) }})</small></h3>
+        <h2>{{ __('Currencies') }} <small class="mut">({{ __('rate = units per 1 :base', ['base' => config('devliopay.base_currency')]) }})</small></h2>
         <table>
-            <tr><th>{{ __('Code') }}</th><th>{{ __('Symbol') }}</th><th>{{ __('Rate') }}</th><th>{{ __('Active') }}</th><th></th></tr>
+            <thead><tr><th scope="col">{{ __('Code') }}</th><th scope="col">{{ __('Symbol') }}</th><th scope="col">{{ __('Rate') }}</th><th scope="col">{{ __('Active') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($currencies as $c)
                 <tr><td class="mono"><b>{{ $c->code }}</b></td><td>{{ $c->symbol }}</td><td class="mono">{{ $c->rate }}</td><td><span class="badge {{ $c->active ? 'active' : 'closed' }}">{{ $c->active ? __('on') : __('off') }}</span></td>
                 <td><form class="inline" method="POST" action="{{ route('admin.settings.currencies.toggle', $c) }}">@csrf<button class="btn secondary">{{ __('Toggle') }}</button></form></td></tr>
             @endforeach
-        </table>
+        </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.currencies.store') }}" style="padding:0 20px 16px;display:block">@csrf
             <div style="display:flex;gap:8px">
                 <input name="code" placeholder="EGP" style="margin:0;max-width:90px" required>
@@ -150,14 +150,14 @@
         </form>
     </div>
     <div class="card flat">
-        <h3>{{ __('Tax rules') }}</h3>
+        <h2>{{ __('Tax rules') }}</h2>
         <table>
-            <tr><th>{{ __('Country') }}</th><th>{{ __('Name') }}</th><th>{{ __('Rate %') }}</th><th></th></tr>
+            <thead><tr><th scope="col">{{ __('Country') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Rate %') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($taxes as $t)
                 <tr><td class="mono"><b>{{ $t->country }}</b></td><td>{{ $t->name }}</td><td class="mono">{{ $t->rate }}</td>
                 <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
             @endforeach
-        </table>
+        </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.taxes.store') }}" style="padding:0 20px 16px;display:block">@csrf
             <div style="display:flex;gap:8px">
                 <input name="country" placeholder="EG" maxlength="2" style="margin:0;max-width:70px" required>

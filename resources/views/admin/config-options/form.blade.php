@@ -47,7 +47,7 @@
         </div>
     </div>
     <div id="vals-select">
-        <h3>{{ __('Choices (one per row)') }}</h3>
+        <h2>{{ __('Choices (one per row)') }}</h2>
         <div id="choice-rows">
             @php $rows = old('choices', $option->type === 'select' ? ($option->values ?? []) : [['key' => '', 'label' => '', 'price' => '', 'setup' => '']]); @endphp
             @foreach($rows as $i => $row)
@@ -64,7 +64,7 @@
         <button type="button" class="btn secondary" id="choice-add">+ {{ __('Add choice') }}</button>
     </div>
     <div id="vals-number" hidden>
-        <h3>{{ __('Per-unit pricing') }}</h3>
+        <h2>{{ __('Per-unit pricing') }}</h2>
         <div class="grid3">
             <div><label>{{ __('Min') }}</label><input name="num_min" type="number" min="0" value="{{ old('num_min', $option->values['min'] ?? 0) }}"></div>
             <div><label>{{ __('Max (0 = unlimited)') }}</label><input name="num_max" type="number" min="0" value="{{ old('num_max', $option->values['max'] ?? 0) }}"></div>
@@ -73,7 +73,7 @@
         </div>
     </div>
     <div id="vals-checkbox" hidden>
-        <h3>{{ __('Flat price when checked') }}</h3>
+        <h2>{{ __('Flat price when checked') }}</h2>
         <div class="grid2">
             <div><label>{{ __('Price') }}</label><input name="check_price" type="number" step="0.01" min="0" value="{{ old('check_price', $option->values['price'] ?? 0) }}"></div>
             <div><label>{{ __('Setup') }}</label><input name="check_setup" type="number" step="0.01" min="0" value="{{ old('check_setup', $option->values['setup'] ?? 0) }}"></div>

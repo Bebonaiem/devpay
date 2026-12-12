@@ -17,7 +17,7 @@
         <span class="count">{{ __(':n found', ['n' => $users->total()]) }}</span>
     </div>
 <table>
-    <tr><th>{{ __('Client') }}</th><th>{{ __('Balance') }}</th><th>{{ __('Roles') }}</th><th>{{ __('Joined') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Client') }}</th><th scope="col">{{ __('Balance') }}</th><th scope="col">{{ __('Roles') }}</th><th scope="col">{{ __('Joined') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @forelse($users as $u)
         <tr>
             <td class="rowlink"><a href="{{ route('admin.users.show', $u) }}">{{ $u->name }}</a><br><small class="mut">{{ $u->email }}</small></td>
@@ -29,7 +29,7 @@
     @empty
         <tr><td colspan="5"><div class="empty">@include('admin.partials.icon', ['name' => 'users']){{ __('No clients match.') }}</div></td></tr>
     @endforelse
-</table>
+</tbody></table>
 </div>
 {{ $users->links() }}
 @endsection

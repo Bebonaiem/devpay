@@ -25,7 +25,7 @@
 @if(! empty($monthlyRevenue))
     @php($maxRev = max(1, collect($monthlyRevenue)->max('total')))
     <div class="card">
-        <h3>{{ __('Revenue (last 6 months)') }} ({{ \App\Models\Currency::baseCode() }})</h3>
+        <h2>{{ __('Revenue (last 6 months)') }} ({{ \App\Models\Currency::baseCode() }})</h2>
         <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:14px;align-items:end;height:140px;padding-top:14px">
             @foreach($monthlyRevenue as $m)
                 @php($pct = max(6, (int) round(($m['total'] / $maxRev) * 100)))
@@ -41,33 +41,37 @@
 
 <div class="grid2">
     <div class="card flat">
-        <h3>{{ __('Latest invoices') }}</h3>
+        <h2>{{ __('Latest invoices') }}</h2>
         <table>
-            <tr><th>#</th><th>{{ __('Client') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+            <thead><tr><th scope="col" id="inv-num">#</th><th scope="col" id="inv-client">{{ __('Client') }}</th><th scope="col" id="inv-total">{{ __('Total') }}</th><th scope="col" id="inv-status">{{ __('Status') }}</th><th scope="col" id="inv-actions">{{ __('Actions') }}</th></tr></thead>
+            <tbody>
             @foreach($recentInvoices as $inv)
                 <tr>
-                    <td class="mono">#{{ $inv->id }}</td>
-                    <td class="rowlink"><a href="{{ route('admin.users.show', $inv->user) }}">{{ $inv->user->name }}</a></td>
-                    <td class="mono">{{ $inv->total }} {{ $inv->currency }}</td>
-                    <td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td>
-                    <td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('Open') }}</a></td>
+                    <td class="mono" headers="inv-num">#{{ $inv->id }}</td>
+                    <td class="rowlink" headers="inv-client"><a href="{{ route('admin.users.show', $inv->user) }}">{{ $inv->user->name }}</a></td>
+                    <td class="mono" headers="inv-total">{{ $inv->total }} {{ $inv->currency }}</td>
+                    <td headers="inv-status"><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td>
+                    <td headers="inv-actions"><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('Open') }}</a></td>
                 </tr>
             @endforeach
+            </tbody>
         </table>
     </div>
     <div class="card flat">
-        <h3>{{ __('Latest orders') }}</h3>
+        <h2>{{ __('Latest orders') }}</h2>
         <table>
-            <tr><th>#</th><th>{{ __('Client') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+            <thead><tr><th scope="col" id="ord-num">#</th><th scope="col" id="ord-client">{{ __('Client') }}</th><th scope="col" id="ord-total">{{ __('Total') }}</th><th scope="col" id="ord-status">{{ __('Status') }}</th><th scope="col" id="ord-actions">{{ __('Actions') }}</th></tr></thead>
+            <tbody>
             @foreach($recentOrders as $order)
                 <tr>
-                    <td class="mono">#{{ $order->id }}</td>
-                    <td class="rowlink"><a href="{{ route('admin.users.show', $order->user) }}">{{ $order->user->name }}</a></td>
-                    <td class="mono">{{ $order->total }} {{ $order->currency }}</td>
-                    <td><span class="badge {{ $order->status }}">{{ __($order->status) }}</span></td>
-                    <td><a href="{{ route('admin.orders.show', $order) }}">{{ __('Open') }}</a></td>
+                    <td class="mono" headers="ord-num">#{{ $order->id }}</td>
+                    <td class="rowlink" headers="ord-client"><a href="{{ route('admin.users.show', $order->user) }}">{{ $order->user->name }}</a></td>
+                    <td class="mono" headers="ord-total">{{ $order->total }} {{ $order->currency }}</td>
+                    <td headers="ord-status"><span class="badge {{ $order->status }}">{{ __($order->status) }}</span></td>
+                    <td headers="ord-actions"><a href="{{ route('admin.orders.show', $order) }}">{{ __('Open') }}</a></td>
                 </tr>
             @endforeach
+            </tbody>
         </table>
     </div>
 </div>

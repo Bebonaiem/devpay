@@ -134,9 +134,9 @@ class PaymenterFeaturesTest extends TestCase
 
         $coupon = Coupon::query()->create([
             'code' => 'MULTI', 'type' => 'percent', 'value' => 50,
-            'scope' => 'product', 'product_id' => $eligible->id, 'active' => true,
+            'scope' => 'product', 'active' => true,
         ]);
-        $coupon->products()->sync([$alsoEligible->id]);
+        $coupon->products()->sync([$eligible->id, $alsoEligible->id]);
 
         $billing = app(BillingService::class);
 

@@ -16,17 +16,17 @@
     <div><dt>{{ __('Total') }}</dt><dd class="mono">{{ $order->total }} {{ $order->currency }}</dd></div>
 </dl>
 <div class="card flat">
-    <h3>{{ __('Items') }}</h3>
+    <h2>{{ __('Items') }}</h2>
     <table>
-        <tr><th>{{ __('Product') }}</th><th>{{ __('Cycle') }}</th><th>{{ __('Price') }}</th></tr>
+        <thead><tr><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Cycle') }}</th><th scope="col">{{ __('Price') }}</th></tr></thead><tbody>
         @foreach($order->items as $item)<tr><td>{{ $item->product->name() }}</td><td><span class="badge">{{ $item->cycle }}</span></td><td class="mono">{{ $item->price }} {{ $order->currency }}</td></tr>@endforeach
-    </table>
+    </tbody></table>
 </div>
 <div class="card flat">
-    <h3>{{ __('Invoices') }}</h3>
+    <h2>{{ __('Invoices') }}</h2>
     <table>
-        <tr><th>#</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+        <thead><tr><th scope="col">#</th><th scope="col">{{ __('Total') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
         @foreach($order->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td><td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('View') }}</a></td></tr>@endforeach
-    </table>
+    </tbody></table>
 </div>
 @endsection

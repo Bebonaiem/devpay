@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\ConfigOption;
 use App\Models\Coupon;
 use App\Models\NotificationTemplate;
+use App\Models\Product;
 use App\Services\BillingService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -56,12 +57,15 @@ class PricingLogicTest extends TestCase
         $this->assertEquals(5.0, $coupon->discountFor([['product_id' => 1, 'price' => 50.0]], 50.0));
     }
 
-    public function test_coupon_product_scope_uses_unsaved_product_id(): void
+    public function test_coupon_product_scope_uses_loaded_products_relation(): void
     {
         $coupon = (new Coupon)->forceFill([
             'code' => 'ONE', 'type' => 'percent', 'value' => 10,
-            'scope' => 'product', 'product_id' => 7,
+            'scope' => 'product',
         ]);
+        $coupon->setRelation('products', collect([
+            (new Product)->forceFill(['id' => 7]),
+        ]));
 
         $lines = [
             ['product_id' => 7, 'price' => 200.0],

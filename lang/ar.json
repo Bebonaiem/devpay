@@ -1188,6 +1188,8 @@
     "Search invoices": "ابحث في الفواتير",
     "Search number, id, email, status…": "ابحث برقم الفاتورة أو الـID أو الإيميل أو الحالة…",
     "Card saved.": "اتحفظ الكارت.",
+    "Actions": "إجراءات",
+    "Image": "الصورة",
     "We could not verify the saved card. Please try again.": "مقدرناش نتأكد من الكارت المحفوظ. جرّب تاني.",
     "Search services": "ابحث في الخدمات"
 }

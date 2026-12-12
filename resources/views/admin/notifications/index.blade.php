@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Event') }}</th><th>{{ __('Name') }}</th><th>{{ __('Mail') }}</th><th>{{ __('Channels') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Event') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Mail') }}</th><th scope="col">{{ __('Channels') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($templates as $t)
         <tr>
             <td class="mono">{{ $t->event }}</td>
@@ -21,7 +21,7 @@
             @role('admin')<td><a href="{{ route('admin.notifications.edit', $t) }}">{{ __('Edit') }}</a></td>@endrole
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $templates->links() }}
 @endsection

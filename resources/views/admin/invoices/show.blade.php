@@ -25,14 +25,14 @@
     <div><dt>{{ __('Paid at') }}</dt><dd class="mono">{{ $invoice->paid_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
 </dl>
 <div class="card flat">
-    <h3>{{ __('Payments') }}</h3>
+    <h2>{{ __('Payments') }}</h2>
     <table>
-        <tr><th>{{ __('Gateway') }}</th><th>{{ __('Transaction') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Status') }}</th></tr>
+        <thead><tr><th scope="col">{{ __('Gateway') }}</th><th scope="col">{{ __('Transaction') }}</th><th scope="col">{{ __('Amount') }}</th><th scope="col">{{ __('Status') }}</th></tr></thead><tbody>
         @forelse($invoice->payments as $p)
             <tr><td>{{ $p->gateway }}</td><td class="mono">{{ $p->txn_id }}</td><td class="mono">{{ $p->amount }} {{ $p->currency ?? $invoice->currency }}</td><td><span class="badge">{{ __($p->status) }}</span></td></tr>
         @empty
             <tr><td colspan="4"><div class="empty">@include('admin.partials.icon', ['name' => 'card']){{ __('No payments recorded yet.') }}</div></td></tr>
         @endforelse
-    </table>
+    </tbody></table>
 </div>
 @endsection

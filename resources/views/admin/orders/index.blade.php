@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>#</th><th>{{ __('Client') }}</th><th>{{ __('Items') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Client') }}</th><th scope="col">{{ __('Items') }}</th><th scope="col">{{ __('Total') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($orders as $order)
         <tr>
             <td class="mono">#{{ $order->id }}</td>
@@ -21,7 +21,7 @@
             <td><a href="{{ route('admin.orders.show', $order) }}">{{ __('View') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $orders->links() }}
 @endsection

@@ -19,7 +19,7 @@
 <div class="split">
 <div>
     <div class="card">
-        <h3>{{ __('Storefront') }}</h3>
+        <h2>{{ __('Storefront') }}</h2>
         <label>{{ __('Product image') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
         <div class="imgdrop" id="imgdrop">
             <input type="file" name="image" id="f-image" accept="image/*" hidden>
@@ -67,7 +67,7 @@
     </div>
 
     <div class="card">
-        <h3>{{ __('Pricing') }} <small class="mut">({{ __('base currency, empty = cycle disabled') }})</small></h3>
+        <h2>{{ __('Pricing') }} <small class="mut">({{ __('base currency, empty = cycle disabled') }})</small></h2>
         <div class="grid3">
             @foreach(config('devliopay.cycles') as $cycle => $days)
                 <div><label>{{ $cycle }} <span class="mut">· {{ $days }}d</span></label><input name="prices[{{ $cycle }}]" value="{{ old('prices.'.$cycle, $product->prices->firstWhere('cycle', $cycle)?->price) }}" placeholder="—"></div>
@@ -77,7 +77,7 @@
     </div>
 
     <div class="card">
-        <h3>{{ __('Provisioning') }}</h3>
+        <h2>{{ __('Provisioning') }}</h2>
         <label>{{ __('Server type') }}</label>
         <select name="server_type" id="server_type">
             <option value="none">{{ __('None (no provisioning)') }}</option>

@@ -9,7 +9,7 @@
 </div>
 <div class="split">
 <div class="card">
-    <h3>{{ __('Connection') }}</h3>
+    <h2>{{ __('Connection') }}</h2>
     <form method="POST" action="{{ route('admin.servers.update', $slug) }}">
         @csrf @method('PUT')
         <label><input type="checkbox" name="enabled" value="1" @checked($meta['enabled'])> {{ __('Enabled') }}</label>

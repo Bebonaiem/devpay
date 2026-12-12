@@ -11,7 +11,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Name') }}</th><th>{{ __('Text') }}</th><th>{{ __('Rating') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Text') }}</th><th scope="col">{{ __('Rating') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($testimonials as $t)
         <tr>
             <td><b>{{ $t->name }}</b></td>
@@ -21,7 +21,7 @@
             <td><a href="{{ route('admin.testimonials.edit', $t) }}">{{ __('Edit') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $testimonials->links() }}
 @endsection

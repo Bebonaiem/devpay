@@ -11,7 +11,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th></th><th>{{ __('Product') }}</th><th>{{ __('Server') }}</th><th>{{ __('Cycles') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Image') }}</th><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Server') }}</th><th scope="col">{{ __('Cycles') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($products as $p)
         <tr>
             <td>@if($p->image)<img src="{{ $p->imageUrl() }}" alt="" style="width:72px;height:40px;object-fit:cover;border-radius:6px">@endif</td>
@@ -22,7 +22,7 @@
             <td><a href="{{ route('admin.products.edit', $p) }}">{{ __('Edit') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $products->links() }}
 @endsection

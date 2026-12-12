@@ -118,10 +118,11 @@ class BillingTest extends TestCase
         ]);
         $other->prices()->create(['cycle' => 'monthly', 'price' => 100]);
 
-        Coupon::query()->create([
+        $coupon = Coupon::query()->create([
             'code' => 'ONLYONE', 'type' => 'percent', 'value' => 50,
-            'scope' => 'product', 'product_id' => $eligible->id, 'active' => true,
+            'scope' => 'product', 'active' => true,
         ]);
+        $coupon->products()->attach($eligible->id);
 
         $billing = app(BillingService::class);
 

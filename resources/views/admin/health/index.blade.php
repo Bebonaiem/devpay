@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Check') }}</th><th>{{ __('Result') }}</th><th>{{ __('Detail') }}</th></tr>
+    <thead><tr><th scope="col">{{ __('Check') }}</th><th scope="col">{{ __('Result') }}</th><th scope="col">{{ __('Detail') }}</th></tr></thead><tbody>
     @foreach($checks as $check)
         <tr>
             <td><b>{{ $check['name'] }}</b></td>
@@ -18,6 +18,6 @@
             <td class="mono mut">{{ $check['detail'] }}</td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 @endsection

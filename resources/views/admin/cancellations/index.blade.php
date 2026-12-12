@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>#</th><th>{{ __('Client') }}</th><th>{{ __('Service') }}</th><th>{{ __('Reason') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Client') }}</th><th scope="col">{{ __('Service') }}</th><th scope="col">{{ __('Reason') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @forelse($requests as $req)
         <tr>
             <td class="mono">#{{ $req->id }}</td>
@@ -30,7 +30,7 @@
     @empty
         <tr><td colspan="6"><div class="empty">@include('admin.partials.icon', ['name' => 'inbox']){{ __('No cancellation requests.') }}</div></td></tr>
     @endforelse
-</table>
+</tbody></table>
 </div>
 {{ $requests->links() }}
 @endsection

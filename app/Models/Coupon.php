@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Coupon extends Model
 {
     protected $fillable = [
-        'code', 'type', 'value', 'scope', 'product_id',
+        'code', 'type', 'value', 'scope',
         'max_uses', 'used', 'max_uses_per_user', 'min_total', 'starts_at', 'expires_at', 'active',
         'recurring',
     ];
@@ -43,13 +43,7 @@ class Coupon extends Model
      */
     public function coveredProductIds(): array
     {
-        $ids = $this->products()->pluck('products.id')->all();
-
-        if ($this->product_id) {
-            $ids[] = (int) $this->product_id;
-        }
-
-        return array_values(array_unique(array_map('intval', $ids)));
+        return array_values(array_unique(array_map('intval', $this->products()->pluck('products.id')->all())));
     }
 
     public function isUsable(): bool
@@ -101,7 +95,9 @@ class Coupon extends Model
         $eligible = $subtotal;
 
         if ($this->scope === 'product') {
-            $ids = $this->exists ? $this->coveredProductIds() : ($this->product_id ? [(int) $this->product_id] : []);
+            $ids = $this->exists
+                ? $this->coveredProductIds()
+                : $this->products->pluck('id')->map(fn ($id) => (int) $id)->all();
             $eligible = collect($lines)->whereIn('product_id', $ids)->sum('price');
         }
 

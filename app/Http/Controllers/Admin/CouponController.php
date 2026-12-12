@@ -24,6 +24,7 @@ class CouponController extends Controller
             'coupon' => new Coupon,
             'products' => Product::query()->orderBy('id')->get(),
             'extraProductIds' => [],
+            'primaryProductId' => null,
         ]);
     }
 
@@ -31,17 +32,13 @@ class CouponController extends Controller
     {
         $data = $this->validated($request);
 
-        if ($data['scope'] !== 'product') {
-            $data['product_id'] = null;
-        }
-
-        $extra = $data['extra_product_ids'] ?? [];
-        unset($data['extra_product_ids']);
+        $coveredIds = $this->coveredIdsFrom($data);
+        unset($data['product_id'], $data['extra_product_ids']);
 
         $coupon = Coupon::query()->create($data);
 
-        if ($coupon->scope === 'product' && $extra) {
-            $coupon->products()->sync(array_map('intval', $extra));
+        if ($coupon->scope === 'product' && $coveredIds) {
+            $coupon->products()->sync($coveredIds);
         }
 
         ActivityLog::record('coupon.created', $coupon);
@@ -51,10 +48,13 @@ class CouponController extends Controller
 
     public function edit(Coupon $coupon)
     {
+        $coveredIds = $coupon->products()->pluck('products.id')->map(fn ($id) => (string) $id)->all();
+
         return view('admin.coupons.form', [
             'coupon' => $coupon,
             'products' => Product::query()->orderBy('id')->get(),
-            'extraProductIds' => $coupon->products()->pluck('products.id')->map(fn ($id) => (string) $id)->all(),
+            'extraProductIds' => $coveredIds,
+            'primaryProductId' => $coveredIds[0] ?? null,
         ]);
     }
 
@@ -62,16 +62,12 @@ class CouponController extends Controller
     {
         $data = $this->validated($request, $coupon);
 
-        if ($data['scope'] !== 'product') {
-            $data['product_id'] = null;
-        }
-
-        $extra = $data['extra_product_ids'] ?? [];
-        unset($data['extra_product_ids']);
+        $coveredIds = $this->coveredIdsFrom($data);
+        unset($data['product_id'], $data['extra_product_ids']);
 
         $coupon->update($data);
 
-        $coupon->products()->sync($coupon->scope === 'product' && $extra ? array_map('intval', $extra) : []);
+        $coupon->products()->sync($coupon->scope === 'product' ? $coveredIds : []);
 
         ActivityLog::record('coupon.updated', $coupon);
 
@@ -84,6 +80,28 @@ class CouponController extends Controller
         ActivityLog::record('coupon.deleted', $coupon);
 
         return redirect()->route('admin.coupons.index');
+    }
+
+    /**
+     * Covered product ids from the form: the primary product dropdown
+     * plus the extra multi-select (stored only in the pivot now).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<int, int>
+     */
+    protected function coveredIdsFrom(array $data): array
+    {
+        if (($data['scope'] ?? null) !== 'product') {
+            return [];
+        }
+
+        $ids = array_map('intval', $data['extra_product_ids'] ?? []);
+
+        if (! empty($data['product_id'])) {
+            $ids[] = (int) $data['product_id'];
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return array<string, mixed> */

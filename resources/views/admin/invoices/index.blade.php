@@ -17,7 +17,7 @@
         <span class="count">{{ __(':n found', ['n' => $invoices->total()]) }}</span>
     </div>
 <table>
-    <tr><th>#</th><th>{{ __('Client') }}</th><th>{{ __('Type') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th>{{ __('Due') }}</th><th></th></tr>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Client') }}</th><th scope="col">{{ __('Type') }}</th><th scope="col">{{ __('Total') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Due') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @forelse($invoices as $inv)
         <tr>
             <td class="mono">{{ $inv->displayNumber() }}</td>
@@ -31,7 +31,7 @@
     @empty
         <tr><td colspan="7"><div class="empty">@include('admin.partials.icon', ['name' => 'receipt']){{ __('No invoices match.') }}</div></td></tr>
     @endforelse
-</table>
+</tbody></table>
 </div>
 {{ $invoices->links() }}
 @endsection

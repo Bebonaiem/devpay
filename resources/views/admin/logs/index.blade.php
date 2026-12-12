@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>#</th><th>{{ __('Actor') }}</th><th>{{ __('Action') }}</th><th>{{ __('Subject') }}</th><th>{{ __('IP') }}</th><th>{{ __('Time') }}</th></tr>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Actor') }}</th><th scope="col">{{ __('Action') }}</th><th scope="col">{{ __('Subject') }}</th><th scope="col">{{ __('IP') }}</th><th scope="col">{{ __('Time') }}</th></tr></thead><tbody>
     @foreach($logs as $log)
         <tr>
             <td class="mono mut">#{{ $log->id }}</td>
@@ -21,7 +21,7 @@
             <td class="mono mut">{{ $log->created_at->format('Y-m-d H:i') }}</td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $logs->links() }}
 @endsection

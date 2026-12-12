@@ -11,7 +11,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Title') }}</th><th>{{ __('Type') }}</th><th>{{ __('Window') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Title') }}</th><th scope="col">{{ __('Type') }}</th><th scope="col">{{ __('Window') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($announcements as $a)
         <tr>
             <td class="rowlink"><a href="{{ route('admin.announcements.edit', $a) }}">{{ $a->title() }}</a></td>
@@ -21,7 +21,7 @@
             <td><a href="{{ route('admin.announcements.edit', $a) }}">{{ __('Edit') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $announcements->links() }}
 @endsection

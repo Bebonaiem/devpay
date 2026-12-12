@@ -10,7 +10,7 @@
 </div>
 <div class="grid2">
     <div class="card">
-        <h3>{{ __('Add reply') }}</h3>
+        <h2>{{ __('Add reply') }}</h2>
         <form method="POST" action="{{ route('admin.canned.store') }}">
             @csrf
             <label>{{ __('Title') }}</label><input name="title" required placeholder="{{ __('e.g. Node maintenance notice') }}">
@@ -19,16 +19,16 @@
         </form>
     </div>
     <div class="card flat">
-        <h3>{{ __('Saved') }}</h3>
+        <h2>{{ __('Saved') }}</h2>
         <table>
-            <tr><th>{{ __('Title') }}</th><th></th></tr>
+            <thead><tr><th scope="col">{{ __('Title') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @forelse($replies as $reply)
                 <tr><td><b>{{ $reply->title }}</b><br><small class="mut">{{ \Illuminate\Support\Str::limit($reply->body, 90) }}</small></td>
                 <td><form class="inline" method="POST" action="{{ route('admin.canned.destroy', $reply) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
             @empty
                 <tr><td colspan="2"><div class="empty">@include('admin.partials.icon', ['name' => 'chat']){{ __('No canned replies yet.') }}</div></td></tr>
             @endforelse
-        </table>
+        </tbody></table>
         {{ $replies->links() }}
     </div>
 </div>

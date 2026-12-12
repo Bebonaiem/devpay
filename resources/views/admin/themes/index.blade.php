@@ -12,7 +12,7 @@
     @foreach($themes as $theme)
         <div class="card" style="{{ $theme['active'] ? 'border-color:var(--amb)' : '' }}">
             <div style="display:flex;justify-content:space-between;align-items:center">
-                <h3 style="margin:0">{{ $theme['name'] }}</h3>
+                <h2 style="margin:0">{{ $theme['name'] }}</h2>
                 @if($theme['active'])<span class="badge active">{{ __('active') }}</span>@endif
             </div>
             <p class="mut mono" style="font-size:.78rem">v{{ $theme['version'] }} · {{ __('by :author', ['author' => $theme['author'] ?: '—']) }} · <code>{{ $theme['slug'] }}</code></p>

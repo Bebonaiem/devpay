@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ \App\Models\Setting::get('site.meta_description') ?: 'Devliopay admin panel' }}">
     <title>Devliopay Ops — @yield('title')</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -147,8 +148,8 @@
 
         /* ---------- page header ---------- */
         .phead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
-        .phead .crumbs { font-size: .74rem; color: var(--dim); margin-bottom: 7px; font-family: var(--mono); }
-        .phead .crumbs a { color: var(--dim); text-decoration: none; } .phead .crumbs a:hover { color: var(--amb); }
+        .phead .crumbs { font-size: .74rem; color: var(--mut); margin-bottom: 7px; font-family: var(--mono); }
+        .phead .crumbs a { color: var(--mut); text-decoration: none; } .phead .crumbs a:hover { color: var(--amb); }
         .phead .sub { color: var(--mut); font-size: .9rem; margin: 6px 0 0; max-width: 60ch; }
         .phead .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
@@ -181,10 +182,10 @@
           border: 1px solid var(--line); border-radius: var(--r); padding: 22px; margin: 0 0 20px;
           box-shadow: 0 2px 14px rgba(0,0,0,.25);
         }
-        .card h3 { margin: 0 0 15px; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 9px; }
-        .card h3::before { content: ""; width: 4px; height: 17px; border-radius: 3px; background: linear-gradient(180deg, var(--amb2), var(--amb)); box-shadow: 0 0 8px var(--amb-glow); }
+        .card h2, .card h3 { margin: 0 0 15px; font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+        .card h2::before, .card h3::before { content: ""; width: 4px; height: 17px; border-radius: 3px; background: linear-gradient(180deg, var(--amb2), var(--amb)); box-shadow: 0 0 8px var(--amb-glow); }
         .card.flat { padding: 0; overflow-x: auto; }
-        .card.flat h3 { padding: 20px 22px 0; }
+        .card.flat h2, .card.flat h3 { padding: 20px 22px 0; }
         table { width: 100%; border-collapse: collapse; min-width: 620px; }
         .card.flat table { min-width: 620px; }
         th, td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: start; font-size: .87rem; }
@@ -378,7 +379,7 @@
         .badge.answered::before { box-shadow: none; }
         .kpi::after { display: none; }
         .kpi.ok::before, .kpi.warn::before, .kpi.bad::before, .kpi.brand::before { box-shadow: none; }
-        .card h3::before { box-shadow: none; }
+        .card h2::before, .card h3::before { box-shadow: none; }
         .eico-lg { box-shadow: none; }
         .btn, .btn:hover { box-shadow: none; }
         input:focus, select:focus, textarea:focus {

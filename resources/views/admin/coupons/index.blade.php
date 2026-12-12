@@ -11,7 +11,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Code') }}</th><th>{{ __('Type') }}</th><th>{{ __('Value') }}</th><th>{{ __('Used') }}</th><th>{{ __('Expires') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Code') }}</th><th scope="col">{{ __('Type') }}</th><th scope="col">{{ __('Value') }}</th><th scope="col">{{ __('Used') }}</th><th scope="col">{{ __('Expires') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($coupons as $c)
         <tr>
             <td class="mono"><b>{{ $c->code }}</b></td>
@@ -23,7 +23,7 @@
             <td><a href="{{ route('admin.coupons.edit', $c) }}">{{ __('Edit') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $coupons->links() }}
 @endsection

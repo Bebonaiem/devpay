@@ -11,7 +11,7 @@
 </div>
 <div class="card flat">
 <table>
-    <tr><th>{{ __('Name') }}</th><th>{{ __('Type') }}</th><th>{{ __('Products') }}</th><th>{{ __('Required') }}</th><th>{{ __('Status') }}</th><th></th></tr>
+    <thead><tr><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Type') }}</th><th scope="col">{{ __('Products') }}</th><th scope="col">{{ __('Required') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($options as $o)
         <tr>
             <td><b>{{ $o->name() }}</b></td>
@@ -22,7 +22,7 @@
             <td><a href="{{ route('admin.config-options.edit', $o) }}">{{ __('Edit') }}</a></td>
         </tr>
     @endforeach
-</table>
+</tbody></table>
 </div>
 {{ $options->links() }}
 @endsection
