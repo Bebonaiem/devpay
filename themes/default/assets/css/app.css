@@ -1548,3 +1548,80 @@ input[type="checkbox"]:checked, input[type="radio"]:checked { box-shadow: none; 
 .field.has-error textarea.in { box-shadow: none; }
 .steps2 .st.cur .n { box-shadow: none; }
 .pay-opt:has(input:checked) { box-shadow: none; }
+
+/* ===== layer: polish (elevated depth) =====
+   Loaded last: restores tasteful ambient light and layered depth the
+   flat layer removed, without touching text colours (contrast-safe)
+   or layout. Hover motion is disabled under reduced-motion. */
+body {
+  background:
+    radial-gradient(1100px 540px at 88% -8%, rgba(255, 178, 36, 0.10), transparent 62%),
+    radial-gradient(900px 540px at 2% 14%, rgba(74, 168, 255, 0.06), transparent 60%),
+    radial-gradient(rgba(148, 163, 184, 0.10) 1px, transparent 1px),
+    var(--bg0);
+  background-size: auto, auto, 26px 26px, auto;
+}
+::-webkit-scrollbar-thumb:hover { background: #9a742f; }
+.topbar {
+  border-bottom-color: rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 178, 36, 0.16);
+}
+.kicker {
+  background: rgba(255, 178, 36, 0.08);
+  border: 1px solid rgba(255, 178, 36, 0.24);
+  padding: 5px 13px;
+  border-radius: 999px;
+}
+.kicker::before { width: 18px; }
+.card {
+  background: linear-gradient(165deg, var(--panel3) 0%, var(--panel2) 42%, var(--panel) 100%);
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.card:hover {
+  border-color: rgba(255, 178, 36, 0.3);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 178, 36, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.plan-card:hover, .product-card:hover { transform: translateY(-4px); }
+.btn:not(.ghost):not(.dark):not(.danger):not(.ok) {
+  background: linear-gradient(180deg, var(--amb-hot), var(--amb) 58%, #f59e0b);
+  box-shadow: 0 10px 24px rgba(245, 165, 36, 0.26), inset 0 -2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.btn:not(.ghost):not(.dark):not(.danger):not(.ok):hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 34px rgba(245, 165, 36, 0.34), inset 0 -2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.btn.ok {
+  box-shadow: 0 10px 24px rgba(61, 220, 132, 0.22), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+.btn.ok:hover {
+  box-shadow: 0 14px 30px rgba(61, 220, 132, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+.btn.ghost:hover, .btn.dark:hover, .btn.danger:hover { transform: none; }
+.accside {
+  background: linear-gradient(180deg, #141b29, #0a0f18);
+  border-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.accside nav a, .accside a.acc-link { transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s; }
+.accside nav a:hover, .accside a.acc-link:hover { transform: translateX(2px); }
+[dir="rtl"] .accside nav a:hover, [dir="rtl"] .accside a.acc-link:hover { transform: translateX(-2px); }
+.accside nav a.on, .accside a.acc-link.on {
+  background: linear-gradient(90deg, rgba(255, 178, 36, 0.22), rgba(255, 178, 36, 0.06));
+  box-shadow: inset 2px 0 0 var(--amb), 0 8px 20px rgba(245, 165, 36, 0.14);
+}
+input.in:focus, select.in:focus, textarea.in:focus {
+  border-color: rgba(255, 178, 36, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 178, 36, 0.18);
+  outline: none;
+}
+.bill-row { transition: background 0.18s ease, transform 0.18s ease; border-radius: 14px; }
+.bill-row:hover { background: rgba(255, 255, 255, 0.03); transform: translateX(2px); }
+[dir="rtl"] .bill-row:hover { transform: translateX(-2px); }
+.tbl tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+footer.site { background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.018)); }
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover, .plan-card:hover, .product-card:hover,
+  .accside nav a:hover, .accside a.acc-link:hover, .bill-row:hover { transform: none !important; }
+}

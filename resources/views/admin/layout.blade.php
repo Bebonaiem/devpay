@@ -390,6 +390,50 @@
         input[type="checkbox"]:checked { box-shadow: none; }
         .alert::before { box-shadow: none; }
         .pg.cur { box-shadow: none; }
+        /* polish: elevated depth (overrides the flat-mode removals) */
+        body {
+          background:
+            radial-gradient(1000px 420px at 88% -80px, rgba(245,165,36,.10), transparent 60%),
+            radial-gradient(800px 380px at 8% 112%, rgba(74,168,255,.07), transparent 60%),
+            var(--bg0);
+        }
+        aside { box-shadow: 16px 0 44px rgba(0,0,0,.35); }
+        aside .brand .mark { box-shadow: 0 6px 20px var(--amb-glow), inset 0 1px 0 rgba(255,255,255,.35); }
+        aside a.lnk.on { box-shadow: 0 8px 22px rgba(245,165,36,.16); }
+        aside a.lnk.on .ic-tile { box-shadow: 0 4px 14px var(--amb-glow); }
+        .topbar { box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 -1px 0 rgba(245,165,36,.14); }
+        .card {
+          background: linear-gradient(165deg, var(--panel3), var(--panel2) 45%, var(--panel));
+          border-color: rgba(255,255,255,.1);
+          box-shadow: 0 14px 36px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.05);
+          transition: border-color var(--tr), box-shadow var(--tr);
+        }
+        .card:hover {
+          border-color: rgba(245,165,36,.28);
+          box-shadow: 0 20px 44px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+        }
+        .card h2::before, .card h3::before { box-shadow: 0 0 10px var(--amb-glow); }
+        .eico-lg { box-shadow: 0 6px 22px rgba(245,165,36,.18), inset 0 1px 0 rgba(255,255,255,.08); }
+        .envpill .dot { box-shadow: 0 0 8px var(--ok); }
+        .badge.paid::before, .badge.active::before, .badge.credited::before { box-shadow: 0 0 7px var(--ok); }
+        .badge.pending::before, .badge.suspended::before, .badge.open::before { box-shadow: 0 0 7px var(--amb); }
+        .badge.overdue::before, .badge.cancelled::before, .badge.terminated::before,
+        .badge.refunded::before, .badge.closed::before { box-shadow: 0 0 7px var(--bad); }
+        .badge.answered::before { box-shadow: 0 0 7px var(--info); }
+        .btn {
+          box-shadow: 0 8px 22px rgba(245,165,36,.28), inset 0 -2px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.35);
+        }
+        .btn:hover {
+          box-shadow: 0 12px 28px rgba(245,165,36,.36), inset 0 -2px 0 rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.35);
+        }
+        .btn.secondary, .btn.danger, .btn.ok,
+        .btn.secondary:hover, .btn.danger:hover, .btn.ok:hover { box-shadow: none; }
+        .pg.cur { box-shadow: 0 6px 16px rgba(245,165,36,.3); }
+        input:focus, select:focus, textarea:focus {
+          outline: none; border-color: var(--amb);
+          box-shadow: 0 0 0 3px rgba(245,165,36,.18);
+        }
+        th { background: rgba(255,255,255,.035); }
     </style>
 </head>
 <body>
