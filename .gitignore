@@ -44,3 +44,11 @@ venv/
 /.agents/
 /.claude/
 /.zwork/
+
+# Local AI-agent tooling configs
+/opencode.json
+/.mcp.json
+/boost.json
+/AGENTS.md
+/CLAUDE.md
+/.npmrc

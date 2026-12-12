@@ -88,18 +88,18 @@ class AuthTest extends TestCase
     public function test_register_uses_first_last_name_and_country_dropdown(): void
     {
         $this->post(route('register'), [
-            'first_name' => 'Bebo',
-            'last_name' => 'Naiem',
-            'email' => 'bebo@test.com',
+            'first_name' => 'Test',
+            'last_name' => 'User',
+            'email' => 'testuser@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'country' => 'EG',
         ])->assertRedirect();
 
-        $user = User::where('email', 'bebo@test.com')->firstOrFail();
-        $this->assertEquals('Bebo', $user->first_name);
-        $this->assertEquals('Naiem', $user->last_name);
-        $this->assertEquals('Bebo Naiem', $user->name);
+        $user = User::where('email', 'testuser@example.com')->firstOrFail();
+        $this->assertEquals('Test', $user->first_name);
+        $this->assertEquals('User', $user->last_name);
+        $this->assertEquals('Test User', $user->name);
         $this->assertEquals('EG', $user->country);
 
         $this->post(route('logout'));
