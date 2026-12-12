@@ -106,7 +106,7 @@
     });
 
     /* -------------------------------------------------------- copy buttons -- */
-    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    document.querySelectorAll('[data-copy], [data-copy-target]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var value = btn.dataset.copy;
             var target = btn.dataset.copyTarget;
@@ -125,9 +125,7 @@
                     if (label && original !== null) label.textContent = original;
                 }, 1800);
             };
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(value).then(done).catch(function () {});
-            } else {
+            var fallback = function () {
                 var ta = document.createElement('textarea');
                 ta.value = value;
                 ta.style.position = 'fixed';
@@ -136,6 +134,11 @@
                 ta.select();
                 try { document.execCommand('copy'); done(); } catch (e) {}
                 ta.remove();
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(value).then(done).catch(fallback);
+            } else {
+                fallback();
             }
         });
     });
