@@ -33,7 +33,7 @@
                 @php($diff = max(0, round(($newPrice - $oldPrice) * $ratio, 2)))
                 <div class="card plan-card {{ $newPrice > $oldPrice ? 'lift' : '' }}" data-reveal>
                     <div class="kicker">{{ \App\Services\BillingService::cycleLabel($service->cycle) }}</div>
-                    <h3 style="font-size:1.2rem;margin:0">{{ $plan->name() }}</h3>
+                    <h2 style="font-size:1.2rem;margin:0">{{ $plan->name() }}</h2>
                     <p class="mut small" style="margin:6px 0 0">{{ \Illuminate\Support\Str::limit($plan->description(), 90) }}</p>
                     <dl class="spec">
                         <div><dt>RAM</dt><dd class="mono">{{ $plan->settings['memory'] ?? '—' }} MB</dd></div>

@@ -63,7 +63,7 @@
             @if($service->isActive() && ($service->ptero_server_id || ! empty($service->properties['ptero_identifier'])))
                 <div class="card" data-reveal>
                     <div class="card-head">
-                        <h3>{{ __('Server Power Controls') }}</h3>
+                        <h2>{{ __('Server Power Controls') }}</h2>
                         <span class="faint tiny">{{ __('Instant actions') }}</span>
                     </div>
                     <div class="row-flex">
@@ -88,7 +88,7 @@
 
             <div class="card" data-reveal>
                 <div class="card-head">
-                    <h3>{{ __('Invoices') }}</h3>
+                    <h2>{{ __('Invoices') }}</h2>
                     <a class="small" href="{{ route('invoices.index') }}">{{ __('All invoices') }}</a>
                 </div>
                 @if($service->invoices->count())
