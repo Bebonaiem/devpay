@@ -14,6 +14,7 @@ use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
+use Stripe\StripeObject;
 use Stripe\Webhook;
 
 /**
@@ -190,7 +191,7 @@ class Gateway implements PaymentGateway
             return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
         }
 
-        $meta = (array) ($session->metadata ?? []);
+        $meta = self::metadataArray($session->metadata ?? null);
 
         if (($session->payment_status ?? null) !== 'paid') {
             return ['ok' => false, 'message' => 'Session is not paid yet ('.($session->payment_status ?? 'unknown').').'];
@@ -223,6 +224,22 @@ class Gateway implements PaymentGateway
         );
 
         return ['ok' => true, 'message' => 'Payment verified and invoice marked as paid.'];
+    }
+
+    /**
+     * Normalize Stripe metadata to a plain array. Real Stripe objects are
+     * StripeObject instances — a plain (array) cast yields mangled
+     * protected-property keys, so toArray() is required.
+     *
+     * @return array<string, mixed>
+     */
+    protected static function metadataArray(mixed $metadata): array
+    {
+        if ($metadata instanceof StripeObject) {
+            return $metadata->toArray();
+        }
+
+        return is_array($metadata) ? $metadata : (array) $metadata;
     }
 
     protected function sessionAmountMatches(object $session, Invoice $invoice): bool
@@ -333,7 +350,7 @@ class Gateway implements PaymentGateway
 
     protected function onCheckoutCompleted(object $session, BillingService $billing): void
     {
-        $meta = (array) ($session->metadata ?? []);
+        $meta = self::metadataArray($session->metadata ?? null);
 
         // Saved-card flow
         if (($meta['type'] ?? null) === 'setup' && isset($meta['user_id'])) {
@@ -379,7 +396,7 @@ class Gateway implements PaymentGateway
 
     protected function onPaymentFailed(object $intent): void
     {
-        $meta = (array) ($intent->metadata ?? []);
+        $meta = self::metadataArray($intent->metadata ?? null);
 
         $invoice = isset($meta['invoice_id'])
             ? Invoice::query()->find((int) $meta['invoice_id'])

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class Setting extends Model
@@ -41,7 +42,10 @@ class Setting extends Model
             // APP_KEY / corruption) must fail closed, not leak ciphertext
             // into gateway/mail config where it fails silently downstream.
             try {
-                $raw = static::query()->where('key', $key)->value('value');
+                // Raw query-builder read: the Eloquent builder's value()
+                // hydrates the model and would re-trigger the encrypted
+                // cast (and the same DecryptException) inside this catch.
+                $raw = DB::table('settings')->where('key', $key)->value('value');
 
                 if ($raw === null) {
                     $value = $default;
