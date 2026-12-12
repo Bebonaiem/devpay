@@ -1850,3 +1850,41 @@ footer.site { background: linear-gradient(180deg, transparent, rgba(255, 255, 25
   padding: 0;
 }
 .file-chip-x:hover { background: rgba(240, 68, 82, 0.18); border-color: rgba(240, 68, 82, 0.5); color: #ff9aa2; }
+
+/* ===== layer: footer redesign ===== */
+footer.site {
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 178, 36, 0.05), transparent 55%), linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.42));
+}
+.foot-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  flex-wrap: wrap;
+  padding: 26px 28px;
+  margin-bottom: 38px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(160deg, var(--panel3), var(--panel2) 45%, var(--panel));
+  box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+footer.site .foot-cta h2 { margin: 0 0 6px; font-size: 1.35rem; text-transform: none; letter-spacing: -0.02em; color: var(--txt); }
+.foot-cta p { margin: 0; }
+.foot-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+footer.site .status-line { display: inline-flex; }
+.foot-pay { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+.foot-pay-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 700;
+}
+.foot-pay .card-brand { width: 34px; height: auto; }
+footer.site .cols a { transition: color 0.15s, transform 0.15s; }
+footer.site .cols a:hover { transform: translateX(3px); }
+[dir="rtl"] footer.site .cols a:hover { transform: translateX(-3px); }
+@media (max-width: 700px) {
+  .foot-cta { padding: 20px; }
+}

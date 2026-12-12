@@ -2192,3 +2192,49 @@ footer.site {
   display: grid; place-items: center; padding: 0;
 }
 .file-chip-x:hover { background: rgba(240, 68, 82, 0.18); border-color: rgba(240, 68, 82, 0.5); color: #ff9aa2; }
+footer.site {
+  background: linear-gradient(180deg, rgba(167, 139, 251, 0.1), transparent 45%), rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.foot-cta {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(38, 44, 82, 0.12);
+  box-shadow: 0 18px 44px rgba(38, 44, 82, 0.12);
+}
+.foot-pay .card-brand { width: 34px; height: auto; }
+footer.site .cols a:hover { color: #7c3aed; }
+.foot-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  flex-wrap: wrap;
+  padding: 26px 28px;
+  margin-bottom: 38px;
+  border-radius: 20px;
+}
+footer.site .foot-cta h2 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  color: var(--txt);
+}
+.foot-cta p { margin: 0; }
+.foot-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+footer.site .status-line { display: inline-flex; }
+.foot-pay { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+.foot-pay-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 700;
+}
+footer.site .cols a { transition: color 0.15s, transform 0.15s; }
+footer.site .cols a:hover { transform: translateX(3px); }
+[dir="rtl"] footer.site .cols a:hover { transform: translateX(-3px); }
+@media (max-width: 700px) {
+  .foot-cta { padding: 20px; }
+}

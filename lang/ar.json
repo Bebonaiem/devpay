@@ -655,6 +655,8 @@
     "Every delivery carries X-Devliopay-Signature: HMAC-SHA256 of the raw body with your endpoint secret.": "كل إرسال معاه X-Devliopay-Signature: بصمة HMAC-SHA256 للجسم الخام بسر النقطة.",
     "REST API quickstart": "بداية سريعة للـ REST API",
     "Manual payment": "دفع يدوي",
+    "Your server is 2 minutes away": "سيرفرك جاهز خلال دقيقتين",
+    "We accept": "نقبل",
     "Choose payment method": "اختر وسيلة الدفع",
     "Pick how you want to pay — card, wallet, or manual transfer.": "اختر طريقة الدفع — كارت أو محفظة أو تحويل يدوي.",
     "Pick a payment method to continue securely.": "اختر وسيلة دفع للمتابعة بأمان.",
