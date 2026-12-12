@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#04060a">
+    <meta name="theme-color" content="#f6f7fc">
     <meta name="description" content="{{ \App\Models\Setting::get('site.meta_description', __('Game servers in minutes').' — '.$siteName) }}">
     <title>{{ \App\Models\Setting::get('site.meta_title') ?: $siteName.' — '.trim($__env->yieldContent('title')) }}</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='6' fill='%23ffb224'/%3E%3Cpath d='M9 12h14M9 16h14M9 20h8' stroke='%23241503' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
