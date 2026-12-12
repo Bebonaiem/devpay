@@ -307,7 +307,7 @@
         input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--amb); outline-offset: 3px; box-shadow: none; }
         input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: not-allowed; }
         label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: .88rem; color: var(--txt); font-weight: 600; margin: 8px 0 12px; }
-        label { font-size: .82rem; color: var(--mut); font-weight: 500; }
+        label { display: block; font-size: .82rem; color: var(--mut); font-weight: 500; }
         :focus-visible { outline: 2px solid var(--amb); outline-offset: 2px; }
 
         /* ---------- alerts ---------- */
