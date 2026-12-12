@@ -50,6 +50,29 @@ class DiscoveryTest extends TestCase
         $this->assertEquals('default', $themes->active());
     }
 
+    public function test_aurora_theme_is_discovered_and_activatable(): void
+    {
+        $themes = app(ThemeService::class);
+
+        $meta = $themes->metaFor('aurora');
+        $this->assertNotNull($meta);
+        $this->assertEquals('Aurora Glass', $meta['name']);
+        $this->assertContains('aurora', $themes->all()->pluck('slug'));
+
+        $this->assertTrue($themes->activate('aurora'));
+        $this->assertEquals('aurora', $themes->active());
+        $this->assertStringContainsString('aurora', $themes->asset('css/app.css'));
+
+        $this->get(route('theme.asset', ['slug' => 'aurora', 'path' => 'css/app.css']))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/css; charset=utf-8');
+
+        $this->assertStringContainsString(
+            'aurora glass identity',
+            (string) file_get_contents(base_path('themes/aurora/assets/css/app.css'))
+        );
+    }
+
     public function test_homepage_renders(): void
     {
         $this->get('/')->assertOk();
