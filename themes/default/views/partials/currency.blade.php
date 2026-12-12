@@ -1,6 +1,6 @@
 @php($cur = \App\Models\Currency::resolveDisplayCode())
 <div class="dd dd-cur" data-currency>
-    <button class="dd-btn cur-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="{{ __('Currency') }}">
+    <button class="dd-btn cur-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="{{ __('Currency') }}: {{ $cur }}">
         <span class="dd-code">{{ $cur }}</span>
         <span class="chev" aria-hidden="true">@include('partials.icon', ['name' => 'chev'])</span>
     </button>

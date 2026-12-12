@@ -36,6 +36,11 @@ class ConfigOption extends Model
         return Locales::pick($this->name ?? [], $locale);
     }
 
+    public function description(?string $locale = null): ?string
+    {
+        return Locales::pick($this->description ?? [], $locale);
+    }
+
     /**
      * Price a chosen value. Returns [price, setup, label].
      *

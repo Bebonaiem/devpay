@@ -55,12 +55,15 @@ class ServerManager
         return $out->sortBy('name')->values();
     }
 
-    public function find(string $slug): ?GameServer
+    public function find(string $slug, bool $requireEnabled = false): ?GameServer
     {
         $slug = strtolower($slug);
 
         foreach ($this->all() as $meta) {
             if ($meta['slug'] === $slug) {
+                if ($requireEnabled && ! $meta['enabled']) {
+                    return null;
+                }
                 $class = $meta['class'];
 
                 if (! class_exists($class)) {

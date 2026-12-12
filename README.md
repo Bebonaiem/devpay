@@ -69,11 +69,15 @@ Restart the worker after changing settings (it caches config in memory).
 
 ## Backups
 
-Back up the database + `storage/app/public` (product images) on a schedule, e.g.:
+`php artisan billing:backup` writes a timestamped database dump to
+`storage/app/private/backups/` (SQLite file copy, or `mysqldump` for
+MySQL/MariaDB) and prunes all but the newest `--keep` (default 7).
+It runs weekly via the scheduler — back up `storage/app/public`
+(product images) alongside it, e.g.:
 
 ```bash
 php artisan db:show # sanity check
-# mysqldump … | gzip > backup-$(date +%F).sql.gz
+php artisan billing:backup
 ```
 
 ## Production checklist

@@ -17,7 +17,7 @@
             <td class="rowlink"><a href="{{ route('admin.users.show', $order->user) }}">{{ $order->user->name }}</a></td>
             <td class="mono">{{ $order->items_count ?? $order->items->count() }}</td>
             <td class="mono">{{ $order->total }} {{ $order->currency }}</td>
-            <td><span class="badge {{ $order->status }}">{{ $order->status }}</span></td>
+            <td><span class="badge {{ $order->status }}">{{ __($order->status) }}</span></td>
             <td><a href="{{ route('admin.orders.show', $order) }}">{{ __('View') }}</a></td>
         </tr>
     @endforeach

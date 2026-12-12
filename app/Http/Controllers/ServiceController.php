@@ -8,10 +8,11 @@ use App\Models\Service;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\NotificationService;
-use App\Services\ProvisioningService;
 use App\Services\Pterodactyl\PterodactylClient;
 use App\Services\ServerManager;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ServiceController extends Controller
 {
@@ -65,7 +66,7 @@ class ServiceController extends Controller
         return view('services.upgrade', compact('service', 'plans'));
     }
 
-    public function upgrade(Request $request, Service $service, BillingService $billing, ProvisioningService $provisioning)
+    public function upgrade(Request $request, Service $service, BillingService $billing)
     {
         abort_unless($service->user_id === auth()->id(), 403);
 
@@ -86,7 +87,7 @@ class ServiceController extends Controller
         $gateway = app(GatewayManager::class)->enabled()->first();
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
-        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'])->pay($invoice));
+        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
     }
 
     public function power(Request $request, Service $service)
@@ -110,7 +111,9 @@ class ServiceController extends Controller
                 abort(422, __('Power actions not supported for this service.'));
             }
         } catch (\Throwable $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            Log::warning('Power action failed', ['service' => $service->id, 'signal' => $data['signal'], 'error' => $e->getMessage()]);
+
+            return back()->withErrors(['error' => __('The panel could not complete that action. Try again in a moment.')]);
         }
 
         $signalMessages = [
@@ -123,14 +126,16 @@ class ServiceController extends Controller
         return back()->with('status', $signalMessages[$data['signal']] ?? __('Power signal sent.'));
     }
 
-    public function reinstall(Service $service, ProvisioningService $provisioning)
+    public function reinstall(Service $service)
     {
         abort_unless($service->user_id === auth()->id() && $service->ptero_server_id, 403);
 
         try {
             (new PterodactylClient)->reinstall((int) $service->ptero_server_id);
         } catch (\Throwable $e) {
-            return back()->withErrors(['error' => $e->getMessage()]);
+            Log::warning('Reinstall failed', ['service' => $service->id, 'error' => $e->getMessage()]);
+
+            return back()->withErrors(['error' => __('The panel could not reinstall this server. Try again in a moment.')]);
         }
 
         return back()->with('status', __('Reinstall started.'));
@@ -157,18 +162,24 @@ class ServiceController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $existing = CancellationRequest::query()
-            ->where('service_id', $service->id)->where('status', 'pending')->first();
+        // Lock the service row so double-submits cannot create two
+        // pending requests for the same service.
+        $cancellation = DB::transaction(function () use ($service, $data) {
+            Service::query()->whereKey($service->id)->lockForUpdate()->firstOrFail();
 
-        abort_if($existing, 422, 'A cancellation request is already pending.');
+            $existing = CancellationRequest::query()
+                ->where('service_id', $service->id)->where('status', 'pending')->first();
 
-        $cancellation = CancellationRequest::query()->create([
-            'service_id' => $service->id,
-            'user_id' => auth()->id(),
-            'reason' => $data['reason'],
-            'note' => $data['note'] ?? null,
-            'status' => 'pending',
-        ]);
+            abort_if($existing, 422, 'A cancellation request is already pending.');
+
+            return CancellationRequest::query()->create([
+                'service_id' => $service->id,
+                'user_id' => auth()->id(),
+                'reason' => $data['reason'],
+                'note' => $data['note'] ?? null,
+                'status' => 'pending',
+            ]);
+        });
 
         app(NotificationService::class)->send('cancellation.requested', $request->user(), [
             'service' => $service,

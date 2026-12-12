@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Invoice;
+use App\Models\WalletTransaction;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\WalletService;
+use Illuminate\Support\Facades\DB;
 
 class InvoiceController extends Controller
 {
@@ -35,19 +38,48 @@ class InvoiceController extends Controller
 
     public function markPaid(Invoice $invoice, BillingService $billing)
     {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
+
         $billing->markInvoicePaid($invoice, 'manual', 'manual-'.$invoice->id, []);
         ActivityLog::record('invoice.marked_paid', $invoice);
 
         return back()->with('status', __('Invoice marked as paid.'));
     }
 
-    public function cancel(Invoice $invoice)
+    public function cancel(Invoice $invoice, WalletService $wallet)
     {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
+
         if ($invoice->status === Invoice::STATUS_PAID) {
             return back()->withErrors(['invoice' => __('Paid invoices cannot be cancelled.')]);
         }
 
-        $invoice->update(['status' => Invoice::STATUS_CANCELLED]);
+        DB::transaction(function () use ($invoice, $wallet) {
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === Invoice::STATUS_CANCELLED) {
+                return;
+            }
+
+            $walletPaid = (float) ($locked->meta['wallet_paid'] ?? 0);
+
+            if ($walletPaid > 0 && $locked->user) {
+                $wallet->credit($locked->user, $walletPaid, WalletTransaction::REASON_REFUND, $locked);
+                $locked->payments()->where('gateway', 'wallet')->where('status', 'succeeded')->update(['status' => 'refunded']);
+            }
+
+            $meta = $locked->meta ?? [];
+            if ($walletPaid > 0) {
+                $meta['wallet_refunded'] = $walletPaid;
+                unset($meta['wallet_paid']);
+            }
+
+            $locked->update([
+                'status' => Invoice::STATUS_CANCELLED,
+                'meta' => $meta,
+            ]);
+        });
+
         ActivityLog::record('invoice.cancelled', $invoice);
 
         return back()->with('status', __('Invoice cancelled.'));
@@ -55,6 +87,8 @@ class InvoiceController extends Controller
 
     public function refund(Invoice $invoice, GatewayManager $gateways)
     {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
+
         $driver = $gateways->find((string) ($invoice->gateway ?? ''));
 
         if (! $driver || ! method_exists($driver, 'refund')) {
@@ -64,6 +98,10 @@ class InvoiceController extends Controller
         $result = $driver->refund($invoice);
         ActivityLog::record('invoice.refunded', $invoice, ['ok' => $result['ok']]);
 
-        return back()->with($result['ok'] ? 'status' : 'gateway_error', $result['message']);
+        if (! $result['ok']) {
+            return back()->withErrors(['invoice' => $result['message']]);
+        }
+
+        return back()->with('status', $result['message']);
     }
 }

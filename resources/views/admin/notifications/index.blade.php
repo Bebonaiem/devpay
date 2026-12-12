@@ -18,7 +18,7 @@
             <td>{{ $t->mail_enabled ? __('on') : __('off') }}</td>
             <td>{{ $t->channels_enabled ? __('on') : __('off') }}</td>
             <td><span class="badge {{ $t->active ? 'active' : 'closed' }}">{{ $t->active ? __('on') : __('off') }}</span></td>
-            <td><a href="{{ route('admin.notifications.edit', $t) }}">{{ __('Edit') }}</a></td>
+            @role('admin')<td><a href="{{ route('admin.notifications.edit', $t) }}">{{ __('Edit') }}</a></td>@endrole
         </tr>
     @endforeach
 </table>

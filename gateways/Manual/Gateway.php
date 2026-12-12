@@ -43,9 +43,24 @@ class Gateway implements PaymentGateway
         return route('invoices.show', $invoice);
     }
 
-    public function handleWebhook(Request $request): void
+    public function handleWebhook(Request $request): bool
     {
         abort(404);
+    }
+
+    public function verifyCheckoutSession(string $sessionId, ?int $expectedInvoiceId = null): array
+    {
+        return ['ok' => false, 'message' => 'Manual payments are confirmed by staff in the admin panel.'];
+    }
+
+    public function refund(Invoice $invoice): array
+    {
+        return ['ok' => false, 'message' => 'Manual payments are refunded off-site; then mark the invoice refunded in the panel.'];
+    }
+
+    public function testConnection(): array
+    {
+        return ['ok' => true, 'message' => 'Manual payments need no connection.'];
     }
 
     public function supportsBillingAgreements(): bool

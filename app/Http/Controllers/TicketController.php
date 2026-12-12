@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ticket;
+use App\Models\TicketAttachment;
 use App\Models\User;
 use App\Services\NotificationService;
 use App\Services\OutgoingWebhookService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class TicketController extends Controller
 {
@@ -59,7 +61,7 @@ class TicketController extends Controller
         ]);
 
         foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments', 'public');
+            $path = $file->store('ticket-attachments');
 
             $reply->attachments()->create([
                 'path' => $path,
@@ -75,10 +77,8 @@ class TicketController extends Controller
             'ticket_id' => $ticket->id, 'subject' => $ticket->subject,
         ]);
 
-        $admin = User::query()->whereHas('roles', fn ($q) => $q->where('name', 'admin'))->first();
-
-        if ($admin) {
-            $notifications->send('ticket.created', $admin, ['ticket' => $ticket, 'admin' => true]);
+        foreach (User::query()->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'support']))->get() as $staff) {
+            $notifications->send('ticket.created', $staff, ['ticket' => $ticket, 'admin' => true]);
         }
 
         return redirect()->route('tickets.show', $ticket);
@@ -108,7 +108,7 @@ class TicketController extends Controller
         ]);
 
         foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments', 'public');
+            $path = $file->store('ticket-attachments');
 
             $reply->attachments()->create([
                 'path' => $path,
@@ -120,10 +120,8 @@ class TicketController extends Controller
 
         $ticket->update(['status' => 'open']);
 
-        $admin = User::query()->whereHas('roles', fn ($q) => $q->where('name', 'admin'))->first();
-
-        if ($admin) {
-            $notifications->send('ticket.reply', $admin, ['ticket' => $ticket->fresh(), 'admin' => true]);
+        foreach (User::query()->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'support']))->get() as $staff) {
+            $notifications->send('ticket.reply', $staff, ['ticket' => $ticket->fresh(), 'admin' => true]);
         }
 
         app(OutgoingWebhookService::class)->dispatch('ticket.reply', [
@@ -140,5 +138,27 @@ class TicketController extends Controller
         $ticket->update(['status' => 'closed']);
 
         return back()->with('status', __('Ticket closed.'));
+    }
+
+    /** Serve a ticket attachment: owner or staff only (files are private). */
+    public function attachment(Ticket $ticket, TicketAttachment $attachment)
+    {
+        $user = auth()->user();
+        abort_unless($ticket->user_id === $user->id || $user->isStaff(), 403);
+        abort_unless($attachment->reply?->ticket_id === $ticket->id, 404);
+
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($attachment->path)) {
+            // Legacy uploads from before attachments went private.
+            $disk = Storage::disk('public');
+        }
+
+        abort_unless($disk->exists($attachment->path), 404);
+
+        return response()->file($disk->path($attachment->path), [
+            'Content-Type' => $attachment->mime_type ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

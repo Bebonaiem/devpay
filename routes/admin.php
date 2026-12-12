@@ -28,71 +28,117 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff', 'throttle:admin'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Products
-    Route::get('products/panel-options/{type}', [ProductController::class, 'panelOptionsAjax'])->name('products.panel-options');
-    Route::get('products/eggs', [ProductController::class, 'eggs'])->name('products.eggs');
-    Route::get('products/allocations', [ProductController::class, 'allocations'])->name('products.allocations');
-    Route::resource('categories', CategoryController::class)->except(['show']);
-    Route::resource('products', ProductController::class)->except(['show']);
+    // Products & categories: read for all staff; writes are admin-only below.
+    Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+    Route::get('products', [ProductController::class, 'index'])->name('products.index');
 
     // Orders & invoices
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
-    Route::post('invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid'])->name('invoices.mark-paid');
-    Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
-    Route::post('invoices/{invoice}/refund', [InvoiceController::class, 'refund'])->name('invoices.refund');
+    // Money movement (mark-paid/cancel/refund) is admin+accountant below.
 
     // Services
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');
     Route::get('services/{service}', [ServiceController::class, 'show'])->name('services.show');
     Route::post('services/{service}/suspend', [ServiceController::class, 'suspend'])->name('services.suspend');
     Route::post('services/{service}/unsuspend', [ServiceController::class, 'unsuspend'])->name('services.unsuspend');
-    Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
-    Route::post('services/{service}/retry', [ServiceController::class, 'retry'])->name('services.retry');
     Route::post('services/{service}/sync', [ServiceController::class, 'sync'])->name('services.sync');
+    // terminate/retry are admin-only below; cancellation decisions are admin+support.
     Route::get('cancellations', [CancellationController::class, 'index'])->name('cancellations.index');
-    Route::post('cancellations/{cancellation}/approve', [CancellationController::class, 'approve'])->name('cancellations.approve');
-    Route::post('cancellations/{cancellation}/reject', [CancellationController::class, 'reject'])->name('cancellations.reject');
 
     // Clients (read-only for support; money/roles are admin-only below)
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::get('users/{user}', [UserController::class, 'show'])->name('users.show');
 
-    // Billing extras
-    Route::resource('coupons', CouponController::class)->except(['show']);
-    Route::resource('config-options', ConfigOptionController::class)->except(['show']);
+    // Billing extras (coupons, config options) are admin-only below.
 
     // Support
     Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
     Route::get('tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
     Route::post('tickets/{ticket}/reply', [TicketController::class, 'reply'])->name('tickets.reply');
     Route::post('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
-    Route::resource('announcements', AnnouncementController::class)->except(['show']);
-    Route::resource('faqs', FaqController::class)->except(['show']);
-    Route::resource('testimonials', TestimonialController::class)->except(['show']);
+    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::get('faqs', [FaqController::class, 'index'])->name('faqs.index');
+    Route::get('testimonials', [TestimonialController::class, 'index'])->name('testimonials.index');
     Route::get('canned-replies', [CannedReplyController::class, 'index'])->name('canned.index');
-    Route::post('canned-replies', [CannedReplyController::class, 'store'])->name('canned.store');
-    Route::delete('canned-replies/{cannedReply}', [CannedReplyController::class, 'destroy'])->name('canned.destroy');
 
-    // Notification templates
+    // Notification templates: list for staff, editing is admin-only below.
     Route::get('notifications', [NotificationTemplateController::class, 'index'])->name('notifications.index');
-    Route::get('notifications/{notificationTemplate}/edit', [NotificationTemplateController::class, 'edit'])->name('notifications.edit');
-    Route::put('notifications/{notificationTemplate}', [NotificationTemplateController::class, 'update'])->name('notifications.update');
 
     // System health
     Route::get('health', [HealthController::class, 'index'])->name('health.index');
 
-    // Reports
-    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
+    // Reports (financial data + CSV export) are admin+accountant below.
 
     Route::get('themes', [ThemeController::class, 'index'])->name('themes.index');
 });
 
+// Finance: invoice money movement + reports/exports (admin + accountant).
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin,accountant', 'throttle:admin'])->group(function () {
+    Route::post('invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid'])->name('invoices.mark-paid');
+    Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+    Route::post('invoices/{invoice}/refund', [InvoiceController::class, 'refund'])->name('invoices.refund');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
+});
+
+// Support operations: cancellation decisions + content writes (admin + support).
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin,support', 'throttle:admin'])->group(function () {
+    Route::post('cancellations/{cancellation}/approve', [CancellationController::class, 'approve'])->name('cancellations.approve');
+    Route::post('cancellations/{cancellation}/reject', [CancellationController::class, 'reject'])->name('cancellations.reject');
+
+    Route::get('announcements/create', [AnnouncementController::class, 'create'])->name('announcements.create');
+    Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+    Route::get('announcements/{announcement}/edit', [AnnouncementController::class, 'edit'])->name('announcements.edit');
+    Route::match(['put', 'patch'], 'announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+    Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+
+    Route::get('faqs/create', [FaqController::class, 'create'])->name('faqs.create');
+    Route::post('faqs', [FaqController::class, 'store'])->name('faqs.store');
+    Route::get('faqs/{faq}/edit', [FaqController::class, 'edit'])->name('faqs.edit');
+    Route::match(['put', 'patch'], 'faqs/{faq}', [FaqController::class, 'update'])->name('faqs.update');
+    Route::delete('faqs/{faq}', [FaqController::class, 'destroy'])->name('faqs.destroy');
+
+    Route::get('testimonials/create', [TestimonialController::class, 'create'])->name('testimonials.create');
+    Route::post('testimonials', [TestimonialController::class, 'store'])->name('testimonials.store');
+    Route::get('testimonials/{testimonial}/edit', [TestimonialController::class, 'edit'])->name('testimonials.edit');
+    Route::match(['put', 'patch'], 'testimonials/{testimonial}', [TestimonialController::class, 'update'])->name('testimonials.update');
+    Route::delete('testimonials/{testimonial}', [TestimonialController::class, 'destroy'])->name('testimonials.destroy');
+
+    Route::post('canned-replies', [CannedReplyController::class, 'store'])->name('canned.store');
+    Route::delete('canned-replies/{cannedReply}', [CannedReplyController::class, 'destroy'])->name('canned.destroy');
+});
+
 // Admin-only: secrets, money movement and user roles stay with admins.
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'throttle:admin'])->group(function () {
+    // Catalog & pricing writes (panel keys, prices, coupons, options)
+    Route::get('products/panel-options/{type}', [ProductController::class, 'panelOptionsAjax'])->name('products.panel-options');
+    Route::get('products/eggs', [ProductController::class, 'eggs'])->name('products.eggs');
+    Route::get('products/allocations', [ProductController::class, 'allocations'])->name('products.allocations');
+    Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('products', [ProductController::class, 'store'])->name('products.store');
+    Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::match(['put', 'patch'], 'products/{product}', [ProductController::class, 'update'])->name('products.update');
+    Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
+
+    Route::get('categories/create', [CategoryController::class, 'create'])->name('categories.create');
+    Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::get('categories/{category}/edit', [CategoryController::class, 'edit'])->name('categories.edit');
+    Route::match(['put', 'patch'], 'categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+
+    Route::resource('coupons', CouponController::class)->except(['show']);
+    Route::resource('config-options', ConfigOptionController::class)->except(['show']);
+
+    // Destructive service lifecycle
+    Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
+    Route::post('services/{service}/retry', [ServiceController::class, 'retry'])->name('services.retry');
+
+    // Notification template editing (can silence critical mail)
+    Route::get('notifications/{notificationTemplate}/edit', [NotificationTemplateController::class, 'edit'])->name('notifications.edit');
+    Route::put('notifications/{notificationTemplate}', [NotificationTemplateController::class, 'update'])->name('notifications.update');
     // Clients (money + roles)
     Route::post('users/{user}/balance', [UserController::class, 'adjustBalance'])->name('users.balance');
     Route::post('users/{user}/role', [UserController::class, 'setRole'])->name('users.role');

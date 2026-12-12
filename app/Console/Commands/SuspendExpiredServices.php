@@ -55,7 +55,9 @@ class SuspendExpiredServices extends Command
             ->whereKey($toSuspend)
             ->chunkById(200, function ($services) use ($provisioning, $notifications, &$count) {
                 foreach ($services as $service) {
-                    $provisioning->suspendServer($service);
+                    if (! $provisioning->suspendServer($service)) {
+                        continue;
+                    }
                     $notifications->send('service.suspended', $service->user, ['service' => $service]);
                     $count++;
                 }

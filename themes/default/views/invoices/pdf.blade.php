@@ -1,8 +1,13 @@
+@php
+    $pdfLocale = app()->getLocale();
+@endphp
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+{{-- Arabic text is shaped + visually reordered by ArPHP in the controller
+     (DomPDF has no Arabic shaping), so the document itself stays LTR. --}}
+<html lang="{{ $pdfLocale }}" dir="ltr">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
-    <title>Invoice {{ $invoice->displayNumber() }}</title>
+    <title>{{ __('Invoice') }} {{ $invoice->displayNumber() }}</title>
     <style>
         @page {
             margin: 36px 42px 42px 42px;
@@ -190,6 +195,7 @@
 @php
     $companyName = \App\Models\Setting::get('site.company_name', config('app.name', 'Devliopay'));
     $companyAddress = \App\Models\Setting::get('site.company_address');
+    $companyPhone = \App\Models\Setting::get('site.company_phone');
     $companyTaxId = \App\Models\Setting::get('site.tax_id');
     $statusClass = 'status-' . strtolower($invoice->status);
     $snapshot = $invoice->snapshot();
@@ -203,32 +209,35 @@
     <tr>
         <td style="vertical-align: top; width: 55%;">
             <div class="brand-title">{{ $companyName }}</div>
-            <span class="brand-tag">Hosting & Cloud Services</span>
+            <span class="brand-tag">{{ __('Hosting & Cloud Services') }}</span>
             <div class="company-info">
                 @if($companyAddress)
                     {!! nl2br(e($companyAddress)) !!}<br>
                 @endif
+                @if($companyPhone)
+                    {{ $companyPhone }}<br>
+                @endif
                 @if($companyTaxId)
-                    <strong>Tax / VAT ID:</strong> {{ $companyTaxId }}<br>
+                    <strong>{{ __('Tax / VAT ID') }}:</strong> {{ $companyTaxId }}<br>
                 @endif
                 {{ config('app.url') }}
             </div>
         </td>
         <td style="vertical-align: top; width: 45%; text-align: right;">
-            <div class="invoice-title">INVOICE</div>
+            <div class="invoice-title">{{ __('Invoice') }}</div>
             <div class="invoice-num">{{ $invoice->displayNumber() }}</div>
             <div style="margin-top: 4px;">
                 <span class="status-badge {{ $statusClass }}">
-                    {{ strtoupper($invoice->status) }}
+                    {{ __($invoice->status) }}
                 </span>
             </div>
             <div style="margin-top: 8px; color: #475569; font-size: 11px;">
-                <strong>Date:</strong> {{ $invoice->created_at->format('M d, Y') }}<br>
+                <strong>{{ __('Date') }}:</strong> {{ $invoice->created_at?->translatedFormat('M d, Y') }}<br>
                 @if($invoice->due_date)
-                    <strong>Due Date:</strong> {{ $invoice->due_date->format('M d, Y') }}<br>
+                    <strong>{{ __('Due Date') }}:</strong> {{ $invoice->due_date->translatedFormat('M d, Y') }}<br>
                 @endif
                 @if($invoice->paid_at)
-                    <strong>Paid Date:</strong> {{ $invoice->paid_at->format('M d, Y H:i') }}<br>
+                    <strong>{{ __('Paid Date') }}:</strong> {{ $invoice->paid_at->translatedFormat('M d, Y H:i') }}<br>
                 @endif
             </div>
         </td>
@@ -241,25 +250,25 @@
 <table class="meta-tbl">
     <tr>
         <td style="vertical-align: top; width: 50%; padding-right: 12px;">
-            <div class="section-heading">Billed To</div>
+            <div class="section-heading">{{ __('Billed To') }}</div>
             <div class="card-box">
                 <div class="client-name">{{ $customerName }}</div>
                 <div class="client-detail">{{ $customerEmail }}</div>
                 @if($customerCountry)
-                    <div class="client-detail">Country: {{ $customerCountry }}</div>
+                    <div class="client-detail">{{ __('Country') }}: {{ $customerCountry }}</div>
                 @endif
-                <div class="client-detail" style="color: #94a3b8; font-size: 10px; margin-top: 4px;">Customer ID: #{{ $invoice->user_id }}</div>
+                <div class="client-detail" style="color: #94a3b8; font-size: 10px; margin-top: 4px;">{{ __('Customer ID') }}: #{{ $invoice->user_id }}</div>
             </div>
         </td>
         <td style="vertical-align: top; width: 50%; padding-left: 12px;">
-            <div class="section-heading">Payment Information</div>
+            <div class="section-heading">{{ __('Payment Information') }}</div>
             <div class="card-box">
                 <div style="font-size: 12px; color: #334155;">
-                    <strong>Type:</strong> {{ ucfirst($invoice->type) }} Invoice<br>
-                    <strong>Currency:</strong> {{ $invoice->currency }}<br>
-                    <strong>Payment Method:</strong> {{ ucfirst($invoice->gateway ?? 'Credit Card / Wallet') }}<br>
+                    <strong>{{ __('Type') }}:</strong> {{ __($invoice->type) }} {{ __('Invoice') }}<br>
+                    <strong>{{ __('Currency') }}:</strong> {{ $invoice->currency }}<br>
+                    <strong>{{ __('Payment Method') }}:</strong> {{ $invoice->gateway ? ucfirst($invoice->gateway) : __('Credit Card / Wallet') }}<br>
                     @if($invoice->gateway_ref)
-                        <strong style="font-size: 10px; color: #64748b;">Ref:</strong> <span style="font-family: 'DejaVu Sans Mono', monospace; font-size: 10px;">{{ $invoice->gateway_ref }}</span>
+                        <strong style="font-size: 10px; color: #64748b;">{{ __('Ref') }}:</strong> <span style="font-family: 'DejaVu Sans Mono', monospace; font-size: 10px;">{{ $invoice->gateway_ref }}</span>
                     @endif
                 </div>
             </div>
@@ -271,9 +280,9 @@
 <table class="items-tbl">
     <thead>
         <tr>
-            <th style="width: 58%;">Description</th>
-            <th style="width: 17%; text-align: center;">Billing Cycle</th>
-            <th style="width: 25%;" class="text-right">Amount ({{ $invoice->currency }})</th>
+            <th style="width: 58%;">{{ __('Description') }}</th>
+            <th style="width: 17%; text-align: center;">{{ __('Billing Cycle') }}</th>
+            <th style="width: 25%;" class="text-right">{{ __('Amount') }} ({{ $invoice->currency }})</th>
         </tr>
     </thead>
     <tbody>
@@ -291,7 +300,7 @@
                         @endif
                     </td>
                     <td style="text-align: center; color: #64748b;">
-                        {{ ucfirst($item->cycle) }}
+                        {{ \App\Services\BillingService::cycleLabel($item->cycle) }}
                     </td>
                     <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace; font-weight: bold;">
                         {{ number_format((float) $item->price, 2) }}
@@ -301,16 +310,16 @@
         @elseif($invoice->service && $invoice->service->product)
             <tr>
                 <td>
-                    <div class="item-title">{{ $invoice->service->product->name() }} — Renewal</div>
+                    <div class="item-title">{{ $invoice->service->product->name() }} — {{ __('Renewal') }}</div>
                     <div class="item-sub">
-                        Service #{{ $invoice->service->id }}
+                        {{ __('Service #:id', ['id' => $invoice->service->id]) }}
                         @if(!empty($invoice->service->properties['connection']))
                             ({{ $invoice->service->properties['connection'] }})
                         @endif
                     </div>
                 </td>
                 <td style="text-align: center; color: #64748b;">
-                    {{ ucfirst($invoice->service->cycle) }}
+                    {{ \App\Services\BillingService::cycleLabel($invoice->service->cycle) }}
                 </td>
                 <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace; font-weight: bold;">
                     {{ number_format((float) $invoice->subtotal, 2) }}
@@ -319,8 +328,8 @@
         @else
             <tr>
                 <td>
-                    <div class="item-title">{{ ucfirst($invoice->type) }} Service #{{ $invoice->service_id ?? $invoice->id }}</div>
-                    <div class="item-sub">Hosting & Cloud Infrastructure Services</div>
+                    <div class="item-title">{{ __($invoice->type) }} {{ __('Service #:id', ['id' => $invoice->service_id ?? $invoice->id]) }}</div>
+                    <div class="item-sub">{{ __('Hosting & Cloud Infrastructure Services') }}</div>
                 </td>
                 <td style="text-align: center; color: #64748b;">—</td>
                 <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace; font-weight: bold;">
@@ -337,12 +346,12 @@
         <td style="width: 50%; vertical-align: top;">
             @if($invoice->status === 'paid')
                 <div class="payment-box">
-                    <strong>Payment Confirmed</strong><br>
-                    Paid in full on {{ $invoice->paid_at?->format('M d, Y \a\t H:i') ?? '—' }} via {{ ucfirst($invoice->gateway ?? 'Online Payment') }}.
+                    <strong>{{ __('Payment Confirmed') }}</strong><br>
+                    {{ __('Paid in full on :date via :gateway.', ['date' => $invoice->paid_at?->format('Y-m-d H:i') ?? '—', 'gateway' => $invoice->gateway ? ucfirst($invoice->gateway) : __('Online Payment')]) }}
                     @if($invoice->payments->count())
                         @foreach($invoice->payments as $p)
                             <div style="font-size: 10px; color: #15803d; margin-top: 3px;">
-                                Txn ID: {{ $p->txn_id }} ({{ $p->amount }} {{ $invoice->currency }})
+                                {{ __('Txn ID: :txn (:amount :currency)', ['txn' => $p->txn_id, 'amount' => $p->amount, 'currency' => $invoice->currency]) }}
                             </div>
                         @endforeach
                     @endif
@@ -352,14 +361,14 @@
         <td style="width: 50%; vertical-align: top;">
             <table class="totals-tbl" style="width: 100%; border-collapse: collapse;">
                 <tr>
-                    <td style="color: #64748b; text-align: right;">Subtotal:</td>
+                    <td style="color: #64748b; text-align: right;">{{ __('Subtotal') }}:</td>
                     <td style="text-align: right; width: 110px; font-family: 'DejaVu Sans Mono', monospace;">
                         {{ number_format((float) $invoice->subtotal, 2) }}
                     </td>
                 </tr>
                 @if($invoice->setup_fee > 0)
                     <tr>
-                        <td style="color: #64748b; text-align: right;">Setup Fee:</td>
+                        <td style="color: #64748b; text-align: right;">{{ __('Setup Fee') }}:</td>
                         <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace;">
                             +{{ number_format((float) $invoice->setup_fee, 2) }}
                         </td>
@@ -367,7 +376,7 @@
                 @endif
                 @if($invoice->discount > 0)
                     <tr>
-                        <td style="color: #16a34a; text-align: right;">Discount:</td>
+                        <td style="color: #16a34a; text-align: right;">{{ __('Discount') }}:</td>
                         <td style="text-align: right; color: #16a34a; font-family: 'DejaVu Sans Mono', monospace;">
                             -{{ number_format((float) $invoice->discount, 2) }}
                         </td>
@@ -375,14 +384,14 @@
                 @endif
                 @if($invoice->tax > 0)
                     <tr>
-                        <td style="color: #64748b; text-align: right;">Tax / VAT:</td>
+                        <td style="color: #64748b; text-align: right;">{{ __('Tax / VAT') }}:</td>
                         <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace;">
                             +{{ number_format((float) $invoice->tax, 2) }}
                         </td>
                     </tr>
                 @endif
                 <tr class="grand-total">
-                    <td style="text-align: right; font-weight: bold;">Total Due:</td>
+                    <td style="text-align: right; font-weight: bold;">{{ __('Total Due') }}:</td>
                     <td style="text-align: right; font-family: 'DejaVu Sans Mono', monospace; font-size: 15px; color: #0f172a;">
                         {{ number_format((float) $invoice->total, 2) }} {{ $invoice->currency }}
                     </td>
@@ -394,8 +403,7 @@
 
 <!-- Footer Note -->
 <div class="footer-note">
-    Thank you for choosing {{ $companyName }}. If you have any questions concerning this invoice, please submit a support ticket via our client portal.<br>
-    All services are governed by our Terms of Service. Generated on {{ now()->format('Y-m-d H:i:s') }} UTC.
+    {{ __('Thank you for choosing :company. If you have any questions concerning this invoice, please submit a support ticket via our client portal. All services are governed by our Terms of Service. Generated on :date UTC.', ['company' => $companyName, 'date' => now()->format('Y-m-d H:i:s')]) }}
 </div>
 
 </body>

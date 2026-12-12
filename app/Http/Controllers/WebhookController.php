@@ -12,7 +12,9 @@ class WebhookController extends Controller
         $driver = app(GatewayManager::class)->find($gateway);
         abort_if(! $driver, 404);
 
-        $driver->handleWebhook($request);
+        if ($driver->handleWebhook($request) === false) {
+            return response()->json(['ok' => false], 500);
+        }
 
         return response()->json(['ok' => true]);
     }

@@ -26,8 +26,7 @@ return [
     ],
 
     // Base currency everything is stored in (prices converted on display).
-    // Falls back to the pre-rename DEVPAY_CURRENCY so old .env files keep working.
-    'base_currency' => env('DEVLIOPAY_CURRENCY', env('DEVPAY_CURRENCY', 'USD')),
+    'base_currency' => env('DEVLIOPAY_CURRENCY', 'USD'),
 
     // Days before expiry to generate a renewal invoice
     'renewal_reminder_days' => 3,

@@ -4,11 +4,11 @@
 <div class="phead">
     <div>
         <div class="crumbs"><a href="{{ route('admin.tickets.index') }}">{{ __('Tickets') }}</a> / #{{ $ticket->id }}</div>
-        <h1>#{{ $ticket->id }} {{ $ticket->subject }} <span class="badge {{ $ticket->status }}">{{ $ticket->status }}</span></h1>
+        <h1>#{{ $ticket->id }} {{ $ticket->subject }} <span class="badge {{ $ticket->status }}">{{ __($ticket->status) }}</span></h1>
         <p class="sub">
             <a href="{{ route('admin.users.show', $ticket->user) }}">{{ $ticket->user->name }}</a> ({{ $ticket->user->email }}) ·
             {{ __('priority :p', ['p' => $ticket->priority]) }}
-            @if($ticket->department) · <span class="badge">{{ ucfirst($ticket->department) }}</span> @endif
+            @if($ticket->department) · <span class="badge">{{ __($ticket->department) }}</span> @endif
             @if($ticket->service)
                 · <a href="{{ route('admin.services.show', $ticket->service) }}">{{ __('Service') }} #{{ $ticket->service->id }} ({{ $ticket->service->product->name() }})</a>
             @endif
@@ -33,11 +33,11 @@
                 <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:10px;flex-wrap:wrap">
                     @foreach($reply->attachments as $att)
                         @if($att->canPreview())
-                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($att->path) }}" target="_blank" rel="noopener">
-                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($att->path) }}" alt="{{ $att->filename }}" style="max-height:80px;border-radius:4px;border:1px solid var(--line2)">
+                            <a href="{{ route('tickets.attachments.show', [$ticket, $att]) }}" target="_blank" rel="noopener">
+                                <img src="{{ route('tickets.attachments.show', [$ticket, $att]) }}" alt="{{ $att->filename }}" style="max-height:80px;border-radius:4px;border:1px solid var(--line2)">
                             </a>
                         @else
-                            <a class="chip" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($att->path) }}" target="_blank" rel="noopener" download="{{ $att->filename }}">
+                            <a class="chip" href="{{ route('tickets.attachments.show', [$ticket, $att]) }}" target="_blank" rel="noopener" download="{{ $att->filename }}">
                                 📎 {{ $att->filename }} ({{ round($att->filesize / 1024, 1) }} KB)
                             </a>
                         @endif

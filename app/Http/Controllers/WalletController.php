@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Currency;
 use App\Models\Invoice;
+use App\Models\Referral;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use Illuminate\Http\Request;
@@ -14,8 +15,10 @@ class WalletController extends Controller
     {
         $user = auth()->user();
         $transactions = $user->walletTransactions()->paginate(20);
+        $referralsCount = Referral::query()->where('referrer_id', $user->id)->count();
+        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')->sum('reward');
 
-        return view('wallet.index', compact('user', 'transactions'));
+        return view('wallet.index', compact('user', 'transactions', 'referralsCount', 'referralsEarned'));
     }
 
     public function topup(Request $request, BillingService $billing)
@@ -34,7 +37,7 @@ class WalletController extends Controller
         $gateway = app(GatewayManager::class)->enabled()->first();
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
-        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'])->pay($invoice));
+        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
     }
 
     public function cards()
@@ -46,18 +49,18 @@ class WalletController extends Controller
 
     public function saveCard(Request $request)
     {
-        $gateway = app(GatewayManager::class)->find('stripe');
+        $gateway = app(GatewayManager::class)->find('stripe', requireEnabled: true);
         abort_unless($gateway && $gateway->supportsBillingAgreements(), 422);
 
         return redirect()->away($gateway->createBillingAgreement($request->user()));
     }
 
-    public function autoRenew(Request $request, Invoice $invoice, BillingService $billing)
+    public function autoRenew(Request $request, Invoice $invoice)
     {
         abort_unless($invoice->user_id === auth()->id() && $invoice->isPayable(), 403);
 
         $user = $request->user();
-        $gateway = app(GatewayManager::class)->find((string) ($invoice->gateway ?? 'stripe'));
+        $gateway = app(GatewayManager::class)->find((string) ($invoice->gateway ?? 'stripe'), requireEnabled: true);
 
         if ($gateway && $gateway->supportsBillingAgreements() && $gateway->charge($invoice, $user)) {
             return redirect()->route('invoices.show', $invoice)->with('status', __('Charged to saved card.'));

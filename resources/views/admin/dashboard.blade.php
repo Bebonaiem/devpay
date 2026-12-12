@@ -9,7 +9,7 @@
     </div>
     <div class="actions">
         <a class="btn secondary" href="{{ route('admin.invoices.index') }}">{{ __('Review invoices') }}</a>
-        <a class="btn" href="{{ route('admin.products.create') }}">+ {{ __('New product') }}</a>
+        @role('admin')<a class="btn" href="{{ route('admin.products.create') }}">+ {{ __('New product') }}</a>@endrole
     </div>
 </div>
 
@@ -22,6 +22,23 @@
     <div class="kpi"><div class="lbl">{{ __('Clients') }}</div><div class="val">{{ $stats['clients'] }}</div><div class="hint">{{ __(':n open tickets', ['n' => $stats['open_tickets']]) }}</div></div>
 </div>
 
+@if(! empty($monthlyRevenue))
+    @php($maxRev = max(1, collect($monthlyRevenue)->max('total')))
+    <div class="card">
+        <h3>{{ __('Revenue (last 6 months)') }} ({{ \App\Models\Currency::baseCode() }})</h3>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:14px;align-items:end;height:140px;padding-top:14px">
+            @foreach($monthlyRevenue as $m)
+                @php($pct = max(6, (int) round(($m['total'] / $maxRev) * 100)))
+                <div style="display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+                    <small class="mono mut" style="font-size:.72rem">{{ number_format($m['total'], 0) }}</small>
+                    <div style="width:100%;max-width:44px;height:{{ $pct }}%;background:linear-gradient(180deg,var(--amb2),var(--amb));border-radius:7px 7px 3px 3px;box-shadow:0 4px 14px rgba(245,165,36,.22)"></div>
+                    <small class="mono mut" style="font-size:.72rem">{{ $m['label'] }}</small>
+                </div>
+            @endforeach
+        </div>
+    </div>
+@endif
+
 <div class="grid2">
     <div class="card flat">
         <h3>{{ __('Latest invoices') }}</h3>
@@ -32,7 +49,7 @@
                     <td class="mono">#{{ $inv->id }}</td>
                     <td class="rowlink"><a href="{{ route('admin.users.show', $inv->user) }}">{{ $inv->user->name }}</a></td>
                     <td class="mono">{{ $inv->total }} {{ $inv->currency }}</td>
-                    <td><span class="badge {{ $inv->status }}">{{ $inv->status }}</span></td>
+                    <td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td>
                     <td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('Open') }}</a></td>
                 </tr>
             @endforeach
@@ -47,7 +64,7 @@
                     <td class="mono">#{{ $order->id }}</td>
                     <td class="rowlink"><a href="{{ route('admin.users.show', $order->user) }}">{{ $order->user->name }}</a></td>
                     <td class="mono">{{ $order->total }} {{ $order->currency }}</td>
-                    <td><span class="badge {{ $order->status }}">{{ $order->status }}</span></td>
+                    <td><span class="badge {{ $order->status }}">{{ __($order->status) }}</span></td>
                     <td><a href="{{ route('admin.orders.show', $order) }}">{{ __('Open') }}</a></td>
                 </tr>
             @endforeach

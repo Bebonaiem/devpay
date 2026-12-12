@@ -23,14 +23,17 @@ class PterodactylClient
         abort_if($this->base === '' || $this->key === '', 422, 'Pterodactyl is not configured.');
     }
 
-    protected function client()
+    protected function client(bool $retry = true)
     {
-        return Http::withToken($this->key)
+        $pending = Http::withToken($this->key)
             ->acceptJson()
             ->asJson()
-            ->retry(3, 200, throw: false)
             ->timeout(10)
             ->connectTimeout(5);
+
+        // Retrying a non-idempotent POST (create user/server) after a lost
+        // response can duplicate panel records, so callers opt out there.
+        return $retry ? $pending->retry(3, 200, throw: false) : $pending;
     }
 
     protected function unwrap(Response $response): mixed
@@ -51,9 +54,33 @@ class PterodactylClient
     }
 
     /** @return array<string, mixed> */
-    protected function post(string $path, array $data = []): mixed
+    protected function post(string $path, array $data = [], bool $retry = true): mixed
     {
-        return $this->unwrap($this->client()->post($this->base.'/api/application'.$path, $data));
+        return $this->unwrap($this->client($retry)->post($this->base.'/api/application'.$path, $data));
+    }
+
+    /**
+     * Fetch every page of a list endpoint (per_page capped at 100 by the
+     * panel). Stops after the first page when the panel omits meta.
+     *
+     * @return array<int, mixed>
+     */
+    protected function getList(string $path, array $query = []): array
+    {
+        $items = [];
+        $page = 1;
+
+        do {
+            $response = $this->client()->get($this->base.'/api/application'.$path, array_merge($query, ['per_page' => 100, 'page' => $page]));
+            $this->unwrap($response);
+            $items = array_merge($items, (array) ($response->json('data') ?? []));
+            $pagination = $response->json('meta.pagination') ?? [];
+            $current = (int) ($pagination['current_page'] ?? $page);
+            $totalPages = (int) ($pagination['total_pages'] ?? $current);
+            $page = $current + 1;
+        } while ($current < $totalPages);
+
+        return $items;
     }
 
     protected function patch(string $path, array $data = []): mixed
@@ -74,12 +101,12 @@ class PterodactylClient
 
     public function nests(): array
     {
-        return (array) $this->get('/nests');
+        return $this->getList('/nests');
     }
 
     public function eggs(int $nestId): array
     {
-        return (array) $this->get("/nests/{$nestId}/eggs", ['per_page' => 100]);
+        return $this->getList("/nests/{$nestId}/eggs");
     }
 
     /**
@@ -105,7 +132,7 @@ class PterodactylClient
 
     public function nodes(): array
     {
-        return (array) $this->get('/nodes', ['per_page' => 100]);
+        return $this->getList('/nodes');
     }
 
     public function node(int $nodeId): array
@@ -117,12 +144,12 @@ class PterodactylClient
 
     public function nodeAllocations(int $nodeId): array
     {
-        return (array) $this->get("/nodes/{$nodeId}/allocations", ['per_page' => 100]);
+        return $this->getList("/nodes/{$nodeId}/allocations");
     }
 
     public function locations(): array
     {
-        return (array) $this->get('/locations', ['per_page' => 100]);
+        return $this->getList('/locations');
     }
 
     // -- Users ---------------------------------------------------------------
@@ -152,7 +179,7 @@ class PterodactylClient
     /** @param array<string, mixed> $data */
     public function createUser(array $data): array
     {
-        $created = $this->post('/users', $data);
+        $created = $this->post('/users', $data, retry: false);
 
         return $created['attributes'] ?? $created;
     }
@@ -177,7 +204,7 @@ class PterodactylClient
     /** @param array<string, mixed> $data */
     public function createServer(array $data): array
     {
-        $created = $this->post('/servers', $data);
+        $created = $this->post('/servers', $data, retry: false);
 
         return $created['attributes'] ?? $created;
     }

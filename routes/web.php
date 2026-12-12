@@ -8,7 +8,9 @@ use App\Http\Controllers\DeveloperController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationPreferenceController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\ShopController;
@@ -86,6 +88,15 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Profile
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.index');
+    Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:forms')->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:forms')->name('profile.password');
+
+    // Orders
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+
     // Cart
     Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
     Route::post('/cart/add/{product}', [CartController::class, 'add'])->name('cart.add');
@@ -124,6 +135,7 @@ Route::middleware('auth')->group(function () {
 
     // Security: 2FA + login history
     Route::get('/security', [SecurityController::class, 'index'])->name('security.index');
+    Route::post('/security/logout-all', [SecurityController::class, 'logoutAll'])->middleware('throttle:forms')->name('security.logout-all');
     Route::get('/security/2fa', [TwoFactorController::class, 'setup'])->name('two-factor.setup');
     Route::post('/security/2fa', [TwoFactorController::class, 'confirm'])->middleware('throttle:verify')->name('two-factor.confirm');
     Route::post('/security/2fa/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
@@ -143,6 +155,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tickets/create', [TicketController::class, 'create'])->name('tickets.create');
     Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:forms')->name('tickets.store');
     Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::get('/tickets/{ticket}/attachments/{attachment}', [TicketController::class, 'attachment'])->name('tickets.attachments.show');
     Route::post('/tickets/{ticket}/reply', [TicketController::class, 'reply'])->middleware('throttle:forms')->name('tickets.reply');
     Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->middleware('throttle:forms')->name('tickets.close');
 

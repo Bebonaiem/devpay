@@ -67,8 +67,11 @@ class DatabaseSeeder extends Seeder
             'password' => env('ADMIN_PASSWORD', 'password'),
             'lang' => 'ar',
             'referral_code' => strtoupper(Str::random(8)),
-            'email_verified_at' => now(),
         ]);
+
+        if (! $admin->email_verified_at) {
+            $admin->forceFill(['email_verified_at' => now()])->save();
+        }
 
         $admin->assignRole('admin');
 

@@ -29,6 +29,8 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #232d40; border-radius: 8px; border: 2px solid var(--bg0); }
         ::-webkit-scrollbar-thumb:hover { background: #33405a; }
+        .skip-link { position: absolute; left: 12px; top: -48px; z-index: 60; background: var(--amb); color: var(--amb-ink); padding: 9px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; transition: top .15s ease; }
+        .skip-link:focus-visible { top: 12px; outline: 2px solid #fff; outline-offset: 2px; }
         body {
           margin: 0; font-family: var(--sans); color: var(--txt); font-size: .92rem;
           display: flex; min-height: 100vh;
@@ -290,7 +292,8 @@
         }
         input:hover, select:hover, textarea:hover { border-color: rgba(255,255,255,.22); }
         input:focus, select:focus, textarea:focus { outline: none; border-color: var(--amb); box-shadow: 0 0 0 3px rgba(245,165,36,.18); background: rgba(0,0,0,.45); }
-        select option { background: var(--panel2); }
+        select option { background: var(--panel2); color: var(--txt); }
+        select[multiple] option:checked { background: var(--amb) linear-gradient(0deg, var(--amb) 0%, var(--amb) 100%); color: var(--amb-ink); font-weight: 700; }
         input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; margin: 0; padding: 0; flex-shrink: 0; appearance: none; -webkit-appearance: none; position: relative; cursor: pointer; background: rgba(0,0,0,.35); border: 1.5px solid var(--line2); vertical-align: middle; transition: border-color var(--tr), background var(--tr), box-shadow var(--tr), transform .1s ease; }
         input[type="checkbox"] { border-radius: 7px; }
         input[type="radio"] { border-radius: 50%; }
@@ -302,7 +305,7 @@
         input[type="radio"]:checked::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; border-radius: 50%; background: var(--amb); transform: translate(-50%,-50%); }
         input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--amb); outline-offset: 3px; box-shadow: none; }
         input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cursor: not-allowed; }
-        label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: .88rem; color: var(--txt); font-weight: 600; }
+        label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: .88rem; color: var(--txt); font-weight: 600; margin: 8px 0 12px; }
         label { font-size: .82rem; color: var(--mut); font-weight: 500; }
         :focus-visible { outline: 2px solid var(--amb); outline-offset: 2px; }
 
@@ -365,9 +368,31 @@
           *, *::before, *::after { animation: none !important; transition: none !important; }
           main { animation: none; }
         }
+        /* flat mode: no glow (kept: neutral depth shadows + focus rings) */
+        body { background: var(--bg0); }
+        aside .brand .mark, aside a.lnk.on .ic-tile { box-shadow: none; }
+        .envpill .dot,
+        .badge.paid::before, .badge.active::before, .badge.credited::before,
+        .badge.pending::before, .badge.suspended::before, .badge.open::before,
+        .badge.overdue::before, .badge.cancelled::before, .badge.terminated::before,
+        .badge.answered::before { box-shadow: none; }
+        .kpi::after { display: none; }
+        .kpi.ok::before, .kpi.warn::before, .kpi.bad::before, .kpi.brand::before { box-shadow: none; }
+        .card h3::before { box-shadow: none; }
+        .eico-lg { box-shadow: none; }
+        .btn, .btn:hover { box-shadow: none; }
+        input:focus, select:focus, textarea:focus {
+          box-shadow: none;
+          outline: 2px solid rgba(245, 165, 36, 0.55);
+          outline-offset: 1px;
+        }
+        input[type="checkbox"]:checked { box-shadow: none; }
+        .alert::before { box-shadow: none; }
+        .pg.cur { box-shadow: none; }
     </style>
 </head>
 <body>
+<a class="skip-link" href="#main">{{ __('Skip to content') }}</a>
 <div class="scrim" id="scrim"></div>
 <aside id="sidebar">
     <a class="brand" href="{{ route('admin.dashboard') }}">
@@ -386,8 +411,8 @@
     <a class="lnk {{ str_starts_with($r, 'admin.services') ? 'on' : '' }}" href="{{ route('admin.services.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg></span>{{ __('Services') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.cancellations') ? 'on' : '' }}" href="{{ route('admin.cancellations.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></span>{{ __('Cancellations') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.users') ? 'on' : '' }}" href="{{ route('admin.users.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>{{ __('Clients') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.coupons') ? 'on' : '' }}" href="{{ route('admin.coupons.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg></span>{{ __('Coupons') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.config-options') ? 'on' : '' }}" href="{{ route('admin.config-options.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>{{ __('Config options') }}</a>
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.coupons') ? 'on' : '' }}" href="{{ route('admin.coupons.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg></span>{{ __('Coupons') }}</a>@endrole
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.config-options') ? 'on' : '' }}" href="{{ route('admin.config-options.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>{{ __('Config options') }}</a>@endrole
     <div class="sec">{{ __('Support') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.tickets') ? 'on' : '' }}" href="{{ route('admin.tickets.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>{{ __('Tickets') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.canned') ? 'on' : '' }}" href="{{ route('admin.canned.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg></span>{{ __('Canned replies') }}</a>
@@ -396,7 +421,7 @@
     <a class="lnk {{ str_starts_with($r, 'admin.testimonials') ? 'on' : '' }}" href="{{ route('admin.testimonials.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></span>{{ __('Testimonials') }}</a>
     <div class="sec">{{ __('System') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.notifications') ? 'on' : '' }}" href="{{ route('admin.notifications.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>{{ __('Notifications') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.reports') ? 'on' : '' }}" href="{{ route('admin.reports.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 13v4M12 9v8M17 5v12"/></svg></span>{{ __('Reports') }}</a>
+    @role('admin|accountant')<a class="lnk {{ str_starts_with($r, 'admin.reports') ? 'on' : '' }}" href="{{ route('admin.reports.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 13v4M12 9v8M17 5v12"/></svg></span>{{ __('Reports') }}</a>@endrole
     <a class="lnk {{ str_starts_with($r, 'admin.gateways') ? 'on' : '' }}" href="{{ route('admin.gateways.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>{{ __('Gateways') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.servers') ? 'on' : '' }}" href="{{ route('admin.servers.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>{{ __('Servers') }}</a>
     <a class="lnk {{ str_starts_with($r, 'admin.themes') ? 'on' : '' }}" href="{{ route('admin.themes.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>{{ __('Themes') }}</a>
@@ -419,7 +444,7 @@
     <span class="userchip"><span class="avatar">{{ mb_substr(auth()->user()->name ?? 'A', 0, 1) }}</span><span class="uname">{{ auth()->user()->name ?? '' }}</span></span>
     <form class="inline" method="POST" action="{{ route('logout') }}">@csrf<button class="iconbtn" aria-label="Logout" title="Logout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg></button></form>
 </header>
-<main>
+<main id="main" tabindex="-1">
     @if(session('status'))<div class="alert success">{{ session('status') }}</div>@endif
     @if(session('gateway_error'))<div class="alert" style="background:rgba(240,86,98,.09);border:1px solid rgba(240,86,98,.45);color:#ff9aa2">{{ session('gateway_error') }}</div>@endif
     @if($errors->any())<div class="alert" style="background:rgba(240,86,98,.09);border:1px solid rgba(240,86,98,.45);color:#ff9aa2">{{ $errors->first() }}</div>@endif

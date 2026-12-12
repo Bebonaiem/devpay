@@ -1,0 +1,94 @@
+/* =========================================================================
+   Flat mode — no glow.
+   Loaded last: removes every luminous halo, neon shadow and light blob,
+   while keeping neutral depth shadows and accessible focus rings.
+   ========================================================================= */
+
+/* --- background: keep the dot grid, drop the coloured light blobs ------- */
+body {
+  background:
+    radial-gradient(rgba(148, 163, 184, 0.10) 1px, transparent 1px),
+    var(--bg0);
+  background-size: 26px 26px, auto;
+}
+
+/* decorative light spots behind sections */
+.hero::before,
+.hero-v2::before,
+.feat::after,
+.authside::after,
+.faq-side::after,
+.cta-band::before,
+.cta-mega::before,
+.cta-mega::after { display: none !important; }
+
+/* flat surfaces that used a radial highlight */
+.pimg-fallback {
+  background:
+    repeating-linear-gradient(45deg, rgba(148, 163, 184, 0.05) 0 2px, transparent 2px 12px),
+    var(--panel2);
+  text-shadow: none;
+}
+.cta-band,
+.bento-big,
+.t-featured,
+.cta-mega,
+.due-card,
+.wallet-hero,
+.empty-state,
+.li-thumb { background-image: linear-gradient(180deg, var(--panel2), var(--panel)); }
+.li-thumb { background-color: var(--panel3); }
+
+/* --- buttons: keep the bevel, drop the amber halo and the shine sweep --- */
+.btn { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22); }
+.btn:hover, .btn:active { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22); }
+.btn.ok { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22); }
+.btn.ok:hover { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22); }
+.btn.ghost, .btn.ghost:hover,
+.btn.dark, .btn.dark:hover,
+.btn.danger, .btn.danger:hover { box-shadow: none; }
+.btn::after { display: none !important; }
+
+/* --- brand, avatar, badges --------------------------------------------- */
+.brand-mark { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.avatar-lg { box-shadow: none; }
+.hero-badge { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.navlinks a.on { box-shadow: inset 0 0 0 1px rgba(255, 178, 36, 0.28); }
+.dd-btn[aria-expanded="true"] { box-shadow: none; }
+.card .flag, .pc-flag { box-shadow: none; }
+.stepn { box-shadow: none; }
+
+/* status dots and pills keep their colour, lose the neon */
+.led, .led.ok, .led.warn, .led.bad, .led.off { box-shadow: none; }
+.pill.ok::before, .pill.warn::before, .pill.bad::before,
+.pill.info::before, .pill.vio::before { box-shadow: none; }
+.upbar i, .upbar.bad i { box-shadow: none; }
+.steps div.done::after { box-shadow: none; }
+.pg.cur { box-shadow: none; }
+
+/* icons */
+.eico-lg, .eico-xl, .eico-xl.warn { box-shadow: none; }
+.t-featured .qmark { text-shadow: none; }
+
+/* console keeps depth, loses the blue cast */
+.console { box-shadow: var(--sh); }
+
+/* cards: keep the dark depth shadow only */
+.card.hot {
+  box-shadow: var(--sh-sm), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+.w.action-needed { box-shadow: var(--sh-sm); }
+
+/* form states: crisp borders and outlines instead of halos */
+input.in:focus, select.in:focus, textarea.in:focus {
+  box-shadow: none;
+  outline: 2px solid rgba(255, 178, 36, 0.55);
+  outline-offset: 1px;
+}
+input[type="checkbox"]:checked, input[type="radio"]:checked { box-shadow: none; }
+.seg label:has(input:checked) { box-shadow: none; }
+.field.has-error input.in,
+.field.has-error select.in,
+.field.has-error textarea.in { box-shadow: none; }
+.steps2 .st.cur .n { box-shadow: none; }
+.pay-opt:has(input:checked) { box-shadow: none; }

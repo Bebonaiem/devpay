@@ -45,14 +45,14 @@
         <h3>{{ __('Services') }}</h3>
         <table>
             <tr><th>#</th><th>{{ __('Product') }}</th><th>{{ __('Status') }}</th><th>{{ __('Expires') }}</th></tr>
-            @foreach($user->services as $s)<tr><td class="mono">#{{ $s->id }}</td><td>{{ $s->product->name() }}</td><td><span class="badge {{ $s->status }}">{{ $s->status }}</span></td><td class="mono mut">{{ $s->expires_at?->format('Y-m-d') ?? '—' }}</td></tr>@endforeach
+            @foreach($user->services as $s)<tr><td class="mono">#{{ $s->id }}</td><td>{{ $s->product->name() }}</td><td><span class="badge {{ $s->status }}">{{ __($s->status) }}</span></td><td class="mono mut">{{ $s->expires_at?->format('Y-m-d') ?? '—' }}</td></tr>@endforeach
         </table>
     </div>
     <div class="card flat">
         <h3>{{ __('Invoices') }}</h3>
         <table>
             <tr><th>#</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th></tr>
-            @foreach($user->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ $inv->status }}</span></td></tr>@endforeach
+            @foreach($user->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td></tr>@endforeach
         </table>
     </div>
 </div>

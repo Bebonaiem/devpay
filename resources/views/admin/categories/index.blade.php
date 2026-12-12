@@ -7,7 +7,7 @@
         <h1>{{ __('Categories') }}</h1>
         <p class="sub">{{ __('Group plans so customers find them faster.') }}</p>
     </div>
-    <div class="actions"><a class="btn" href="{{ route('admin.categories.create') }}">+ {{ __('New category') }}</a></div>
+    @role('admin')<div class="actions"><a class="btn" href="{{ route('admin.categories.create') }}">+ {{ __('New category') }}</a></div>@endrole
 </div>
 <div class="card flat">
 <table>

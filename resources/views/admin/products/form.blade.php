@@ -170,7 +170,7 @@ function fill(sel, items, textFn, saved) {
     sel.innerHTML = '';
     const none = document.createElement('option');
     none.value = '';
-    none.textContent = '— Select —';
+    none.textContent = "{{ __('— Select —') }}";
     sel.appendChild(none);
     (items || []).forEach(function (it) {
         const o = document.createElement('option');
@@ -182,41 +182,41 @@ function fill(sel, items, textFn, saved) {
 }
 
 function loadEggs(nestId, keep) {
-    eggSel.innerHTML = '<option value="">Loading…</option>';
-    if (!nestId) { eggSel.innerHTML = '<option value="">— Select nest first —</option>'; return; }
+    eggSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
+    if (!nestId) { eggSel.innerHTML = '<option value="">' + "{{ __('— Select nest first —') }}" + '</option>'; return; }
     fetch("{{ route('admin.products.eggs') }}?nest_id=" + nestId)
         .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = 'Eggs error: ' + d.error; eggSel.innerHTML = '<option value="">— Error —</option>'; return; }
+            if (d.error) { statusEl.textContent = "{{ __('Eggs error:') }} " + d.error; eggSel.innerHTML = '<option value="">' + "{{ __('— Error —') }}" + '</option>'; return; }
             eggCache = d;
             fill(eggSel, d, e => e.id + ': ' + e.name, keep || eggSel.dataset.saved);
-        }).catch(e => { statusEl.textContent = 'Eggs error: ' + e; });
+        }).catch(e => { statusEl.textContent = "{{ __('Eggs error:') }} " + e; });
 }
 
 function loadAllocations(nodeId, keep) {
-    allocSel.innerHTML = '<option value="">Loading…</option>';
-    if (!nodeId) { allocSel.innerHTML = '<option value="">— Select node first —</option>'; return; }
+    allocSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
+    if (!nodeId) { allocSel.innerHTML = '<option value="">' + "{{ __('— Select node first —') }}" + '</option>'; return; }
     fetch("{{ route('admin.products.allocations') }}?node_id=" + nodeId)
         .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = 'Allocations error: ' + d.error; allocSel.innerHTML = '<option value="">— Error —</option>'; return; }
+            if (d.error) { statusEl.textContent = "{{ __('Allocations error:') }} " + d.error; allocSel.innerHTML = '<option value="">' + "{{ __('— Error —') }}" + '</option>'; return; }
             fill(allocSel, d, a => a.id + ': ' + a.label, keep || allocSel.dataset.saved);
-        }).catch(e => { statusEl.textContent = 'Allocations error: ' + e; });
+        }).catch(e => { statusEl.textContent = "{{ __('Allocations error:') }} " + e; });
 }
 
 function refreshPanel() {
     const t = typeSel.value;
     panelBox.style.display = (t === 'none') ? 'none' : 'block';
     if (t === 'none') return;
-    statusEl.textContent = 'Loading panel data…';
+    statusEl.textContent = "{{ __('Loading panel data…') }}";
     fetch("{{ url('admin/products/panel-options') }}/" + t)
         .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = 'Panel error: ' + d.error + ' — check Servers → Pterodactyl credentials.'; return; }
+            if (d.error) { statusEl.textContent = "{{ __('Panel error:') }} " + d.error + " {{ __('— check Servers → Pterodactyl credentials.') }}"; return; }
             const keepNest = nestSel.value, keepNode = nodeSel.value;
             fill(nestSel, d.nests, n => n.id + ': ' + n.name, keepNest);
             fill(nodeSel, d.nodes, n => n.id + ': ' + n.name, keepNode);
-            statusEl.textContent = d.nests.length + ' nests · ' + d.nodes.length + ' nodes · live from panel ✓';
+            statusEl.textContent = d.nests.length + ' ' + "{{ __('nests') }}" + ' · ' + d.nodes.length + ' ' + "{{ __('nodes') }}" + ' · ' + "{{ __('live from panel ✓') }}";
             loadEggs(nestSel.value);
             loadAllocations(nodeSel.value);
-        }).catch(e => { statusEl.textContent = 'Panel error: ' + e; });
+        }).catch(e => { statusEl.textContent = "{{ __('Panel error:') }} " + e; });
 }
 
 nestSel.addEventListener('change', () => loadEggs(nestSel.value, ''));

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\WebhookEndpoint;
+use App\Services\OutgoingWebhookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,16 @@ class DeveloperController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'url' => ['required', 'url', 'max:2000'],
+            'url' => [
+                'required',
+                'url',
+                'max:2000',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! OutgoingWebhookService::isSafeUrl((string) $value)) {
+                        $fail(__('Webhook URL must point to a public HTTP(S) address.'));
+                    }
+                },
+            ],
             'events' => ['required', 'array', 'min:1'],
             'events.*' => ['string', Rule::in(WebhookEndpoint::EVENTS)],
         ]);

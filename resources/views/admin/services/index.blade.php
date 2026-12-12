@@ -11,7 +11,7 @@
 <div class="card flat">
     <div class="toolbar" style="padding:16px 20px 0">
         <form class="search" method="GET" action="{{ route('admin.services.index') }}">
-            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search id, email, status, panel id…') }}">
+            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search id, email, status, panel id…') }}" aria-label="{{ __('Search services') }}">
             <button class="btn secondary">{{ __('Search') }}</button>
         </form>
         <span class="count">{{ __(':n found', ['n' => $services->total()]) }}</span>
@@ -23,7 +23,7 @@
             <td class="mono">#{{ $s->id }}</td>
             <td class="rowlink"><a href="{{ route('admin.users.show', $s->user) }}">{{ $s->user->name }}</a></td>
             <td>{{ $s->product->name() }}<br><small class="mut mono">{{ $s->cycle }}</small></td>
-            <td><span class="badge {{ $s->status }}">{{ $s->status }}</span></td>
+            <td><span class="badge {{ $s->status }}">{{ __($s->status) }}</span></td>
             <td class="mono mut">{{ $s->expires_at?->format('Y-m-d') ?? '—' }}</td>
             <td class="mono">{{ $s->ptero_server_id ?? '—' }}</td>
             <td><a href="{{ route('admin.services.show', $s) }}">{{ __('Manage') }}</a></td>

@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Services\ServerManager;
 use App\Support\Locales;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -126,7 +127,9 @@ class ProductController extends Controller
         try {
             return response()->json($driver->eggsForNest((int) $request->integer('nest_id')));
         } catch (\Throwable $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            Log::warning('Panel eggs fetch failed', ['error' => $e->getMessage()]);
+
+            return response()->json(['error' => __('Panel unavailable. Check server logs.')], 422);
         }
     }
 
@@ -141,7 +144,9 @@ class ProductController extends Controller
         try {
             return response()->json($driver->allocationsForNode((int) $request->integer('node_id')));
         } catch (\Throwable $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            Log::warning('Panel allocations fetch failed', ['error' => $e->getMessage()]);
+
+            return response()->json(['error' => __('Panel unavailable. Check server logs.')], 422);
         }
     }
 
@@ -159,9 +164,11 @@ class ProductController extends Controller
         }
 
         try {
-            return $servers->find($type)?->fetchOptions() ?? ['error' => 'Driver not found.'];
+            return $servers->find($type)?->fetchOptions() ?? ['error' => __('Driver not found.')];
         } catch (\Throwable $e) {
-            return ['error' => $e->getMessage()];
+            Log::warning('Panel options fetch failed', ['error' => $e->getMessage()]);
+
+            return ['error' => __('Panel unavailable. Check server logs.')];
         }
     }
 
@@ -183,6 +190,9 @@ class ProductController extends Controller
         ]);
 
         unset($data['trans']);
+
+        $data['setup_fee'] = (float) ($data['setup_fee'] ?? 0);
+        $data['sort'] = (int) ($data['sort'] ?? 0);
 
         return $data;
     }

@@ -13,7 +13,9 @@ class SetLocale
     {
         $locales = Locales::codes();
 
-        if ($request->has('lang') && in_array($request->string('lang')->toString(), $locales, true)) {
+        $explicit = $request->has('lang') && in_array($request->string('lang')->toString(), $locales, true);
+
+        if ($explicit) {
             session(['locale' => $request->string('lang')->toString()]);
         }
 
@@ -25,7 +27,10 @@ class SetLocale
 
         app()->setLocale($locale);
 
-        if ($request->user() && $request->user()->lang !== $locale) {
+        // Persist only an explicit switch (?lang=...): deriving the locale
+        // from session/config must not silently rewrite the user's stored
+        // preference on ordinary page loads.
+        if ($explicit && $request->user() && $request->user()->lang !== $locale) {
             $request->user()->forceFill(['lang' => $locale])->saveQuietly();
         }
 

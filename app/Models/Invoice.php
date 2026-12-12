@@ -115,7 +115,17 @@ class Invoice extends Model
     public static function nextNumber(): string
     {
         $year = now()->year;
-        $seq = static::query()->where('number', 'like', "INV-{$year}-%")->count() + 1;
+        $prefix = "INV-{$year}-";
+
+        // Max existing suffix + 1 (not COUNT): deleting an invoice must
+        // not reissue its number or collide with a surviving later one.
+        // BillingService retries on the unique constraint for races.
+        $latest = static::query()
+            ->where('number', 'like', $prefix.'%')
+            ->orderByDesc('number')
+            ->value('number');
+
+        $seq = $latest ? ((int) substr((string) $latest, strlen($prefix))) + 1 : 1;
 
         return sprintf('INV-%s-%04d', $year, $seq);
     }

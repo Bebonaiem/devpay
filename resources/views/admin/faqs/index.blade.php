@@ -7,7 +7,7 @@
         <h1>{{ __('FAQs') }}</h1>
         <p class="sub">{{ __('Shown on the homepage — edit once, live everywhere.') }}</p>
     </div>
-    <div class="actions"><a class="btn" href="{{ route('admin.faqs.create') }}">+ {{ __('New') }}</a></div>
+    @role('admin|support')<div class="actions"><a class="btn" href="{{ route('admin.faqs.create') }}">+ {{ __('New') }}</a></div>@endrole
 </div>
 <div class="card flat">
 <table>

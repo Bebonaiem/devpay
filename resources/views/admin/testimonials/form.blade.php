@@ -11,13 +11,33 @@
     @endif
 </div>
 <div class="card" style="max-width:680px">
-<form method="POST" action="{{ $testimonial->exists ? route('admin.testimonials.update', $testimonial) : route('admin.testimonials.store') }}">
+<form method="POST" enctype="multipart/form-data" action="{{ $testimonial->exists ? route('admin.testimonials.update', $testimonial) : route('admin.testimonials.store') }}">
     @csrf @if($testimonial->exists) @method('PUT') @endif
     <div class="grid2">
         <div><label>{{ __('Name') }}</label><input name="name" value="{{ old('name', $testimonial->name) }}" required></div>
         <div><label>{{ __('Rating (1-5)') }}</label><input name="rating" type="number" min="1" max="5" value="{{ old('rating', $testimonial->rating ?? 5) }}"></div>
     </div>
-    <div><label>{{ __('Photo URL') }}</label><input name="avatar" type="url" dir="ltr" placeholder="https://…" value="{{ old('avatar', $testimonial->avatar) }}"></div>
+    <label>{{ __('Photo') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
+    <div class="imgdrop" id="t-imgdrop">
+        <input type="file" name="avatar_file" id="t-avatar-file" accept="image/*" hidden>
+        <div class="imgdrop-preview" id="t-imgdrop-preview" style="width:106px;height:106px;border-radius:50%">
+            @if($testimonial->avatarUrl())
+                <img src="{{ $testimonial->avatarUrl() }}" alt="">
+                <span class="imgdrop-tag">{{ __('Current image') }}</span>
+            @else
+                <span class="imgdrop-empty">@include('admin.partials.icon', ['name' => 'image'])</span>
+            @endif
+        </div>
+        <div class="imgdrop-body">
+            <b>{{ __('Drop an image here, or browse') }}</b>
+            <small class="mut">{{ __('Preview appears instantly — saving applies it.') }}</small>
+        </div>
+    </div>
+    @if($testimonial->avatar)
+        <label style="margin-bottom:10px"><input type="checkbox" name="remove_avatar" value="1"> {{ __('Remove') }}</label>
+    @endif
+    @php($avatarUrlValue = str_starts_with((string) ($testimonial->avatar ?? ''), 'testimonials/') ? '' : ($testimonial->avatar ?? ''))
+    <div><label>{{ __('Photo URL') }}</label><input name="avatar" type="url" dir="ltr" placeholder="https://…" value="{{ old('avatar', $avatarUrlValue) }}"></div>
     @php($transValues = [])
     @foreach(array_keys($testimonial->text ?? []) as $lc)
         @php($transValues[$lc] = ['text' => ($testimonial->text ?? [])[$lc] ?? ''])
@@ -39,4 +59,32 @@
     <button class="btn">{{ __('Save') }}</button>
 </form>
 </div>
+<script>
+(function () {
+    var zone = document.getElementById('t-imgdrop');
+    var input = document.getElementById('t-avatar-file');
+    var preview = document.getElementById('t-imgdrop-preview');
+    if (!zone || !input) return;
+    zone.addEventListener('click', function () { input.click(); });
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('over'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('over'); });
+    zone.addEventListener('drop', function (e) {
+        e.preventDefault(); zone.classList.remove('over');
+        if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
+    });
+    input.addEventListener('change', show);
+    function show() {
+        var file = input.files[0];
+        if (!file || !file.type.startsWith('image/')) return;
+        var img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        preview.innerHTML = '';
+        preview.appendChild(img);
+        var tag = document.createElement('span');
+        tag.className = 'imgdrop-tag new';
+        tag.textContent = '{{ __('New — saved on submit') }}';
+        preview.appendChild(tag);
+    }
+})();
+</script>
 @endsection

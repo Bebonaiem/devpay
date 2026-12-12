@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\CartController;
 use App\Services\ThemeService;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -27,5 +28,10 @@ class ThemeServiceProvider extends ServiceProvider
 
         View::share('theme', $themes);
         View::share('themeSlug', $active);
+
+        // Cart badge in the top bar and the mobile drawer.
+        View::composer(['partials.topbar', 'partials.drawer'], function ($view): void {
+            $view->with('cartCount', count(CartController::cart()));
+        });
     }
 }

@@ -14,10 +14,12 @@
     <div><label>{{ __('Subject override (blank = default)') }}</label><input name="subject" maxlength="500" value="{{ old('subject', $template->subject) }}"></div>
     <div><label>{{ __('Extra body paragraph (blank = none)') }}</label><textarea name="body" rows="3" maxlength="5000">{{ old('body', $template->body) }}</textarea></div>
     <p class="mut" style="font-size:.85rem">{{ __('Placeholders: :name :site :invoice_id :total :service_id :order_id :ticket_id :amount :code :date :decision :count') }}</p>
-    <label><input type="checkbox" name="mail_enabled" value="1" @checked(old('mail_enabled', $template->mail_enabled))> {{ __('Send email') }}</label>
-    <label><input type="checkbox" name="channels_enabled" value="1" @checked(old('channels_enabled', $template->channels_enabled))> {{ __('Send Discord / Telegram') }}</label>
-    <label><input type="checkbox" name="active" value="1" @checked(old('active', $template->active))> {{ __('Active') }}</label>
-    <br><button class="btn">{{ __('Save template') }}</button>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;margin:10px 0 14px">
+        <label><input type="checkbox" name="mail_enabled" value="1" @checked(old('mail_enabled', $template->mail_enabled))> {{ __('Send email') }}</label>
+        <label><input type="checkbox" name="channels_enabled" value="1" @checked(old('channels_enabled', $template->channels_enabled))> {{ __('Send Discord / Telegram') }}</label>
+        <label><input type="checkbox" name="active" value="1" @checked(old('active', $template->active))> {{ __('Active') }}</label>
+    </div>
+    <button class="btn">{{ __('Save template') }}</button>
 </form>
 </div>
 @endsection

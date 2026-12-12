@@ -34,7 +34,10 @@ class ServiceController extends Controller
 
     public function suspend(Service $service, ProvisioningService $provisioning)
     {
-        $provisioning->suspendServer($service);
+        if (! $provisioning->suspendServer($service)) {
+            return back()->withErrors(['service' => __('Suspend failed on the panel. Check server logs.')]);
+        }
+
         ActivityLog::record('service.suspended', $service);
 
         return back()->with('status', __('Service suspended.'));
@@ -42,7 +45,10 @@ class ServiceController extends Controller
 
     public function unsuspend(Service $service, ProvisioningService $provisioning)
     {
-        $provisioning->unsuspendServer($service);
+        if (! $provisioning->unsuspendServer($service)) {
+            return back()->withErrors(['service' => __('Unsuspend failed on the panel. Check server logs.')]);
+        }
+
         ActivityLog::record('service.unsuspended', $service);
 
         return back()->with('status', __('Service unsuspended.'));
@@ -50,7 +56,12 @@ class ServiceController extends Controller
 
     public function terminate(Service $service, ProvisioningService $provisioning)
     {
-        $provisioning->terminateServer($service);
+        abort_unless(auth()->user()->hasRole('admin'), 403);
+
+        if (! $provisioning->terminateServer($service)) {
+            return back()->withErrors(['service' => __('Terminate failed on the panel. Check server logs.')]);
+        }
+
         ActivityLog::record('service.terminated', $service);
 
         return back()->with('status', __('Service terminated.'));
@@ -58,7 +69,12 @@ class ServiceController extends Controller
 
     public function retry(Service $service, ProvisioningService $provisioning)
     {
-        $provisioning->createServer($service->fresh());
+        abort_unless(auth()->user()->hasRole('admin'), 403);
+
+        if (! $provisioning->createServer($service->fresh())) {
+            return back()->withErrors(['service' => __('Provisioning failed again. Check server logs.')]);
+        }
+
         ActivityLog::record('service.provision_retried', $service);
 
         return back()->with('status', __('Provisioning retried.'));

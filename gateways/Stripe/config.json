@@ -12,13 +12,6 @@
       "required": true,
       "encrypted": true,
       "help": "rk_test_... or rk_live_... — Dashboard → API keys → Create restricted key"
-    },
-    {
-      "name": "publishable_key",
-      "label": "Publishable Key",
-      "type": "text",
-      "required": true,
-      "help": "pk_test_... or pk_live_..."
     }
   ]
 }

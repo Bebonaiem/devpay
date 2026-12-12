@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -254,8 +255,8 @@ class BillingService
     /** @param array<string, mixed> $attrs */
     public function createInvoice(User $user, array $attrs): Invoice
     {
-        // Retry once on a duplicate number (concurrent requests in the same second).
-        for ($attempt = 0; $attempt < 3; $attempt++) {
+        // Retry on a duplicate number (concurrent requests in the same second).
+        for ($attempt = 0; $attempt < 5; $attempt++) {
             try {
                 $invoice = Invoice::query()->create(array_merge([
                     'user_id' => $user->id,
@@ -268,7 +269,7 @@ class BillingService
             } catch (UniqueConstraintViolationException) {
                 unset($attrs['number']);
 
-                if ($attempt === 2) {
+                if ($attempt === 4) {
                     throw new \RuntimeException('Could not generate a unique invoice number.');
                 }
             }
@@ -282,9 +283,9 @@ class BillingService
         ];
 
         if (DB::transactionLevel() > 0) {
-            DB::afterCommit(fn () => $this->webhooks->dispatch('invoice.created', $payload));
+            DB::afterCommit(fn () => $this->webhooks->dispatch('invoice.created', $payload, $invoice->user_id));
         } else {
-            $this->webhooks->dispatch('invoice.created', $payload);
+            $this->webhooks->dispatch('invoice.created', $payload, $invoice->user_id);
         }
 
         return $invoice;
@@ -325,17 +326,33 @@ class BillingService
             }
         }
 
-        return $this->createInvoice($service->user, [
-            'service_id' => $service->id,
-            'type' => Invoice::TYPE_RENEWAL,
-            'subtotal' => round($subtotal, 2),
-            'setup_fee' => 0,
-            'discount' => $discount,
-            'tax' => $tax,
-            'total' => round($subtotal - $discount + $tax, 2),
-            'coupon_id' => $couponId,
-            'due_date' => $service->expires_at,
-        ]);
+        // Serialize renewal creation per service so concurrent cron runs
+        // cannot both pass the "no open renewal" check and double-invoice.
+        return DB::transaction(function () use ($service, $subtotal, $discount, $tax, $couponId) {
+            Service::query()->whereKey($service->id)->lockForUpdate()->first();
+
+            $existing = Invoice::query()
+                ->where('service_id', $service->id)
+                ->where('type', Invoice::TYPE_RENEWAL)
+                ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
+                ->first();
+
+            if ($existing) {
+                return $existing;
+            }
+
+            return $this->createInvoice($service->user, [
+                'service_id' => $service->id,
+                'type' => Invoice::TYPE_RENEWAL,
+                'subtotal' => round($subtotal, 2),
+                'setup_fee' => 0,
+                'discount' => $discount,
+                'tax' => $tax,
+                'total' => round($subtotal - $discount + $tax, 2),
+                'coupon_id' => $couponId,
+                'due_date' => $service->expires_at,
+            ]);
+        });
     }
 
     /**
@@ -410,6 +427,49 @@ class BillingService
     }
 
     /**
+     * Apply whatever wallet balance the user has to an open invoice:
+     * debits the wallet, records a wallet Payment, and reduces the
+     * invoice total by the credited amount. Used by checkout and by
+     * invoice "pay" so partial wallet payments behave identically.
+     */
+    public function applyPartialWallet(User $user, Invoice $invoice): Invoice
+    {
+        return DB::transaction(function () use ($user, $invoice) {
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->user_id === $user->id && $locked->isPayable(), 403);
+
+            $freshUser = $user->fresh();
+            $credit = min((float) $freshUser->balance, (float) $locked->total);
+
+            if ($credit <= 0) {
+                return $locked;
+            }
+
+            $this->wallet->debit($freshUser, $credit, WalletTransaction::REASON_PURCHASE, $locked);
+
+            Payment::query()->create([
+                'invoice_id' => $locked->id,
+                'gateway' => 'wallet',
+                'txn_id' => 'wallet-partial-'.Str::random(10),
+                'amount' => $credit,
+                'currency' => $locked->currency,
+                'status' => 'succeeded',
+                'raw' => ['partial' => true],
+            ]);
+
+            $meta = $locked->meta ?? [];
+            $meta['wallet_paid'] = round((float) ($meta['wallet_paid'] ?? 0) + $credit, 2);
+
+            $locked->update([
+                'total' => round((float) $locked->total - $credit, 2),
+                'meta' => $meta,
+            ]);
+
+            return $locked->fresh();
+        });
+    }
+
+    /**
      * Mark an invoice paid and run fulfillment exactly once (idempotent).
      * The state change holds a short row lock; slow provisioning and
      * notifications run after commit so the lock is never held over HTTP.
@@ -442,6 +502,7 @@ class BillingService
                     'setup_fee' => (float) $locked->setup_fee,
                     'discount' => (float) $locked->discount,
                     'tax' => (float) $locked->tax,
+                    'wallet_credit' => (float) ($locked->meta['wallet_paid'] ?? 0),
                     'total' => (float) $locked->total,
                     'currency' => $locked->currency,
                 ],
@@ -490,15 +551,30 @@ class BillingService
 
         $locked->loadMissing('order.items.product', 'service', 'user');
 
-        match ($locked->type) {
-            Invoice::TYPE_ORDER => $this->fulfillOrder($locked),
-            Invoice::TYPE_RENEWAL => $this->fulfillRenewal($locked),
-            Invoice::TYPE_UPGRADE => $this->fulfillUpgrade($locked),
-            Invoice::TYPE_WALLET => $this->fulfillWalletTopup($locked),
-            default => null,
-        };
+        try {
+            match ($locked->type) {
+                Invoice::TYPE_ORDER => $this->fulfillOrder($locked),
+                Invoice::TYPE_RENEWAL => $this->fulfillRenewal($locked),
+                Invoice::TYPE_UPGRADE => $this->fulfillUpgrade($locked),
+                Invoice::TYPE_WALLET => $this->fulfillWalletTopup($locked),
+                default => null,
+            };
+        } catch (\Throwable $e) {
+            // The invoice is paid; never lose the payment because a downstream
+            // step failed. billing:retry-provisioning re-runs fulfillment
+            // (each fulfill* is idempotent) until it succeeds.
+            Log::error('Invoice fulfillment failed (retry via billing:retry-provisioning)', [
+                'invoice' => $locked->id,
+                'type' => $locked->type,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
-        $this->creditReferral($locked);
+        try {
+            $this->creditReferral($locked);
+        } catch (\Throwable $e) {
+            Log::error('Referral credit failed', ['invoice' => $locked->id, 'error' => $e->getMessage()]);
+        }
         $this->notifications->send('invoice.paid', $locked->user, ['invoice' => $locked]);
         $this->webhooks->dispatch('invoice.paid', [
             'invoice_id' => $locked->id,
@@ -506,7 +582,7 @@ class BillingService
             'total' => (float) $locked->total,
             'currency' => $locked->currency,
             'gateway' => $gateway,
-        ]);
+        ], $locked->user_id);
 
         return $locked->fresh();
     }
@@ -515,43 +591,65 @@ class BillingService
     {
         $order = $invoice->order;
 
-        if (! $order || $order->status === Order::STATUS_PAID) {
+        if (! $order) {
             return;
         }
 
         $order->update(['status' => Order::STATUS_PAID]);
 
-        foreach ($order->items as $item) {
-            $service = Service::query()->create([
-                'user_id' => $order->user_id,
-                'product_id' => $item->product_id,
-                'order_item_id' => $item->id,
-                'coupon_id' => $order->coupon?->recurring ? $order->coupon_id : null,
-                'cycle' => $item->cycle,
-                'status' => Service::STATUS_PENDING,
-                'server_type' => $item->product->server_type,
-                'properties' => array_merge(
-                    $item->product->settings ?? [],
-                    $item->meta ?? []
-                ),
-                'expires_at' => now()->addDays(self::cycleDays($item->cycle)),
-            ]);
+        // Customer-supplied meta must never override the product's panel
+        // settings (nest/egg/memory/...): strip provisioning-sensitive keys.
+        $sensitive = ['nest_id', 'egg_id', 'node_id', 'allocation_id', 'location_ids', 'memory', 'swap', 'disk', 'cpu', 'io', 'databases', 'backups', 'allocations', 'docker_image', 'startup', 'environment', 'limits', 'feature_limits'];
 
-            foreach ($item->meta['options'] ?? [] as $opt) {
-                ServiceConfig::query()->create([
-                    'service_id' => $service->id,
-                    'config_option_id' => $opt['option_id'],
-                    'label' => $opt['label'],
-                    'value' => $opt['value'],
-                    'price' => $opt['price'],
-                    'setup_fee' => $opt['setup'] ?? 0,
+        $shouldNotify = false;
+
+        foreach ($order->items as $item) {
+            // Idempotent per item so a retry only creates what is missing.
+            $service = Service::query()->where('order_item_id', $item->id)->first();
+            $newlyCreated = false;
+
+            if (! $service) {
+                $safeMeta = array_diff_key($item->meta ?? [], array_flip($sensitive));
+                $service = Service::query()->create([
+                    'user_id' => $order->user_id,
+                    'product_id' => $item->product_id,
+                    'order_item_id' => $item->id,
+                    'coupon_id' => $order->coupon?->recurring ? $order->coupon_id : null,
+                    'cycle' => $item->cycle,
+                    'status' => Service::STATUS_PENDING,
+                    'server_type' => $item->product->server_type,
+                    'properties' => array_merge(
+                        $item->product->settings ?? [],
+                        $safeMeta
+                    ),
+                    'expires_at' => now()->addDays(self::cycleDays($item->cycle)),
                 ]);
+                $newlyCreated = true;
             }
 
-            $this->provisioning->createServer($service);
+            if ($newlyCreated) {
+                foreach ($item->meta['options'] ?? [] as $opt) {
+                    ServiceConfig::query()->create([
+                        'service_id' => $service->id,
+                        'config_option_id' => $opt['option_id'],
+                        'label' => $opt['label'],
+                        'value' => $opt['value'],
+                        'price' => $opt['price'],
+                        'setup_fee' => $opt['setup'] ?? 0,
+                    ]);
+                }
+            }
+
+            if ($service->status === Service::STATUS_PENDING && $this->provisioning->createServer($service)) {
+                $shouldNotify = true;
+            } elseif ($newlyCreated) {
+                $shouldNotify = true;
+            }
         }
 
-        $this->notifications->send('order.provisioned', $invoice->user, ['order' => $order]);
+        if ($shouldNotify) {
+            $this->notifications->send('order.provisioned', $invoice->user, ['order' => $order]);
+        }
     }
 
     protected function fulfillRenewal(Invoice $invoice): void
@@ -562,22 +660,47 @@ class BillingService
             return;
         }
 
-        $base = $service->expires_at && $service->expires_at->isFuture()
-            ? $service->expires_at
-            : now();
+        // Extend expiry exactly once (marker protects retries from
+        // double-extending), then unsuspend. If unsuspend fails, keep the
+        // service suspended with a fresh suspended_at so the grace clock
+        // restarts and billing:retry-provisioning can retry the unsuspend.
+        if (empty($invoice->meta['renewal_applied_at'])) {
+            $base = $service->expires_at && $service->expires_at->isFuture()
+                ? $service->expires_at
+                : now();
 
-        $service->update([
-            'expires_at' => $base->copy()->addDays(self::cycleDays($service->cycle)),
-            'suspended_at' => null,
-        ]);
+            $service->update([
+                'expires_at' => $base->copy()->addDays(self::cycleDays($service->cycle)),
+            ]);
 
-        if ($service->status === Service::STATUS_SUSPENDED) {
-            $this->provisioning->unsuspendServer($service->fresh());
+            $invoice->update([
+                'meta' => array_merge($invoice->meta ?? [], ['renewal_applied_at' => now()->toIso8601String()]),
+            ]);
+        }
+
+        if ($service->fresh()->status === Service::STATUS_SUSPENDED) {
+            $ok = $this->provisioning->unsuspendServer($service->fresh());
+
+            if (! $ok) {
+                $service->fresh()->update(['suspended_at' => now()]);
+                Log::warning('Renewal paid but unsuspend failed; will retry', ['invoice' => $invoice->id, 'service' => $service->id]);
+            }
         }
     }
 
     protected function fulfillWalletTopup(Invoice $invoice): void
     {
+        // Idempotent: a retry must not credit the same top-up twice.
+        $alreadyCredited = WalletTransaction::query()
+            ->where('reason', WalletTransaction::REASON_TOPUP)
+            ->where('ref_type', $invoice->getMorphClass())
+            ->where('ref_id', $invoice->id)
+            ->exists();
+
+        if ($alreadyCredited) {
+            return;
+        }
+
         $this->wallet->credit(
             $invoice->user, (float) $invoice->total, WalletTransaction::REASON_TOPUP, $invoice
         );
@@ -592,7 +715,7 @@ class BillingService
         $service = $invoice->service;
         $targetId = $invoice->meta['upgrade_to_product_id'] ?? null;
 
-        if (! $service || ! $targetId) {
+        if (! $service || ! $targetId || (int) $service->product_id === (int) $targetId) {
             return;
         }
 
@@ -613,18 +736,17 @@ class BillingService
     {
         $result = ['charged' => 0, 'failed' => 0];
 
-        $gateway = app(GatewayManager::class)->find('stripe');
+        $gateway = app(GatewayManager::class)->find('stripe', requireEnabled: true);
 
         if (! $gateway || ! $gateway->supportsBillingAgreements()) {
             return $result;
         }
 
-        $invoices = Invoice::query()->with('user')
+        Invoice::query()->with('user')
             ->where('type', Invoice::TYPE_RENEWAL)
             ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
             ->where('due_date', '<=', now())
-            ->orderBy('id')
-            ->chunk(200, function ($batch) use ($gateway, &$result) {
+            ->chunkById(200, function ($batch) use ($gateway, &$result) {
                 foreach ($batch as $invoice) {
                     $user = $invoice->user;
 
@@ -648,6 +770,100 @@ class BillingService
     }
 
     /**
+     * Reverse a paid invoice after the gateway confirmed the refund:
+     * invoice + payment status, coupon counter, referral reward and
+     * wallet top-up clawback (DB, one transaction), then stop the
+     * affected service(s) on the panel. Idempotent.
+     */
+    public function applyRefund(Invoice $invoice): void
+    {
+        if ($invoice->status === Invoice::STATUS_REFUNDED) {
+            return;
+        }
+
+        $invoice->loadMissing('order.items', 'service', 'user');
+
+        $serviceIds = [];
+        if ($invoice->type === Invoice::TYPE_ORDER && $invoice->order) {
+            $serviceIds = Service::query()
+                ->whereIn('order_item_id', $invoice->order->items->pluck('id'))
+                ->pluck('id')->all();
+        } elseif ($invoice->service_id) {
+            $serviceIds = [$invoice->service_id];
+        }
+
+        $applied = DB::transaction(function () use ($invoice) {
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== Invoice::STATUS_PAID) {
+                return false;
+            }
+
+            $locked->update([
+                'status' => Invoice::STATUS_REFUNDED,
+                'meta' => array_merge($locked->meta ?? [], ['refunded_at' => now()->toIso8601String()]),
+            ]);
+
+            $locked->payments()
+                ->where('status', 'succeeded')
+                ->where('gateway', $locked->gateway)
+                ->update(['status' => 'refunded']);
+
+            if ($locked->coupon_id) {
+                Coupon::query()->whereKey($locked->coupon_id)->where('used', '>', 0)->decrement('used');
+            }
+
+            if ($locked->type === Invoice::TYPE_WALLET && $locked->user) {
+                $clawback = min((float) $locked->user->fresh()->balance, (float) $locked->total);
+                if ($clawback > 0) {
+                    $this->wallet->debit($locked->user, round($clawback, 2), WalletTransaction::REASON_REFUND, $locked);
+                }
+            }
+
+            if ($locked->type === Invoice::TYPE_ORDER && $locked->user) {
+                $earlierPaid = Invoice::query()
+                    ->where('user_id', $locked->user_id)
+                    ->where('type', Invoice::TYPE_ORDER)
+                    ->where('status', Invoice::STATUS_PAID)
+                    ->where('paid_at', '<', $locked->paid_at)
+                    ->exists();
+
+                if (! $earlierPaid) {
+                    $referral = Referral::query()->where('referred_id', $locked->user_id)->lockForUpdate()->first();
+
+                    if ($referral && $referral->status === 'credited' && $referral->referrer) {
+                        $clawback = min((float) $referral->referrer->fresh()->balance, (float) $referral->reward);
+                        if ($clawback > 0) {
+                            $this->wallet->debit($referral->referrer, round($clawback, 2), WalletTransaction::REASON_REFUND, $referral);
+                        }
+                        $referral->update(['status' => 'revoked']);
+                    }
+                }
+            }
+
+            return true;
+        });
+
+        if (! $applied) {
+            return;
+        }
+
+        foreach (Service::query()->whereIn('id', $serviceIds)->get() as $service) {
+            if (! in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true)) {
+                continue;
+            }
+
+            if ($invoice->type === Invoice::TYPE_ORDER) {
+                $this->provisioning->terminateServer($service);
+            } else {
+                $this->provisioning->suspendServer($service);
+            }
+        }
+
+        Log::warning('Invoice refund applied locally', ['invoice' => $invoice->id, 'type' => $invoice->type]);
+    }
+
+    /**
      * Credit the referrer once, after the referred user's first paid order.
      */
     protected function creditReferral(Invoice $invoice): void
@@ -662,38 +878,78 @@ class BillingService
             return;
         }
 
-        $alreadyPaid = Invoice::query()
-            ->where('user_id', $user->id)
-            ->where('type', Invoice::TYPE_ORDER)
-            ->where('status', Invoice::STATUS_PAID)
-            ->where('id', '!=', $invoice->id)
-            ->exists();
+        // Lock the referral row so two concurrent first-payments cannot
+        // both credit the referrer.
+        $credited = DB::transaction(function () use ($invoice, $user) {
+            $referral = Referral::query()
+                ->where('referred_id', $user->id)
+                ->lockForUpdate()
+                ->first();
 
-        if ($alreadyPaid) {
-            return;
+            if (! $referral || $referral->status !== 'pending') {
+                return null;
+            }
+
+            $alreadyPaid = Invoice::query()
+                ->where('user_id', $user->id)
+                ->where('type', Invoice::TYPE_ORDER)
+                ->where('status', Invoice::STATUS_PAID)
+                ->where('id', '!=', $invoice->id)
+                ->exists();
+
+            if ($alreadyPaid) {
+                return null;
+            }
+
+            $percent = (float) Setting::get('referral.percent', (string) config('devliopay.referral_percent', 10));
+            $reward = round((float) $invoice->total * $percent / 100, 2);
+
+            if ($reward <= 0) {
+                return null;
+            }
+
+            $referral->update(['reward' => $reward, 'status' => 'credited', 'credited_at' => now()]);
+            $this->wallet->credit($referral->referrer, $reward, WalletTransaction::REASON_REFERRAL, $referral);
+
+            return [$referral, $reward];
+        });
+
+        if ($credited) {
+            [$referral, $reward] = $credited;
+            $this->notifications->send('referral.earned', $referral->referrer, [
+                'amount' => $reward.' '.config('devliopay.base_currency'),
+            ]);
+        }
+    }
+
+    /**
+     * Re-run fulfillment for a paid invoice (admin / scheduled retry).
+     * Every fulfill* branch is idempotent, so this is safe to call
+     * repeatedly. Returns false when the invoice is not paid.
+     */
+    public function retryFulfillment(Invoice $invoice): bool
+    {
+        if ($invoice->status !== Invoice::STATUS_PAID) {
+            return false;
         }
 
-        $referral = Referral::query()
-            ->where('referred_id', $user->id)
-            ->where('status', 'pending')
-            ->first();
+        $invoice->loadMissing('order.items.product', 'service', 'user');
 
-        if (! $referral) {
-            return;
+        try {
+            match ($invoice->type) {
+                Invoice::TYPE_ORDER => $this->fulfillOrder($invoice),
+                Invoice::TYPE_RENEWAL => $this->fulfillRenewal($invoice),
+                Invoice::TYPE_UPGRADE => $this->fulfillUpgrade($invoice),
+                Invoice::TYPE_WALLET => $this->fulfillWalletTopup($invoice),
+                default => null,
+            };
+        } catch (\Throwable $e) {
+            Log::error('Fulfillment retry failed', ['invoice' => $invoice->id, 'error' => $e->getMessage()]);
+
+            return false;
         }
 
-        $percent = (float) Setting::get('referral.percent', (string) config('devliopay.referral_percent', 10));
-        $reward = round((float) $invoice->total * $percent / 100, 2);
-
-        if ($reward <= 0) {
-            return;
-        }
-
-        $referral->update(['reward' => $reward, 'status' => 'credited', 'credited_at' => now()]);
-        $this->wallet->credit($referral->referrer, $reward, WalletTransaction::REASON_REFERRAL, $referral);
-        $this->notifications->send('referral.earned', $referral->referrer, [
-            'amount' => $reward.' '.config('devliopay.base_currency'),
-        ]);
+        return true;
     }
 
     /**
@@ -706,7 +962,7 @@ class BillingService
         $code = Currency::resolveDisplayCode();
         $amount = Currency::convertFromBase($baseAmount, $code);
 
-        return number_format($amount, 2).($withCode ? ' '.$code : '');
+        return number_format($amount, Currency::exponent($code)).($withCode ? ' '.$code : '');
     }
 
     /**
@@ -733,25 +989,8 @@ class BillingService
      */
     public static function exact(float $baseAmount): string
     {
-        return number_format(round($baseAmount, 2), 2).' '.Currency::baseCode();
-    }
+        $exp = Currency::exponent(Currency::baseCode());
 
-    /**
-     * @return array{amount: float, symbol: string, code: string}
-     */
-    public function displayAmount(float $baseAmount, ?string $currencyCode = null): array
-    {
-        $code = Currency::resolveDisplayCode($currencyCode ?? '');
-        $currency = Currency::cachedActive()->get($code);
-
-        if (! $currency) {
-            $currency = new Currency(['code' => Currency::baseCode(), 'symbol' => '$', 'rate' => 1]);
-        }
-
-        return [
-            'amount' => $currency->convert($baseAmount),
-            'symbol' => (string) $currency->symbol,
-            'code' => strtoupper((string) $currency->code),
-        ];
+        return number_format(round($baseAmount, $exp), $exp).' '.Currency::baseCode();
     }
 }

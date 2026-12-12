@@ -11,7 +11,7 @@
 <div class="card flat">
     <div class="toolbar" style="padding:16px 20px 0">
         <form class="search" method="GET" action="{{ route('admin.invoices.index') }}">
-            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search id, email, status…') }}">
+            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search id, email, status…') }}" aria-label="{{ __('Search invoices') }}">
             <button class="btn secondary">{{ __('Search') }}</button>
         </form>
         <span class="count">{{ __(':n found', ['n' => $invoices->total()]) }}</span>
@@ -22,9 +22,9 @@
         <tr>
             <td class="mono">{{ $inv->displayNumber() }}</td>
             <td class="rowlink"><a href="{{ route('admin.users.show', $inv->user) }}">{{ $inv->user->name }}</a><br><small class="mut">{{ $inv->user->email }}</small></td>
-            <td><span class="badge">{{ $inv->type }}</span></td>
+            <td><span class="badge">{{ __($inv->type) }}</span></td>
             <td class="mono"><b>{{ $inv->total }}</b> {{ $inv->currency }}</td>
-            <td><span class="badge {{ $inv->status }}">{{ $inv->status }}</span></td>
+            <td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td>
             <td class="mono mut">{{ $inv->due_date?->format('Y-m-d') ?? '—' }}</td>
             <td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('View') }}</a></td>
         </tr>

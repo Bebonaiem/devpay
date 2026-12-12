@@ -28,8 +28,31 @@ interface PaymentGateway
     /**
      * Handle the provider webhook. Must verify the signature and,
      * on success, mark the invoice paid via BillingService.
+     * Return false for a transient failure the provider should retry.
      */
-    public function handleWebhook(Request $request): void;
+    public function handleWebhook(Request $request): bool;
+
+    /**
+     * Fallback verification used on the checkout success-return page
+     * when the webhook has not arrived yet.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verifyCheckoutSession(string $sessionId, ?int $expectedInvoiceId = null): array;
+
+    /**
+     * Refund a paid invoice through the provider (full amount).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function refund(Invoice $invoice): array;
+
+    /**
+     * Verify stored credentials/connectivity (Admin → Gateways → Test).
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function testConnection(): array;
 
     /**
      * Whether this gateway can store a card for automatic renewals.

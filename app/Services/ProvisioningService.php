@@ -30,13 +30,23 @@ class ProvisioningService
         ];
     }
 
+    protected function needsDriver(Service $service): bool
+    {
+        return ! in_array($service->server_type, ['none', '', null], true);
+    }
+
     protected function driver(Service $service): ?GameServer
     {
-        if ($service->server_type === 'none' || $service->server_type === '') {
+        if (! $this->needsDriver($service)) {
             return null;
         }
 
-        return $this->servers->find($service->server_type);
+        return $this->servers->find($service->server_type, requireEnabled: true);
+    }
+
+    protected function missingDriver(Service $service): bool
+    {
+        return $this->needsDriver($service) && $this->driver($service) === null;
     }
 
     /** @return array<string, mixed> */
@@ -49,30 +59,46 @@ class ProvisioningService
         ];
     }
 
-    public function createServer(Service $service): void
+    public function createServer(Service $service): bool
     {
+        if (! $this->needsDriver($service)) {
+            $service->update(['status' => Service::STATUS_ACTIVE]);
+            $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()), $service->user_id);
+
+            return true;
+        }
+
         $driver = $this->driver($service);
 
         if (! $driver) {
-            $service->update(['status' => Service::STATUS_ACTIVE]);
-            $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()));
+            Log::error('Provisioning failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
 
-            return;
+            return false;
         }
 
         try {
             ['settings' => $settings, 'properties' => $properties] = $this->context($service);
             $driver->createServer($service->fresh(), $settings, $properties);
             $service->update(['status' => Service::STATUS_ACTIVE]);
-            $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()));
+            $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()), $service->user_id);
+
+            return true;
         } catch (\Throwable $e) {
             Log::error('Provisioning failed', ['service' => $service->id, 'error' => $e->getMessage()]);
-            // Keep status pending so admin can retry from the panel.
+
+            // Keep status pending so admin / billing:retry-provisioning can retry.
+            return false;
         }
     }
 
-    public function suspendServer(Service $service): void
+    public function suspendServer(Service $service): bool
     {
+        if ($this->missingDriver($service)) {
+            Log::error('Suspend failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
         $driver = $this->driver($service);
 
         if ($driver) {
@@ -82,16 +108,24 @@ class ProvisioningService
             } catch (\Throwable $e) {
                 Log::error('Suspend failed', ['service' => $service->id, 'error' => $e->getMessage()]);
 
-                return;
+                return false;
             }
         }
 
         $service->update(['status' => Service::STATUS_SUSPENDED, 'suspended_at' => now()]);
-        $this->webhooks->dispatch('service.suspended', $this->eventPayload($service->fresh()));
+        $this->webhooks->dispatch('service.suspended', $this->eventPayload($service->fresh()), $service->user_id);
+
+        return true;
     }
 
-    public function unsuspendServer(Service $service): void
+    public function unsuspendServer(Service $service): bool
     {
+        if ($this->missingDriver($service)) {
+            Log::error('Unsuspend failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
         $driver = $this->driver($service);
 
         if ($driver) {
@@ -101,16 +135,24 @@ class ProvisioningService
             } catch (\Throwable $e) {
                 Log::error('Unsuspend failed', ['service' => $service->id, 'error' => $e->getMessage()]);
 
-                return;
+                return false;
             }
         }
 
         $service->update(['status' => Service::STATUS_ACTIVE, 'suspended_at' => null]);
-        $this->webhooks->dispatch('service.unsuspended', $this->eventPayload($service->fresh()));
+        $this->webhooks->dispatch('service.unsuspended', $this->eventPayload($service->fresh()), $service->user_id);
+
+        return true;
     }
 
-    public function terminateServer(Service $service): void
+    public function terminateServer(Service $service): bool
     {
+        if ($this->missingDriver($service)) {
+            Log::error('Terminate failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
         $driver = $this->driver($service);
 
         if ($driver) {
@@ -120,12 +162,14 @@ class ProvisioningService
             } catch (\Throwable $e) {
                 Log::error('Terminate failed', ['service' => $service->id, 'error' => $e->getMessage()]);
 
-                return;
+                return false;
             }
         }
 
         $service->update(['status' => Service::STATUS_TERMINATED, 'terminated_at' => now()]);
-        $this->webhooks->dispatch('service.terminated', $this->eventPayload($service->fresh()));
+        $this->webhooks->dispatch('service.terminated', $this->eventPayload($service->fresh()), $service->user_id);
+
+        return true;
     }
 
     /**
@@ -195,17 +239,23 @@ class ProvisioningService
         return true;
     }
 
-    public function upgradeServer(Service $service, Product $newProduct): void
+    public function upgradeServer(Service $service, Product $newProduct): bool
     {
-        $driver = $this->driver($service);
-
-        if (! $driver) {
+        if (! $this->needsDriver($service)) {
             $service->update([
                 'product_id' => $newProduct->id,
                 'properties' => array_merge($service->properties ?? [], $newProduct->settings ?? []),
             ]);
 
-            return;
+            return true;
+        }
+
+        $driver = $this->driver($service);
+
+        if (! $driver) {
+            Log::error('Upgrade failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
         }
 
         $pendingProperties = array_merge($service->properties ?? [], $newProduct->settings ?? []);
@@ -220,12 +270,14 @@ class ProvisioningService
         } catch (\Throwable $e) {
             Log::error('Upgrade failed', ['service' => $service->id, 'error' => $e->getMessage()]);
 
-            return;
+            return false;
         }
 
         $service->update([
             'product_id' => $newProduct->id,
             'properties' => $pendingProperties,
         ]);
+
+        return true;
     }
 }

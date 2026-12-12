@@ -4,7 +4,7 @@
 <div class="phead">
     <div>
         <div class="crumbs"><a href="{{ route('admin.services.index') }}">{{ __('Services') }}</a> / #{{ $service->id }}</div>
-        <h1>{{ $service->product->name() }} <span class="badge {{ $service->status }}">{{ $service->status }}</span></h1>
+        <h1>{{ $service->product->name() }} <span class="badge {{ $service->status }}">{{ __($service->status) }}</span></h1>
         <p class="sub">{{ $service->user->name }} · {{ $service->cycle }} · {{ __('Expires') }} {{ $service->expires_at?->format('Y-m-d H:i') ?? '—' }}</p>
     </div>
 </div>
@@ -21,16 +21,16 @@
 <div class="actionbar">
     <form class="inline" method="POST" action="{{ route('admin.services.unsuspend', $service) }}">@csrf<button class="btn ok">{{ __('Unsuspend') }}</button></form>
     <form class="inline" method="POST" action="{{ route('admin.services.suspend', $service) }}">@csrf<button class="btn danger">{{ __('Suspend') }}</button></form>
-    <form class="inline" method="POST" action="{{ route('admin.services.retry', $service) }}">@csrf<button class="btn secondary">{{ __('Retry provisioning') }}</button></form>
+    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.retry', $service) }}">@csrf<button class="btn secondary">{{ __('Retry provisioning') }}</button></form>@endrole
     <form class="inline" method="POST" action="{{ route('admin.services.sync', $service) }}">@csrf<button class="btn secondary">{{ __('Sync from panel') }}</button></form>
-    <form class="inline" method="POST" action="{{ route('admin.services.terminate', $service) }}" onsubmit="return confirm('{{ __('Terminate and delete the panel server?') }}')">@csrf<button class="btn danger">{{ __('Terminate') }}</button></form>
+    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.terminate', $service) }}" onsubmit="return confirm('{{ __('Terminate and delete the panel server?') }}')">@csrf<button class="btn danger">{{ __('Terminate') }}</button></form>@endrole
 </div>
 <div class="card flat">
     <h3>{{ __('Renewal invoices') }}</h3>
     <table>
         <tr><th>#</th><th>{{ __('Type') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
         @forelse($service->invoices as $invoice)
-            <tr><td class="mono">#{{ $invoice->id }}</td><td>{{ $invoice->type }}</td><td class="mono">{{ $invoice->total }} {{ $invoice->currency }}</td><td><span class="badge {{ $invoice->status }}">{{ $invoice->status }}</span></td><td><a href="{{ route('admin.invoices.show', $invoice) }}">{{ __('Open') }}</a></td></tr>
+            <tr><td class="mono">#{{ $invoice->id }}</td><td>{{ __($invoice->type) }}</td><td class="mono">{{ $invoice->total }} {{ $invoice->currency }}</td><td><span class="badge {{ $invoice->status }}">{{ __($invoice->status) }}</span></td><td><a href="{{ route('admin.invoices.show', $invoice) }}">{{ __('Open') }}</a></td></tr>
         @empty
             <tr><td colspan="5"><div class="empty">@include('admin.partials.icon', ['name' => 'receipt']){{ __('No invoices yet.') }}</div></td></tr>
         @endforelse

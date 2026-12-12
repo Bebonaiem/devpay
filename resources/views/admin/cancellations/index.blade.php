@@ -16,12 +16,14 @@
             <td class="mono">#{{ $req->id }}</td>
             <td>{{ $req->user->name }}</td>
             <td class="rowlink"><a href="{{ route('admin.services.show', $req->service) }}">#{{ $req->service_id }} {{ $req->service->product->name() }}</a></td>
-            <td>{{ __("cancel.reason.{$req->reason}") }}@if($req->note)<br><small class="mut">{{ \Illuminate\Support\Str::limit($req->note, 80) }}</small>@endif</td>
-            <td><span class="badge {{ $req->status === 'approved' ? 'closed' : ($req->status === 'rejected' ? 'answered' : 'pending') }}">{{ $req->status }}</span></td>
+            <td>{{ \App\Models\CancellationRequest::reasonLabel((string) $req->reason) }}@if($req->note)<br><small class="mut">{{ \Illuminate\Support\Str::limit($req->note, 80) }}</small>@endif</td>
+            <td><span class="badge {{ $req->status === 'approved' ? 'closed' : ($req->status === 'rejected' ? 'answered' : 'pending') }}">{{ __($req->status) }}</span></td>
             <td>
                 @if($req->status === 'pending')
-                    <form class="inline" method="POST" action="{{ route('admin.cancellations.approve', $req) }}" onsubmit="return confirm('{{ __('Terminate the service now?') }}')">@csrf<button class="btn danger">{{ __('Approve') }}</button></form>
-                    <form class="inline" method="POST" action="{{ route('admin.cancellations.reject', $req) }}">@csrf<button class="btn secondary">{{ __('Reject') }}</button></form>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.approve', $req) }}" onsubmit="return confirm('{{ __('Terminate the service now?') }}')">@csrf<button class="btn danger">{{ __('Approve') }}</button></form>@endrole
+                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.reject', $req) }}">@csrf<button class="btn secondary">{{ __('Reject') }}</button></form>@endrole
+                    </div>
                 @endif
             </td>
         </tr>

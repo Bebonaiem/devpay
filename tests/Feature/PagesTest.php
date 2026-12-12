@@ -125,7 +125,7 @@ class PagesTest extends TestCase
         ] as $key => $url) {
             $html = $this->get($url)->assertOk()->getContent();
             $start = strpos($html, '<div class="wrap acc">');
-            $end = strpos($html, '<div class="accmain">');
+            $end = strpos($html, '<main class="accmain">');
             $this->assertNotFalse($start, "shell missing on {$key}");
             $this->assertNotFalse($end, "accmain missing on {$key}");
             $shells[$key] = substr($html, $start, $end - $start);

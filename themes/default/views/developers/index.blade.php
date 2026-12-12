@@ -2,70 +2,111 @@
 
 @section('title', __('Developers'))
 
-@section('content')
-<section class="section" style="padding-top:30px">
-    <div class="kicker">{{ __('Developers') }}</div>
-    <h1>{{ __('Wire Devliopay into your stack.') }}</h1>
-    <p class="mut">{{ __('REST API with Sanctum tokens, plus signed outgoing webhooks for every billing event.') }}</p>
+@section('acc')
+<section class="section" style="padding-top:26px">
+    <div class="page-head">
+        <div class="ph-main">
+            <div class="kicker">{{ __('Developers') }}</div>
+            <h1>{{ __('Wire Devliopay into your stack.') }}</h1>
+            <p class="sub">{{ __('REST API with Sanctum tokens, plus signed outgoing webhooks for every billing event.') }}</p>
+        </div>
+    </div>
 
     @if(session('endpoint_secret'))
-        <div class="notice info">{{ __('Signing secret (shown once):') }} <code class="addr">{{ session('endpoint_secret') }}</code></div>
+        <div class="notice info" role="status">
+            <span class="eico">@include('partials.icon', ['name' => 'key'])</span>
+            <div>
+                <strong>{{ __('Signing secret (shown once):') }}</strong>
+                <code class="addr">{{ session('endpoint_secret') }}</code>
+            </div>
+        </div>
     @endif
 
-    <div class="dash">
-        <div class="w big" data-reveal>
-            <div class="kicker">{{ __('Outgoing webhooks') }}</div>
+    <div class="grid-2">
+        <div class="card" data-reveal>
+            <div class="card-head">
+                <h3>{{ __('Outgoing webhooks') }}</h3>
+                <span class="faint tiny">{{ $endpoints->count() }}</span>
+            </div>
+
             @forelse($endpoints as $ep)
-                <div class="svc">
+                <div class="list-row">
                     <span class="led {{ $ep->active ? ($ep->last_status === 'failed' ? 'bad' : 'ok') : 'off' }}"></span>
-                    <div class="grow">
-                        <div class="nm" style="font-size:.92rem">{{ $ep->name }}</div>
-                        <div class="sub">{{ $ep->url }}</div>
-                        <div class="sub">{{ implode(', ', $ep->events ?? []) }} · {{ __('last: :s', ['s' => $ep->last_status ?? '—']) }}</div>
+                    <div class="lr-main">
+                        <div class="lr-title" style="font-size:.92rem">{{ $ep->name }}</div>
+                        <div class="lr-sub mono">{{ $ep->url }}</div>
+                        <div class="lr-sub">{{ implode(', ', $ep->events ?? []) }} · {{ __('last: :s', ['s' => $ep->last_status ?? '—']) }}</div>
                     </div>
-                    <form method="POST" action="{{ route('developers.webhooks.toggle', $ep) }}">@csrf<button class="btn dark sm" type="submit">{{ $ep->active ? __('Pause') : __('Resume') }}</button></form>
-                    <form method="POST" action="{{ route('developers.webhooks.destroy', $ep) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger sm" type="submit">{{ __('Delete') }}</button></form>
+                    <div class="row-flex" style="gap:6px;flex-wrap:nowrap">
+                        <form method="POST" action="{{ route('developers.webhooks.toggle', $ep) }}">@csrf<button class="btn dark sm" type="submit">{{ $ep->active ? __('Pause') : __('Resume') }}</button></form>
+                        <form method="POST" action="{{ route('developers.webhooks.destroy', $ep) }}">@csrf @method('DELETE')<button class="btn danger sm" type="submit" data-confirm="{{ __('Delete?') }}">{{ __('Delete') }}</button></form>
+                    </div>
                 </div>
             @empty
-                <p class="mut">{{ __('No endpoints yet. Add one below.') }}</p>
+                <p class="mut small" style="margin:0 0 6px">{{ __('No endpoints yet. Add one below.') }}</p>
             @endforelse
+
             <hr class="hr">
-            <form method="POST" action="{{ route('developers.webhooks.store') }}">
+            <div class="card-head"><h3>{{ __('Add endpoint') }}</h3></div>
+            <form method="POST" action="{{ route('developers.webhooks.store') }}" data-submit-loading>
                 @csrf
-                <div class="field"><label class="lbl">{{ __('Name') }}</label><input class="in" type="text" name="name" required placeholder="My Discord bridge"></div>
-                <div class="field"><label class="lbl">{{ __('URL (https)') }}</label><input class="in mono" type="url" name="url" required placeholder="https://example.com/hooks/devliopay"></div>
-                <div class="field"><label class="lbl">{{ __('Events') }}</label>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <div class="field">
+                    <label class="lbl" for="ep-name">{{ __('Name') }}</label>
+                    <input class="in" id="ep-name" type="text" name="name" required placeholder="My Discord bridge">
+                </div>
+                <div class="field">
+                    <label class="lbl" for="ep-url">{{ __('URL (https)') }}</label>
+                    <input class="in mono" id="ep-url" type="url" name="url" required placeholder="https://example.com/hooks/devliopay">
+                </div>
+                <div class="field">
+                    <span class="lbl">{{ __('Events') }}</span>
+                    <div class="row-flex">
                         @foreach($events as $ev)
-                            <label class="check" style="margin:0"><input type="checkbox" name="events[]" value="{{ $ev }}"> <span class="mono" style="font-size:.8rem">{{ $ev }}</span></label>
+                            <label class="chip" style="cursor:pointer">
+                                <input type="checkbox" name="events[]" value="{{ $ev }}">
+                                <span class="mono" style="font-size:.76rem">{{ $ev }}</span>
+                            </label>
                         @endforeach
                     </div>
                 </div>
-                <button class="btn" type="submit">{{ __('Create endpoint') }}</button>
+                <button class="btn dark" type="submit">{{ __('Create endpoint') }}</button>
             </form>
         </div>
-        <div class="w" data-reveal>
-            <div class="kicker">{{ __('API tokens') }}</div>
-            @foreach($tokens as $token)
-                <div class="svc">
-                    <div class="grow"><div class="nm" style="font-size:.9rem">{{ $token->name }}</div><div class="sub">{{ $token->created_at->format('Y-m-d') }}</div></div>
-                </div>
-            @endforeach
-            <p class="mut" style="font-size:.85rem">{{ __('Manage tokens under Wallet → Saved cards.') }}</p>
-            <hr class="hr">
-            <div class="kicker">{{ __('Verify signatures') }}</div>
-            <p class="mut" style="font-size:.82rem">{{ __('Every delivery carries X-Devliopay-Signature: HMAC-SHA256 of the raw body with your endpoint secret.') }}</p>
-            <p class="mono" style="font-size:.75rem">hash_equals(<br>&nbsp;&nbsp;$_SERVER['HTTP_X_DEVLIOPAY_SIGNATURE'],<br>&nbsp;&nbsp;hash_hmac('sha256', $body, $secret)<br>)</p>
-        </div>
-        <div class="w full" data-reveal>
-            <div class="kicker">{{ __('REST API quickstart') }}</div>
-            <div class="mono" style="font-size:.82rem;line-height:2">
-                GET /api/v1/services — {{ __('list your services') }}<br>
-                GET /api/v1/services/{id} — {{ __('service detail') }}<br>
-                POST /api/v1/services/{id}/reinstall — {{ __('reinstall') }}<br>
-                GET /api/v1/invoices — {{ __('list your invoices') }}<br>
-                <br>
-                Authorization: Bearer &lt;token&gt;
+
+        <div class="stack">
+            <div class="card" data-reveal>
+                <div class="card-head"><h3>{{ __('API tokens') }}</h3></div>
+                @forelse($tokens as $token)
+                    <div class="list-row" style="padding:10px 0">
+                        <span class="eico faint">@include('partials.icon', ['name' => 'key'])</span>
+                        <div class="lr-main">
+                            <div class="lr-title" style="font-size:.9rem">{{ $token->name }}</div>
+                            <div class="lr-sub">{{ $token->created_at->format('Y-m-d') }}</div>
+                        </div>
+                    </div>
+                @empty
+                    <p class="mut small" style="margin:0">{{ __('No tokens yet.') }}</p>
+                @endforelse
+                <a class="btn ghost sm mt-16" href="{{ route('wallet.cards') }}">{{ __('Manage tokens') }}</a>
+            </div>
+
+            <div class="card" data-reveal>
+                <div class="card-head"><h3>{{ __('Verify signatures') }}</h3></div>
+                <p class="mut small">{{ __('Every delivery carries X-Devliopay-Signature: HMAC-SHA256 of the raw body with your endpoint secret.') }}</p>
+                <pre class="code-block" dir="ltr"><code>hash_equals(
+  $_SERVER['HTTP_X_DEVLIOPAY_SIGNATURE'],
+  hash_hmac('sha256', $body, $secret)
+)</code></pre>
+            </div>
+
+            <div class="card" data-reveal>
+                <div class="card-head"><h3>{{ __('REST API quickstart') }}</h3></div>
+                <pre class="code-block" dir="ltr"><code>GET  /api/v1/services
+GET  /api/v1/services/{id}
+POST /api/v1/services/{id}/reinstall
+GET  /api/v1/invoices
+
+Authorization: Bearer &lt;token&gt;</code></pre>
             </div>
         </div>
     </div>

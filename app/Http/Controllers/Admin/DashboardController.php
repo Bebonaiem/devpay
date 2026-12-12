@@ -28,6 +28,24 @@ class DashboardController extends Controller
         $recentInvoices = Invoice::query()->with('user')->latest()->take(8)->get();
         $recentOrders = Order::query()->with('user')->latest()->take(8)->get();
 
-        return view('admin.dashboard', compact('stats', 'recentInvoices', 'recentOrders'));
+        $start = now()->subMonths(5)->startOfMonth();
+        $paidByMonth = Invoice::query()
+            ->where('status', Invoice::STATUS_PAID)
+            ->where('paid_at', '>=', $start)
+            ->get(['total', 'paid_at'])
+            ->groupBy(fn ($inv) => $inv->paid_at->format('Y-m'))
+            ->map(fn ($group) => round((float) $group->sum('total'), 2));
+
+        $monthlyRevenue = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $m = now()->subMonths($i);
+            $key = $m->format('Y-m');
+            $monthlyRevenue[] = [
+                'label' => $m->format('M Y'),
+                'total' => (float) ($paidByMonth[$key] ?? 0),
+            ];
+        }
+
+        return view('admin.dashboard', compact('stats', 'recentInvoices', 'recentOrders', 'monthlyRevenue'));
     }
 }

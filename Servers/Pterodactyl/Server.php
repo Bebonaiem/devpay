@@ -107,10 +107,14 @@ class Server implements GameServer
         $pteroUser = $this->resolvePanelUser($client, $service);
 
         if (! $pteroUser) {
-            $username = Str::slug(strtok($email, '@')).$service->user_id;
+            // Keep the unique user-id suffix inside the 32-char limit so
+            // long email local-parts cannot collide after truncation.
+            $suffix = (string) $service->user_id;
+            $base = Str::slug(strtok($email, '@') ?: 'user') ?: 'user';
+            $username = substr($base, 0, max(1, 32 - strlen($suffix))).$suffix;
             $pteroUser = $client->createUser([
                 'email' => $email,
-                'username' => substr($username, 0, 32),
+                'username' => $username,
                 'first_name' => substr($service->user->first_name ?: $service->user->name, 0, 32),
                 'last_name' => substr($service->user->last_name ?: 'Client', 0, 32),
             ]);
@@ -126,67 +130,74 @@ class Server implements GameServer
             // Remember the link on the site account too, so the next purchase
             // reuses the same panel user even if the email changed.
             if ((int) ($service->user->ptero_user_id ?? 0) !== (int) $pteroUser['id']) {
-                $service->user->update(['ptero_user_id' => (int) $pteroUser['id']]);
+                $service->user->forceFill(['ptero_user_id' => (int) $pteroUser['id']])->save();
             }
         });
 
-        $this->assertNodeCapacity($merged);
+        // Retry safety: if a previous attempt already created the panel
+        // server (e.g. the response was lost after creation), reuse it
+        // instead of creating a duplicate.
+        $created = $client->serverByExternalId((string) $service->id);
 
-        $environment = $merged['environment'] ?? [];
-        if (is_string($environment)) {
-            $environment = json_decode($environment, true) ?: [];
-        }
+        if (! $created) {
+            $this->assertNodeCapacity($merged);
 
-        // Auto-populate default egg variables from panel (Paymenter pattern)
-        if (! empty($merged['nest_id']) && ! empty($merged['egg_id'])) {
-            try {
-                $eggData = $client->egg((int) $merged['nest_id'], (int) $merged['egg_id']);
-                $eggVars = $eggData['relationships']['variables']['data'] ?? $eggData['variables'] ?? [];
-                foreach ($eggVars as $item) {
-                    $v = $item['attributes'] ?? $item;
-                    $envKey = $v['env_variable'] ?? null;
-                    if ($envKey && ! array_key_exists($envKey, $environment)) {
-                        $environment[$envKey] = $v['default_value'] ?? '';
-                    }
-                }
-            } catch (\Throwable $e) {
-                Log::warning('Pterodactyl egg variables fetch failed: '.$e->getMessage());
+            $environment = $merged['environment'] ?? [];
+            if (is_string($environment)) {
+                $environment = json_decode($environment, true) ?: [];
             }
-        }
 
-        $payload = [
-            'name' => substr((string) ($merged['server_name'] ?? 'Service-'.$service->id), 0, 191),
-            'user' => (int) $pteroUser['id'],
-            'egg' => (int) ($merged['egg_id'] ?? 0),
-            'docker_image' => $merged['docker_image'] ?? null,
-            'startup' => $merged['startup'] ?? null,
-            'environment' => $environment,
-            'external_id' => (string) $service->id,
-            'limits' => [
-                'memory' => (int) ($merged['memory'] ?? 1024),
-                'swap' => (int) ($merged['swap'] ?? 0),
-                'disk' => (int) ($merged['disk'] ?? 5120),
-                'io' => (int) ($merged['io'] ?? 500),
-                'cpu' => (int) ($merged['cpu'] ?? 100),
-            ],
-            'feature_limits' => [
-                'databases' => (int) ($merged['databases'] ?? 0),
-                'allocations' => (int) ($merged['allocations'] ?? 0),
-                'backups' => (int) ($merged['backups'] ?? 0),
-            ],
-            'allocation' => $this->allocationPayload($merged),
-        ];
+            // Auto-populate default egg variables from panel (Paymenter pattern)
+            if (! empty($merged['nest_id']) && ! empty($merged['egg_id'])) {
+                try {
+                    $eggData = $client->egg((int) $merged['nest_id'], (int) $merged['egg_id']);
+                    $eggVars = $eggData['relationships']['variables']['data'] ?? $eggData['variables'] ?? [];
+                    foreach ($eggVars as $item) {
+                        $v = $item['attributes'] ?? $item;
+                        $envKey = $v['env_variable'] ?? null;
+                        if ($envKey && ! array_key_exists($envKey, $environment)) {
+                            $environment[$envKey] = $v['default_value'] ?? '';
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Pterodactyl egg variables fetch failed: '.$e->getMessage());
+                }
+            }
 
-        if (! empty($merged['location_ids']) && empty($merged['allocation_id']) && empty($merged['node_id'])) {
-            unset($payload['allocation']);
-            $payload['deploy'] = [
-                'locations' => array_map('intval', (array) $merged['location_ids']),
-                'dedicated_ip' => false,
-                'port_range' => [],
+            $payload = [
+                'name' => substr((string) ($merged['server_name'] ?? 'Service-'.$service->id), 0, 191),
+                'user' => (int) $pteroUser['id'],
+                'egg' => (int) ($merged['egg_id'] ?? 0),
+                'docker_image' => $merged['docker_image'] ?? null,
+                'startup' => $merged['startup'] ?? null,
+                'environment' => $environment,
+                'external_id' => (string) $service->id,
+                'limits' => [
+                    'memory' => (int) ($merged['memory'] ?? 1024),
+                    'swap' => (int) ($merged['swap'] ?? 0),
+                    'disk' => (int) ($merged['disk'] ?? 5120),
+                    'io' => (int) ($merged['io'] ?? 500),
+                    'cpu' => (int) ($merged['cpu'] ?? 100),
+                ],
+                'feature_limits' => [
+                    'databases' => (int) ($merged['databases'] ?? 0),
+                    'allocations' => (int) ($merged['allocations'] ?? 0),
+                    'backups' => (int) ($merged['backups'] ?? 0),
+                ],
             ];
-        }
 
-        $created = $client->createServer($payload);
+            if (! empty($merged['location_ids']) && empty($merged['allocation_id']) && empty($merged['node_id'])) {
+                $payload['deploy'] = [
+                    'locations' => array_map('intval', (array) $merged['location_ids']),
+                    'dedicated_ip' => false,
+                    'port_range' => [],
+                ];
+            } else {
+                $payload['allocation'] = $this->allocationPayload($merged);
+            }
+
+            $created = $client->createServer($payload);
+        }
 
         if (! isset($created['id'])) {
             throw new \RuntimeException('Panel server creation returned no id.');

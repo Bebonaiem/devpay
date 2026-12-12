@@ -4,18 +4,28 @@
 
 @section('content')
 <div class="authwrap">
-    <div class="authside">
+    <aside class="authside">
         <div class="kicker">{{ __('Second lock') }}</div>
         <div class="big">{{ __('Password was right. One more thing.') }}</div>
         <p class="mut">{{ __('Open your authenticator app — or use a recovery code.') }}</p>
-    </div>
+        <ul class="check-list" style="margin-top:18px">
+            <li>@include('partials.icon', ['name' => 'shield']) {{ __('This step blocks stolen passwords.') }}</li>
+            <li>@include('partials.icon', ['name' => 'key']) {{ __('Recovery codes work once each.') }}</li>
+        </ul>
+    </aside>
+
     <div class="authform">
         <h1>{{ __('Two-factor check') }}</h1>
-        <form method="POST" action="{{ route('two-factor.verify') }}" style="margin-top:16px">
+        <p class="auth-sub">{{ __('Enter the 6-digit code from your app.') }}</p>
+        <form method="POST" action="{{ route('two-factor.verify') }}" data-submit-loading>
             @csrf
-            <div class="field"><label class="lbl">{{ __('6-digit code or recovery code') }}</label><input class="in mono" type="text" name="code" required style="font-size:1.3rem;letter-spacing:4px;text-align:center"></div>
+            <div class="field">
+                <label class="lbl" for="2fa-login-code">{{ __('6-digit code or recovery code') }}</label>
+                <input id="2fa-login-code" class="in mono" type="text" name="code" required autocomplete="one-time-code" autofocus style="font-size:1.35rem;letter-spacing:5px;text-align:center">
+            </div>
             <button class="btn block lg" type="submit">{{ __('Verify & log in') }}</button>
         </form>
+        <p class="auth-alt"><a href="{{ route('login') }}">{{ __('Back to login') }}</a></p>
     </div>
 </div>
 @endsection

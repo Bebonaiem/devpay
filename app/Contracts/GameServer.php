@@ -60,4 +60,13 @@ interface GameServer
      * @return array{ok: bool, message: string}
      */
     public function testConnection(): array;
+
+    /** Power signal (start/stop/restart/kill) via the panel client API. */
+    public function powerAction(Service $service, string $signal): bool;
+
+    /** @return array<int, array<string, mixed>> */
+    public function eggsForNest(int $nestId): array;
+
+    /** @return array<int, array<string, mixed>> */
+    public function allocationsForNode(int $nodeId): array;
 }

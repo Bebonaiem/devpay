@@ -7,7 +7,7 @@
         <h1>{{ __('Testimonials') }}</h1>
         <p class="sub">{{ __('Social proof on the homepage.') }}</p>
     </div>
-    <div class="actions"><a class="btn" href="{{ route('admin.testimonials.create') }}">+ {{ __('New') }}</a></div>
+    @role('admin|support')<div class="actions"><a class="btn" href="{{ route('admin.testimonials.create') }}">+ {{ __('New') }}</a></div>@endrole
 </div>
 <div class="card flat">
 <table>

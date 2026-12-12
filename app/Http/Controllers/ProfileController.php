@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\Locales;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
+class ProfileController extends Controller
+{
+    public function edit()
+    {
+        return view('profile.index', [
+            'user' => auth()->user(),
+            'countries' => config('devliopay.countries', []),
+            'locales' => Locales::all(),
+        ]);
+    }
+
+    public function update(Request $request)
+    {
+        $user = $request->user();
+        $localeCodes = array_keys(Locales::all());
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'country' => ['nullable', 'string', 'in:'.implode(',', array_keys(config('devliopay.countries', [])))],
+            'lang' => ['required', 'string', Rule::in($localeCodes)],
+        ]);
+
+        $user->update([
+            'first_name' => $data['first_name'],
+            'last_name' => $data['last_name'],
+            'name' => trim($data['first_name'].' '.$data['last_name']),
+            'country' => $data['country'] ?: null,
+            'lang' => $data['lang'],
+        ]);
+
+        session(['locale' => $data['lang']]);
+
+        return back()->with('status', __('Profile updated.'));
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $user = $request->user();
+        $user->update([
+            'password' => $data['password'],
+        ]);
+
+        // A password change revokes every other session and API token.
+        Auth::logoutOtherDevices($data['password']);
+        $user->tokens()->delete();
+        $user->forceFill(['remember_token' => Str::random(60)])->save();
+
+        return back()->with('status', __('Password updated.'));
+    }
+}

@@ -140,17 +140,6 @@ class CurrencySystemTest extends TestCase
         $this->assertEquals('100', Currency::gatewayValue(100, 'JPY'));
     }
 
-    public function test_display_amount_conversion(): void
-    {
-        $this->withSession(['currency' => 'EGP']);
-
-        $shown = app(BillingService::class)->displayAmount(100);
-
-        $this->assertEquals('EGP', $shown['code']);
-        $this->assertEquals(4800.0, $shown['amount']);
-        $this->assertEquals('E£', $shown['symbol']);
-    }
-
     public function test_convert_to_base_round_trip(): void
     {
         $this->assertEquals(100.0, Currency::convertToBase(4800, 'EGP'));

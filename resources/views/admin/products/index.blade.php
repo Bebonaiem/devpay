@@ -5,9 +5,9 @@
     <div>
         <div class="crumbs">Devliopay Ops / {{ __('Catalog') }}</div>
         <h1>{{ __('Products') }}</h1>
-        <p class="sub">{{ __(':n plans in the storefront.', ['n' => $products->total()]) }}</p>
+        <p class="sub">{{ $products->total() === 1 ? __('1 plan in the storefront.') : __(':n plans in the storefront.', ['n' => $products->total()]) }}</p>
     </div>
-    <div class="actions"><a class="btn" href="{{ route('admin.products.create') }}">+ {{ __('New product') }}</a></div>
+    @role('admin')<div class="actions"><a class="btn" href="{{ route('admin.products.create') }}">+ {{ __('New product') }}</a></div>@endrole
 </div>
 <div class="card flat">
 <table>

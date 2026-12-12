@@ -41,7 +41,7 @@ class TicketController extends Controller
         ]);
 
         foreach ($request->file('attachments', []) as $file) {
-            $path = $file->store('ticket-attachments', 'public');
+            $path = $file->store('ticket-attachments');
 
             $reply->attachments()->create([
                 'path' => $path,

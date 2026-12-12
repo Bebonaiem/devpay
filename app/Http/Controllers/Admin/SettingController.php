@@ -12,6 +12,7 @@ use App\Services\MailConfigService;
 use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class SettingController extends Controller
@@ -139,7 +140,9 @@ class SettingController extends Controller
                 )
             );
         } catch (\Throwable $e) {
-            return back()->withErrors(['email' => 'SMTP failed: '.$e->getMessage()]);
+            Log::warning('SMTP test failed', ['error' => $e->getMessage()]);
+
+            return back()->withErrors(['email' => __('SMTP failed. Check mail settings and server logs.')]);
         }
 
         ActivityLog::record('settings.test_mail');
@@ -181,6 +184,14 @@ class SettingController extends Controller
         }
 
         $currency->update(['active' => ! $currency->active]);
+
+        // Deactivating the default display currency clears the flag and
+        // repoints the site default at the base currency.
+        if (! $currency->active && $currency->is_default) {
+            $currency->update(['is_default' => false]);
+            Setting::set('site.currency', Currency::baseCode());
+        }
+
         Currency::clearCache();
 
         return back()->with('status', __('Currency updated.'));

@@ -3,6 +3,7 @@
 namespace Gateways\PayPal;
 
 use App\Contracts\PaymentGateway;
+use App\Models\ActivityLog;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -207,6 +208,42 @@ class Gateway implements PaymentGateway
         }
     }
 
+    /**
+     * Money arrived but does not match the invoice: keep a failed Payment
+     * row and an activity-log entry so staff can reconcile manually
+     * instead of the capture vanishing into a log line.
+     */
+    protected function recordMismatch(Invoice $invoice, ?string $captureId, string $value, string $currency, mixed $raw = []): void
+    {
+        try {
+            Payment::query()->create([
+                'invoice_id' => $invoice->id,
+                'gateway' => 'paypal',
+                'txn_id' => null,
+                'amount' => is_numeric($value) ? (float) $value : 0,
+                'currency' => $currency !== '' ? $currency : $invoice->currency,
+                'status' => 'failed',
+                'raw' => [
+                    'mismatch' => true,
+                    'capture_id' => $captureId,
+                    'expected' => ['amount' => (float) $invoice->total, 'currency' => $invoice->currency],
+                    'received' => ['amount' => $value, 'currency' => $currency],
+                    'detail' => is_array($raw) ? $raw : ['raw' => (string) $raw],
+                ],
+            ]);
+
+            ActivityLog::record('paypal.amount_mismatch', $invoice, [
+                'capture_id' => $captureId,
+                'expected_amount' => (float) $invoice->total,
+                'expected_currency' => $invoice->currency,
+                'received_amount' => $value,
+                'received_currency' => $currency,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Failed to record PayPal mismatch', ['invoice' => $invoice->id, 'error' => $e->getMessage()]);
+        }
+    }
+
     protected function amountsMatch(string $value, string $currency, Invoice $invoice): bool
     {
         if (strtoupper($currency) !== strtoupper((string) $invoice->currency)) {
@@ -221,7 +258,7 @@ class Gateway implements PaymentGateway
     /**
      * Handle PayPal webhook notifications (CHECKOUT.ORDER.APPROVED / PAYMENT.CAPTURE.COMPLETED).
      */
-    public function handleWebhook(Request $request): void
+    public function handleWebhook(Request $request): bool
     {
         if (! $this->verifyWebhookSignature($request)) {
             abort(400, 'Invalid webhook signature.');
@@ -236,7 +273,7 @@ class Gateway implements PaymentGateway
                 $this->captureOrder($orderId);
             }
 
-            return;
+            return true;
         }
 
         if ($event === 'PAYMENT.CAPTURE.COMPLETED') {
@@ -246,21 +283,22 @@ class Gateway implements PaymentGateway
             $currency = strtoupper((string) ($resource['amount']['currency_code'] ?? ''));
 
             if (! $customId || ! $captureId) {
-                return;
+                return true;
             }
 
             $invoice = Invoice::query()->find($customId);
 
             if (! $invoice || ! $invoice->isPayable()) {
-                return;
+                return true;
             }
 
             if (! $this->amountsMatch($value, $currency, $invoice)) {
                 Log::warning('PayPal webhook amount mismatch', [
                     'invoice' => $invoice->id, 'value' => $value, 'currency' => $currency,
                 ]);
+                $this->recordMismatch($invoice, (string) $captureId, $value, $currency, $resource);
 
-                return;
+                return true;
             }
 
             if (! $this->verifyCapture((string) $captureId, $invoice)) {
@@ -268,7 +306,7 @@ class Gateway implements PaymentGateway
                     'invoice' => $invoice->id, 'capture' => $captureId,
                 ]);
 
-                return;
+                return false;
             }
 
             app(BillingService::class)->markInvoicePaid(
@@ -277,6 +315,87 @@ class Gateway implements PaymentGateway
                 (string) $captureId,
                 $resource
             );
+        }
+
+        return true;
+    }
+
+    /**
+     * Verify and capture a PayPal order on checkout return.
+     * Ensures payment completes even when webhooks cannot reach the app.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verifyCheckoutSession(string $orderId, ?int $expectedInvoiceId = null): array
+    {
+        if (! $this->clientId() || ! $this->clientSecret()) {
+            return ['ok' => false, 'message' => 'PayPal is not configured.'];
+        }
+
+        try {
+            $token = $this->getAccessToken();
+            $response = Http::withToken($token)
+                ->timeout(15)
+                ->get($this->baseUrl()."/v2/checkout/orders/{$orderId}");
+
+            if ($response->failed()) {
+                return ['ok' => false, 'message' => 'PayPal order lookup failed.'];
+            }
+
+            $order = $response->json();
+            $unit = $order['purchase_units'][0] ?? [];
+            $refId = (string) ($unit['custom_id'] ?? $unit['reference_id'] ?? '');
+
+            if ($expectedInvoiceId !== null && $refId !== '' && (int) $refId !== $expectedInvoiceId) {
+                return ['ok' => false, 'message' => 'Order does not belong to this invoice.'];
+            }
+
+            $invoice = $refId !== '' ? Invoice::query()->find((int) $refId) : null;
+
+            if (! $invoice) {
+                return ['ok' => false, 'message' => 'Invoice not found.'];
+            }
+
+            if (! $invoice->isPayable()) {
+                return ['ok' => true, 'message' => 'Invoice is already paid.'];
+            }
+
+            $status = strtoupper((string) ($order['status'] ?? ''));
+
+            if ($status === 'COMPLETED') {
+                $capture = $unit['payments']['captures'][0] ?? [];
+                $captureId = (string) ($capture['id'] ?? '');
+
+                if ($captureId === '') {
+                    return ['ok' => false, 'message' => 'PayPal capture id is missing.'];
+                }
+                $value = (string) ($capture['amount']['value'] ?? '');
+                $currency = strtoupper((string) ($capture['amount']['currency_code'] ?? ''));
+
+                if ($value === '' || ! $this->amountsMatch($value, $currency, $invoice)) {
+                    $this->recordMismatch($invoice, $captureId !== '' ? $captureId : null, $value, $currency, $order);
+
+                    return ['ok' => false, 'message' => 'Order amount does not match the invoice total.'];
+                }
+
+                app(BillingService::class)->markInvoicePaid($invoice, 'paypal', $captureId, $order);
+
+                return ['ok' => true, 'message' => 'Payment verified and invoice marked as paid.'];
+            }
+
+            if ($status === 'APPROVED') {
+                $captured = $this->captureOrder($orderId);
+
+                if ($captured && ! $invoice->fresh()->isPayable()) {
+                    return ['ok' => true, 'message' => 'Payment verified and invoice marked as paid.'];
+                }
+
+                return ['ok' => false, 'message' => 'PayPal capture did not complete.'];
+            }
+
+            return ['ok' => false, 'message' => 'Order is not approved yet ('.($status ?: 'unknown').').'];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'PayPal error: '.$e->getMessage()];
         }
     }
 
@@ -308,6 +427,7 @@ class Gateway implements PaymentGateway
                             Log::warning('PayPal capture amount mismatch', [
                                 'invoice' => $invoice->id, 'value' => $captureValue, 'currency' => $captureCurrency,
                             ]);
+                            $this->recordMismatch($invoice, (string) $captureId, $captureValue, $captureCurrency, $data);
 
                             return $data;
                         }
@@ -387,8 +507,7 @@ class Gateway implements PaymentGateway
                 ]);
 
             if ($response->successful()) {
-                $payment->update(['status' => 'refunded']);
-                $invoice->update(['status' => Invoice::STATUS_REFUNDED]);
+                app(BillingService::class)->applyRefund($invoice);
 
                 return ['ok' => true, 'message' => 'Refunded successfully via PayPal.'];
             }

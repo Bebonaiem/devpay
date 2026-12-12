@@ -3,12 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
-use App\Models\WalletTransaction;
+use App\Models\Payment;
+use App\Models\Product;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
-use App\Services\WalletService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CheckoutController extends Controller
 {
@@ -20,7 +19,27 @@ class CheckoutController extends Controller
         $quote = $billing->quote($cart, session('coupon'), auth()->user()->country);
         $gateways = app(GatewayManager::class)->enabled();
 
-        return view('checkout.index', compact('quote', 'cart', 'gateways'));
+        $products = Product::with(['prices', 'configOptions'])
+            ->whereIn('id', collect($cart)->pluck('product_id')->unique()->values()->all())
+            ->get()->keyBy('id');
+
+        $items = collect($cart)->map(function (array $line) use ($products, $billing) {
+            $product = $products->get($line['product_id']);
+
+            if (! $product) {
+                return null;
+            }
+
+            try {
+                $opts = $billing->priceOptions($product, $line['options'] ?? [], true);
+            } catch (\Throwable) {
+                $opts = ['price' => 0, 'details' => []];
+            }
+
+            return ['line' => $line, 'product' => $product, 'options' => $opts['details'], 'optionsPrice' => $opts['price']];
+        })->filter()->values();
+
+        return view('checkout.index', compact('quote', 'cart', 'gateways', 'items'));
     }
 
     public function store(Request $request, BillingService $billing)
@@ -48,7 +67,7 @@ class CheckoutController extends Controller
         $user->refresh();
 
         if ($request->boolean('use_wallet') && (float) $user->balance > 0) {
-            $invoice = $this->applyPartialWallet($billing, $user, $invoice);
+            $invoice = $billing->applyPartialWallet($user, $invoice);
         }
 
         if ((float) $invoice->total <= 0) {
@@ -58,39 +77,16 @@ class CheckoutController extends Controller
         $requestedSlug = (string) ($data['gateway'] ?? '');
 
         if ($requestedSlug !== '') {
-            $gateway = app(GatewayManager::class)->find($requestedSlug);
+            $gateway = app(GatewayManager::class)->find($requestedSlug, requireEnabled: true);
             abort_if(! $gateway, 422, 'Invalid payment gateway.');
         } else {
             $first = app(GatewayManager::class)->enabled()->first();
-            $gateway = $first ? app(GatewayManager::class)->find($first['slug']) : null;
+            $gateway = $first ? app(GatewayManager::class)->find($first['slug'], requireEnabled: true) : null;
         }
 
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
         return redirect()->away($gateway->pay($invoice));
-    }
-
-    protected function applyPartialWallet(BillingService $billing, mixed $user, Invoice $invoice): Invoice
-    {
-        return DB::transaction(function () use ($user, $invoice) {
-            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->user_id === $user->id && $locked->isPayable(), 403);
-
-            $freshUser = $user->fresh();
-            $credit = min((float) $freshUser->balance, (float) $locked->total);
-
-            if ($credit <= 0) {
-                return $locked;
-            }
-
-            app(WalletService::class)->debit(
-                $freshUser, $credit, WalletTransaction::REASON_PURCHASE, $locked
-            );
-
-            $locked->decrement('total', $credit);
-
-            return $locked->fresh();
-        });
     }
 
     public function success(Request $request, Invoice $invoice)
@@ -99,18 +95,22 @@ class CheckoutController extends Controller
 
         $request->validate([
             'session_id' => ['nullable', 'string', 'max:255', 'regex:/^(cs_|pi_|seti_)[A-Za-z0-9_]+$/'],
+            'token' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_-]+$/'],
         ]);
 
         // Best-effort verification: if the webhook hasn't arrived (localhost,
-        // delays, misconfigured endpoint), confirm payment directly with Stripe.
+        // delays, misconfigured endpoint), confirm payment directly with the gateway.
         $verified = null;
+        $verificationId = $request->filled('session_id')
+            ? (string) $request->string('session_id')
+            : (string) $request->string('token');
 
-        if ($invoice->isPayable() && $request->filled('session_id')) {
+        if ($invoice->isPayable() && $verificationId !== '') {
             try {
                 $gateway = app(GatewayManager::class)->find($invoice->gateway ?? 'stripe');
 
                 if ($gateway && method_exists($gateway, 'verifyCheckoutSession')) {
-                    $verified = $gateway->verifyCheckoutSession((string) $request->string('session_id'), (int) $invoice->id);
+                    $verified = $gateway->verifyCheckoutSession($verificationId, (int) $invoice->id);
                 }
             } catch (\Throwable) {
                 $verified = null;

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Locales;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Testimonial extends Model
 {
@@ -37,6 +38,10 @@ class Testimonial extends Model
             || str_starts_with($avatar, '//')
         ) {
             return $avatar;
+        }
+
+        if (str_starts_with($avatar, 'testimonials/')) {
+            return Storage::disk('public')->url($avatar);
         }
 
         return asset(ltrim($avatar, '/'));

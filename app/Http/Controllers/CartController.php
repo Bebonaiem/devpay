@@ -88,7 +88,15 @@ class CartController extends Controller
             return ['line' => $line, 'product' => $product, 'options' => $opts['details'], 'optionsPrice' => $opts['price']];
         })->filter()->values();
 
-        return view('cart.index', ['items' => $items]);
+        try {
+            $quote = $items->isNotEmpty()
+                ? $billing->quote($cart, session('coupon'), auth()->user()?->country, true)
+                : null;
+        } catch (\Throwable) {
+            $quote = null;
+        }
+
+        return view('cart.index', ['items' => $items, 'quote' => $quote]);
     }
 
     public function add(Request $request, Product $product)
@@ -112,6 +120,10 @@ class CartController extends Controller
         ];
         session(['cart' => $cart]);
 
+        if (auth()->check()) {
+            self::persistFor(auth()->user());
+        }
+
         return redirect()->route('cart.index');
     }
 
@@ -120,6 +132,10 @@ class CartController extends Controller
         $cart = self::cart();
         unset($cart[$index]);
         session(['cart' => array_values($cart)]);
+
+        if (auth()->check()) {
+            self::persistFor(auth()->user());
+        }
 
         return redirect()->route('cart.index');
     }

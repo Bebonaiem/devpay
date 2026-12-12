@@ -19,20 +19,20 @@
             </div>
             <p class="micro-trust"><span class="ok">✓</span> {{ __('No credit card required to look around.') }} <span class="mut">·</span> {{ __('Cancel-safe grace period') }}</p>
             <div class="hero-stats">
-                <div class="hstat" data-reveal><b>~2<em>min</em></b><span>{{ __('avg. setup time') }}</span></div>
+                <div class="hstat" data-reveal><b dir="ltr">~2<em>min</em></b><span>{{ __('avg. setup time') }}</span></div>
                 <div class="hstat d1" data-reveal><b>6</b><span>{{ __('billing cycles') }}</span></div>
                 <div class="hstat d2" data-reveal><b>24/7</b><span>{{ __('panel access') }}</span></div>
             </div>
         </div>
         <div>
             <div class="console" aria-hidden="true" data-reveal>
-                <div class="console-bar"><span class="dot" style="background:#f04452"></span><span class="dot" style="background:#ffb224"></span><span class="dot" style="background:#3ddc84"></span><span class="t">deploy — node-02</span></div>
-                <div class="console-body"><span class="g">$</span> devliopay order --plan survival-4gb
+                <div class="console-bar" dir="ltr"><span class="dot" style="background:#f04452"></span><span class="dot" style="background:#ffb224"></span><span class="dot" style="background:#3ddc84"></span><span class="t">deploy — node-02</span></div>
+                <div class="console-body" dir="ltr"><span class="g">$</span> devliopay order --plan survival-4gb
 <span class="y">→</span> invoice #1042 paid (stripe …4242)
 <span class="y">→</span> provisioning on node-02 …
 <span class="g">✓</span> server <b>survival-01</b> online
 <span class="g">$</span> <span class="cursor"></span></div>
-                <div class="console-foot"><span class="led ok"></span>{{ __('All systems nominal.') }}<span class="sp" style="flex:1"></span><span class="mono">99.9% · 30d</span></div>
+                <div class="console-foot"><span class="led ok"></span>{{ __('Demo preview') }}<span class="sp" style="flex:1"></span><span class="mono">Pterodactyl</span></div>
             </div>
             <div class="trust-strip" data-reveal>
                 <span class="trust-chip"><span class="led ok"></span>NVMe STORAGE</span>

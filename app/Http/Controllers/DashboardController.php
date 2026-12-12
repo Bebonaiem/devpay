@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
+use App\Models\Referral;
 use App\Models\Service;
 
 class DashboardController extends Controller
@@ -27,8 +28,11 @@ class DashboardController extends Controller
         $tickets = $user->tickets()->latest()->take(4)->get();
         $openTickets = $user->tickets()->whereIn('status', ['open', 'client-reply'])->count();
 
+        $referralsCount = Referral::query()->where('referrer_id', $user->id)->count();
+        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')->sum('reward');
+
         return view('dashboard', compact(
-            'user', 'due', 'dueTotal', 'services', 'expiring', 'tickets', 'openTickets'
+            'user', 'due', 'dueTotal', 'services', 'expiring', 'tickets', 'openTickets', 'referralsCount', 'referralsEarned'
         ));
     }
 }

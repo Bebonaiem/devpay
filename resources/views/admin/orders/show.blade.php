@@ -4,7 +4,7 @@
 <div class="phead">
     <div>
         <div class="crumbs"><a href="{{ route('admin.orders.index') }}">{{ __('Orders') }}</a> / #{{ $order->id }}</div>
-        <h1>{{ __('Order') }} <span class="mono">#{{ $order->id }}</span> <span class="badge {{ $order->status }}">{{ $order->status }}</span></h1>
+        <h1>{{ __('Order') }} <span class="mono">#{{ $order->id }}</span> <span class="badge {{ $order->status }}">{{ __($order->status) }}</span></h1>
         <p class="sub">{{ __('Placed :date by :name', ['date' => $order->created_at->format('Y-m-d H:i'), 'name' => $order->user->name]) }}</p>
     </div>
 </div>
@@ -26,7 +26,7 @@
     <h3>{{ __('Invoices') }}</h3>
     <table>
         <tr><th>#</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th></th></tr>
-        @foreach($order->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ $inv->status }}</span></td><td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('View') }}</a></td></tr>@endforeach
+        @foreach($order->invoices as $inv)<tr><td class="mono">#{{ $inv->id }}</td><td class="mono">{{ $inv->total }} {{ $inv->currency }}</td><td><span class="badge {{ $inv->status }}">{{ __($inv->status) }}</span></td><td><a href="{{ route('admin.invoices.show', $inv) }}">{{ __('View') }}</a></td></tr>@endforeach
     </table>
 </div>
 @endsection

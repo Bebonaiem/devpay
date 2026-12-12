@@ -39,6 +39,15 @@ class DeliverWebhook implements ShouldQueue
             return;
         }
 
-        $webhooks->deliverTo($endpoint, $this->event, $this->payload);
+        if (! $webhooks->deliverTo($endpoint, $this->event, $this->payload)) {
+            // Transient failure: let an async queue retry with backoff.
+            // On the sync driver there is no persisted retry to schedule,
+            // and throwing would bubble into the originating request.
+            $isSync = config('queue.default') === 'sync';
+
+            if (! $isSync && $this->attempts() < $this->tries) {
+                throw new \RuntimeException('Outgoing webhook delivery failed.');
+            }
+        }
     }
 }

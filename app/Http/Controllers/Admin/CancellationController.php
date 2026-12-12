@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\CancellationRequest;
 use App\Services\NotificationService;
 use App\Services\ProvisioningService;
+use Illuminate\Support\Facades\DB;
 
 class CancellationController extends Controller
 {
@@ -20,10 +21,25 @@ class CancellationController extends Controller
 
     public function approve(CancellationRequest $cancellation, ProvisioningService $provisioning, NotificationService $notifications)
     {
-        abort_unless($cancellation->status === 'pending', 422);
+        // Claim the decision under a row lock so two staff cannot both
+        // approve; if the panel termination fails, nothing is decided.
+        $ok = DB::transaction(function () use ($cancellation, $provisioning) {
+            $locked = CancellationRequest::query()->whereKey($cancellation->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'pending', 422);
 
-        $provisioning->terminateServer($cancellation->service);
-        $cancellation->update(['status' => 'approved', 'decided_at' => now()]);
+            if (! $provisioning->terminateServer($locked->service)) {
+                return false;
+            }
+
+            $locked->update(['status' => 'approved', 'decided_at' => now()]);
+            $cancellation->forceFill(['status' => 'approved', 'decided_at' => now()]);
+
+            return true;
+        });
+
+        if (! $ok) {
+            return back()->withErrors(['cancellation' => __('Termination failed on the panel; request left pending.')]);
+        }
 
         $notifications->send('cancellation.decided', $cancellation->user, [
             'service' => $cancellation->service, 'decision' => 'approved',
@@ -36,9 +52,12 @@ class CancellationController extends Controller
 
     public function reject(CancellationRequest $cancellation, NotificationService $notifications)
     {
-        abort_unless($cancellation->status === 'pending', 422);
-
-        $cancellation->update(['status' => 'rejected', 'decided_at' => now()]);
+        DB::transaction(function () use ($cancellation) {
+            $locked = CancellationRequest::query()->whereKey($cancellation->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'pending', 422);
+            $locked->update(['status' => 'rejected', 'decided_at' => now()]);
+            $cancellation->forceFill(['status' => 'rejected', 'decided_at' => now()]);
+        });
 
         $notifications->send('cancellation.decided', $cancellation->user, [
             'service' => $cancellation->service, 'decision' => 'rejected',

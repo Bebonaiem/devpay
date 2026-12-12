@@ -26,7 +26,9 @@ class RemindAbandonedCarts extends Command
                 continue;
             }
 
-            $notifications->send('cart.abandoned', $cart->user, ['count' => count($cart->payload)]);
+            if (! $notifications->send('cart.abandoned', $cart->user, ['count' => count($cart->payload)])) {
+                continue;
+            }
             $cart->update(['reminded_at' => now()]);
             $count++;
         }

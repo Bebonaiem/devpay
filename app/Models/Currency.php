@@ -22,8 +22,17 @@ class Currency extends Model
      * @var array<int, string>
      */
     public const ZERO_DECIMAL = [
-        'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+        'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'MGA',
         'PYG', 'RWF', 'UGX', 'UYU', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+    ];
+
+    /**
+     * Currencies with three decimal places (minor unit = 1/1000).
+     *
+     * @var array<int, string>
+     */
+    public const THREE_DECIMAL = [
+        'BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND',
     ];
 
     /** Request-level memo of active currencies, keyed by code. */
@@ -55,9 +64,16 @@ class Currency extends Model
      */
     public static function defaultDisplayCode(): string
     {
-        $code = strtoupper((string) (Setting::get('site.currency', '') ?: static::baseCode()));
+        $code = strtoupper((string) (Setting::get('site.currency', '') ?: ''));
 
-        return static::cachedActive()->has($code) ? $code : static::baseCode();
+        if ($code !== '' && static::cachedActive()->has($code)) {
+            return $code;
+        }
+
+        // Fall back to the seeded/is_default flag, then the base currency.
+        $flagged = static::cachedActive()->firstWhere('is_default', true);
+
+        return $flagged ? strtoupper((string) $flagged->code) : static::baseCode();
     }
 
     /**
@@ -109,7 +125,23 @@ class Currency extends Model
      */
     public function convert(float $amount): float
     {
-        return round($amount * (float) $this->rate, 2);
+        return round($amount * (float) $this->rate, static::exponent((string) $this->code));
+    }
+
+    /** Decimal digits of the minor unit: 0, 2 or 3 depending on currency. */
+    public static function exponent(string $code): int
+    {
+        $code = strtoupper($code);
+
+        if (in_array($code, self::ZERO_DECIMAL, true)) {
+            return 0;
+        }
+
+        if (in_array($code, self::THREE_DECIMAL, true)) {
+            return 3;
+        }
+
+        return 2;
     }
 
     /**
@@ -120,7 +152,7 @@ class Currency extends Model
     {
         $currency = static::cachedActive()->get(strtoupper($code));
 
-        return $currency ? $currency->convert($baseAmount) : round($baseAmount, 2);
+        return $currency ? $currency->convert($baseAmount) : round($baseAmount, static::exponent(static::baseCode()));
     }
 
     /**
@@ -134,15 +166,10 @@ class Currency extends Model
         $rate = $currency ? (float) $currency->rate : 0;
 
         if ($rate <= 0) {
-            return round($displayAmount, 2);
+            return round($displayAmount, static::exponent(static::baseCode()));
         }
 
-        return round($displayAmount / $rate, 2);
-    }
-
-    public static function isZeroDecimal(string $code): bool
-    {
-        return in_array(strtoupper($code), self::ZERO_DECIMAL, true);
+        return round($displayAmount / $rate, static::exponent(static::baseCode()));
     }
 
     /**
@@ -151,11 +178,7 @@ class Currency extends Model
      */
     public static function gatewayUnits(float $amount, string $code): int
     {
-        if (static::isZeroDecimal($code)) {
-            return (int) round($amount);
-        }
-
-        return (int) round($amount * 100);
+        return (int) round($amount * (10 ** static::exponent($code)));
     }
 
     /**
@@ -163,10 +186,6 @@ class Currency extends Model
      */
     public static function gatewayValue(float $amount, string $code): string
     {
-        if (static::isZeroDecimal($code)) {
-            return (string) (int) round($amount);
-        }
-
-        return number_format($amount, 2, '.', '');
+        return number_format($amount, static::exponent($code), '.', '');
     }
 }

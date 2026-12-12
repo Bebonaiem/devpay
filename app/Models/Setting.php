@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 class Setting extends Model
 {
@@ -33,10 +34,24 @@ class Setting extends Model
             $model = static::query()->where('key', $key)->first();
             $value = $model?->value ?? $default;
         } catch (\Throwable) {
-            // Table may not exist yet (fresh install / migrations running).
-            // Fall back to the raw value for rows written before encryption.
+            // Table may not exist yet (fresh install / migrations running),
+            // or decryption failed. Only legacy *plaintext* rows (written
+            // before the encrypted cast) may fall back to the raw value:
+            // a real encrypted payload that no longer decrypts (rotated
+            // APP_KEY / corruption) must fail closed, not leak ciphertext
+            // into gateway/mail config where it fails silently downstream.
             try {
-                $value = static::query()->where('key', $key)->value('value') ?? $default;
+                $raw = static::query()->where('key', $key)->value('value');
+
+                if ($raw === null) {
+                    $value = $default;
+                } elseif (static::looksEncrypted((string) $raw)) {
+                    Log::error('Setting value could not be decrypted', ['key' => $key]);
+
+                    return $default;
+                } else {
+                    $value = (string) $raw;
+                }
             } catch (\Throwable) {
                 return $default;
             }
@@ -45,6 +60,19 @@ class Setting extends Model
         static::$cache[$key] = $value;
 
         return $value;
+    }
+
+    protected static function looksEncrypted(string $value): bool
+    {
+        $decoded = base64_decode($value, true);
+
+        if ($decoded === false) {
+            return false;
+        }
+
+        $json = json_decode($decoded, true);
+
+        return is_array($json) && isset($json['iv'], $json['value'], $json['mac']);
     }
 
     public static function set(string $key, ?string $value): void

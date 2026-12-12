@@ -9,13 +9,13 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
     public function index()
     {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
         // Grouped in PHP (not SQL) so it works on both SQLite and MySQL.
         // Limited to 12 months of paid invoices; totals use conditional aggregates (2 queries).
         $revenueByMonth = Invoice::query()
@@ -52,8 +52,9 @@ class ReportController extends Controller
         return view('admin.reports.index', compact('months', 'maxMonth', 'ordersByStatus', 'servicesByStatus', 'topProducts', 'totals'));
     }
 
-    public function export(Request $request, string $type): StreamedResponse
+    public function export(string $type): StreamedResponse
     {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
         $map = [
             'invoices' => fn () => Invoice::query()->with('user')->latest()->cursor(),
             'orders' => fn () => Order::query()->with('user')->latest()->cursor(),
@@ -79,20 +80,36 @@ class ReportController extends Controller
             fputcsv($out, $columns);
 
             foreach ($rows as $row) {
-                fputcsv($out, $this->row($type, $row));
+                fputcsv($out, array_map($this->sanitizeCell(...), $this->row($type, $row)));
             }
 
             fclose($out);
         }, "devliopay-{$type}-".now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
     }
 
+    /** Neutralize spreadsheet formula injection (=, +, -, @, tab/CR prefixes). */
+    protected function sanitizeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        $first = ltrim($value);
+
+        if ($first !== '' && str_contains('=+-@', $first[0])) {
+            return "'".$value;
+        }
+
+        return $value;
+    }
+
     /** @return array<int, mixed> */
     protected function row(string $type, mixed $row): array
     {
         return match ($type) {
-            'invoices' => [$row->id, $row->number, $row->user->email, $row->type, $row->status, $row->total, $row->currency, $row->due_date?->format('Y-m-d'), $row->paid_at?->format('Y-m-d H:i'), $row->gateway],
-            'orders' => [$row->id, $row->user->email, $row->status, $row->total, $row->currency, $row->created_at->format('Y-m-d H:i')],
-            'services' => [$row->id, $row->user->email, $row->product->name('en'), $row->cycle, $row->status, $row->expires_at?->format('Y-m-d'), $row->ptero_server_id],
+            'invoices' => [$row->id, $row->number, $row->user?->email, $row->type, $row->status, $row->total, $row->currency, $row->due_date?->format('Y-m-d'), $row->paid_at?->format('Y-m-d H:i'), $row->gateway],
+            'orders' => [$row->id, $row->user?->email, $row->status, $row->total, $row->currency, $row->created_at->format('Y-m-d H:i')],
+            'services' => [$row->id, $row->user?->email, $row->product?->name('en'), $row->cycle, $row->status, $row->expires_at?->format('Y-m-d'), $row->ptero_server_id],
             'users' => [$row->id, $row->name, $row->email, $row->balance, $row->country, $row->created_at->format('Y-m-d H:i')],
             'payments' => [$row->id, $row->invoice_id, $row->gateway, $row->txn_id, $row->amount, $row->status, $row->created_at->format('Y-m-d H:i')],
         };

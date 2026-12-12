@@ -23,13 +23,12 @@ use Stripe\Webhook;
 class Gateway implements PaymentGateway
 {
     /**
-     * Restricted key (rk_...) preferred; legacy secret key (sk_...) still works.
-     * Per Stripe docs, restricted keys are drop-in replacements for secret keys.
+     * Restricted key (rk_...) — per Stripe docs, restricted keys are
+     * drop-in replacements for secret keys, so only rk_ is accepted.
      */
     protected function apiKey(): ?string
     {
-        return GatewayManager::config('stripe', 'restricted_key')
-            ?? GatewayManager::config('stripe', 'secret_key');
+        return GatewayManager::config('stripe', 'restricted_key');
     }
 
     protected function client(): StripeClient
@@ -163,8 +162,7 @@ class Gateway implements PaymentGateway
         try {
             $refund = $this->client()->refunds->create(['payment_intent' => $payment->txn_id]);
 
-            $payment->update(['status' => 'refunded']);
-            $invoice->update(['status' => Invoice::STATUS_REFUNDED]);
+            app(BillingService::class)->applyRefund($invoice);
 
             return ['ok' => true, 'message' => 'Refunded via Stripe ('.$refund->id.').'];
         } catch (\Throwable $e) {
@@ -291,7 +289,7 @@ class Gateway implements PaymentGateway
         return $session->url;
     }
 
-    public function handleWebhook(Request $request): void
+    public function handleWebhook(Request $request): bool
     {
         $secret = GatewayManager::config('stripe', 'webhook_secret');
 
@@ -302,6 +300,8 @@ class Gateway implements PaymentGateway
             (string) $request->header('Stripe-Signature'),
             (string) $secret
         ));
+
+        return true;
     }
 
     /**
@@ -389,6 +389,12 @@ class Gateway implements PaymentGateway
             return;
         }
 
+        $txnId = (string) ($intent->id ?? '');
+
+        if ($txnId !== '' && Payment::query()->where('txn_id', $txnId)->exists()) {
+            return;
+        }
+
         $reason = $intent->last_payment_error->message
             ?? $intent->last_payment_error->code
             ?? 'card declined';
@@ -396,7 +402,7 @@ class Gateway implements PaymentGateway
         Payment::query()->create([
             'invoice_id' => $invoice->id,
             'gateway' => 'stripe',
-            'txn_id' => (string) ($intent->id ?? ''),
+            'txn_id' => $txnId !== '' ? $txnId : null,
             'amount' => $invoice->total,
             'currency' => $invoice->currency,
             'status' => 'failed',
@@ -417,10 +423,15 @@ class Gateway implements PaymentGateway
             return;
         }
 
+        // Partial refunds do not reverse the whole invoice locally.
+        if (isset($charge->amount, $charge->amount_refunded) && (int) $charge->amount_refunded < (int) $charge->amount) {
+            return;
+        }
+
         $invoice = Invoice::query()->where('gateway_ref', $intentId)->orWhere('gateway_ref', $charge->id ?? '')->first();
 
         if ($invoice && $invoice->status === Invoice::STATUS_PAID) {
-            $invoice->update(['status' => Invoice::STATUS_REFUNDED]);
+            app(BillingService::class)->applyRefund($invoice);
         }
     }
 
@@ -482,10 +493,34 @@ class Gateway implements PaymentGateway
 
                 return true;
             }
-        } catch (\Throwable) {
-            return false;
+
+            $this->recordChargeFailure($invoice, $user, (string) $intent->id, 'Payment intent status: '.$intent->status);
+        } catch (\Throwable $e) {
+            $this->recordChargeFailure($invoice, $user, null, $e->getMessage());
         }
 
         return false;
+    }
+
+    protected function recordChargeFailure(Invoice $invoice, User $user, ?string $intentId, string $reason): void
+    {
+        try {
+            Payment::query()->create([
+                'invoice_id' => $invoice->id,
+                'gateway' => 'stripe',
+                'txn_id' => $intentId,
+                'amount' => $invoice->total,
+                'currency' => $invoice->currency,
+                'status' => 'failed',
+                'raw' => ['failure' => $reason, 'auto_renew' => true],
+            ]);
+        } catch (\Throwable) {
+            // Duplicate intent id (idempotent replay) — already recorded.
+        }
+
+        app(NotificationService::class)->send('invoice.payment_failed', $user, [
+            'invoice' => $invoice,
+            'reason' => __('Saved card charge failed.'),
+        ]);
     }
 }

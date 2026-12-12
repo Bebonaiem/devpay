@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
+use App\Jobs\DeliverChannelNotification;
 use App\Mail\DevliopayMail;
 use App\Models\NotificationPreference;
 use App\Models\NotificationTemplate;
 use App\Models\Setting;
 use App\Models\User;
-use Illuminate\Support\Facades\Http;
+use App\Support\Locales;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -20,14 +21,18 @@ class NotificationService
     /**
      * @param  array<string, mixed>  $context
      */
-    public function send(string $event, ?User $user, array $context = []): void
+    /**
+     * Returns true when at least one enabled channel accepted the message
+     * (mail queued / chat jobs dispatched), false when nothing was sent.
+     */
+    public function send(string $event, ?User $user, array $context = []): bool
     {
         try {
             $template = NotificationTemplate::query()->where('event', $event)->first();
 
             // Disabled template = silence on every channel.
             if ($template && ! $template->active) {
-                return;
+                return false;
             }
 
             $pref = $user ? NotificationPreference::query()
@@ -42,35 +47,56 @@ class NotificationService
             $message = $channelsAllowed ? $this->messageFor($event, $user, $context) : null;
 
             if ($message === null && ! ($mailAllowed && $user?->email)) {
-                return;
+                return false;
             }
+
+            $sent = false;
 
             if ($mailAllowed && $user?->email) {
                 if ($mail = $this->emailFor($event, $user, $context)) {
                     $this->applyTemplate($mail, $template, $event, $user, $context);
-                    Mail::to($user->email)->send($mail);
+
+                    try {
+                        Mail::to($user->email)->send($mail);
+                        $sent = true;
+                    } catch (\Throwable $e) {
+                        // Sync-queue mail runs inline; a mail failure must
+                        // not skip the chat channels below.
+                        Log::warning('Notification mail failed', ['event' => $event, 'error' => $e->getMessage()]);
+                    }
                 }
             }
 
-            if ($message === null) {
-                return;
+            if ($message !== null) {
+                if ($webhook = Setting::get('notify.discord_webhook')) {
+                    try {
+                        DeliverChannelNotification::dispatch('discord', $webhook, '', $message);
+                        $sent = true;
+                    } catch (\Throwable $e) {
+                        // Sync driver runs the job inline; its failure is
+                        // already logged by the job — don't lose Telegram.
+                        Log::warning('Discord dispatch failed', ['error' => $e->getMessage()]);
+                    }
+                }
+
+                $bot = Setting::get('notify.telegram_bot_token');
+                $chat = Setting::get('notify.telegram_chat_id');
+
+                if ($bot && $chat) {
+                    try {
+                        DeliverChannelNotification::dispatch('telegram', $chat, $bot, $message);
+                        $sent = true;
+                    } catch (\Throwable $e) {
+                        Log::warning('Telegram dispatch failed', ['error' => $e->getMessage()]);
+                    }
+                }
             }
 
-            if ($webhook = Setting::get('notify.discord_webhook')) {
-                Http::timeout(10)->post($webhook, ['content' => $message]);
-            }
-
-            $bot = Setting::get('notify.telegram_bot_token');
-            $chat = Setting::get('notify.telegram_chat_id');
-
-            if ($bot && $chat) {
-                Http::timeout(10)->post("https://api.telegram.org/bot{$bot}/sendMessage", [
-                    'chat_id' => $chat,
-                    'text' => $message,
-                ]);
-            }
+            return $sent;
         } catch (\Throwable $e) {
             Log::warning('Notification failed', ['event' => $event, 'error' => $e->getMessage()]);
+
+            return false;
         }
     }
 
@@ -131,7 +157,7 @@ class NotificationService
     {
         $locale = $user?->lang ?? app()->getLocale();
 
-        return in_array($locale, ['ar', 'en'], true) ? $locale : 'en';
+        return in_array($locale, Locales::codes(), true) ? $locale : 'en';
     }
 
     protected function t(string $key, array $replace, ?User $user): string
@@ -145,25 +171,41 @@ class NotificationService
     protected function messageFor(string $event, ?User $user, array $context): ?string
     {
         $invoice = $context['invoice'] ?? null;
-        $name = $user?->name ?? 'customer';
+        $name = str_replace(['@everyone', '@here'], '', $user?->name ?? 'customer');
+        $r = [
+            'name' => $name,
+            'id' => $invoice?->id ?? '',
+            'total' => $invoice?->total ?? '',
+            'currency' => $invoice?->currency ?? '',
+            'reason' => $context['reason'] ?? '',
+            'service_id' => $context['service']->id ?? '',
+            'date' => isset($context['service']) ? (string) $context['service']->expires_at : '',
+            'order_id' => $context['order']->id ?? '',
+            'ticket_id' => $context['ticket']->id ?? '',
+            'decision' => $context['decision'] ?? '',
+            'count' => $context['count'] ?? '',
+            'code' => $context['code'] ?? '',
+            'amount' => $context['amount'] ?? '',
+        ];
 
         return match ($event) {
-            'invoice.created' => "Hello {$name}, invoice #{$invoice->id} for {$invoice->total} {$invoice->currency} is ready.",
-            'invoice.paid' => "Hello {$name}, we received your payment for invoice #{$invoice->id}. Thank you!",
-            'invoice.overdue' => "Hello {$name}, invoice #{$invoice->id} is overdue. Please pay to avoid suspension.",
-            'invoice.payment_failed' => "Hello {$name}, payment for invoice #{$invoice->id} failed ({$context['reason']}). Try another card.",
-            'service.suspended' => "Hello {$name}, service #{$context['service']->id} was suspended (invoice unpaid).",
-            'service.expiring' => "Hello {$name}, service #{$context['service']->id} expires on {$context['service']->expires_at}. Renew now!",
-            'service.terminated' => "Hello {$name}, service #{$context['service']->id} was terminated after the grace period.",
-            'order.provisioned' => "Hello {$name}, your order #{$context['order']->id} is provisioned and active.",
-            'ticket.created' => "Hello {$name}, we received your ticket #{$context['ticket']->id} and will reply soon.",
-            'ticket.reply' => "Hello {$name}, support replied to your ticket #{$context['ticket']->id}.",            'cancellation.requested' => "Hello {$name}, we received your cancellation request for service #{$context['service']->id}.",
-            'cancellation.decided' => "Hello {$name}, your cancellation request was {$context['decision']}.",
-            'cart.abandoned' => "Hello {$name}, you left {$context['count']} item(s) in your cart.",
-            'user.welcome' => "Welcome to Devliopay, {$name}!",
-            'user.verify' => "Your Devliopay verification code is {$context['code']}.",
-            'wallet.credited' => "Hello {$name}, {$context['amount']} was added to your wallet.",
-            'referral.earned' => "Hello {$name}, you earned {$context['amount']} referral credit!",
+            'invoice.created' => $this->t('Hello :name, invoice #:id for :total :currency is ready.', $r, $user),
+            'invoice.paid' => $this->t('Hello :name, we received your payment for invoice #:id. Thank you!', $r, $user),
+            'invoice.overdue' => $this->t('Hello :name, invoice #:id is overdue. Please pay to avoid suspension.', $r, $user),
+            'invoice.payment_failed' => $this->t('Hello :name, payment for invoice #:id failed (:reason). Try another card.', $r, $user),
+            'service.suspended' => $this->t('Hello :name, service #:service_id was suspended (invoice unpaid).', $r, $user),
+            'service.expiring' => $this->t('Hello :name, service #:service_id expires on :date. Renew now!', $r, $user),
+            'service.terminated' => $this->t('Hello :name, service #:service_id was terminated after the grace period.', $r, $user),
+            'order.provisioned' => $this->t('Hello :name, your order #:order_id is provisioned and active.', $r, $user),
+            'ticket.created' => $this->t('Hello :name, we received your ticket #:ticket_id and will reply soon.', $r, $user),
+            'ticket.reply' => $this->t('Hello :name, support replied to your ticket #:ticket_id.', $r, $user),
+            'cancellation.requested' => $this->t('Hello :name, we received your cancellation request for service #:service_id.', $r, $user),
+            'cancellation.decided' => $this->t('Hello :name, your cancellation request was :decision.', $r, $user),
+            'cart.abandoned' => $this->t('Hello :name, you left :count item(s) in your cart.', $r, $user),
+            'user.welcome' => $this->t('Welcome to Devliopay, :name!', $r, $user),
+            'user.verify' => $this->t('Your Devliopay verification code is :code.', $r, $user),
+            'wallet.credited' => $this->t('Hello :name, :amount was added to your wallet.', $r, $user),
+            'referral.earned' => $this->t('Hello :name, you earned :amount referral credit!', $r, $user),
             default => null,
         };
     }

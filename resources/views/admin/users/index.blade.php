@@ -11,7 +11,7 @@
 <div class="card flat">
     <div class="toolbar" style="padding:16px 20px 0">
         <form class="search" method="GET" action="{{ route('admin.users.index') }}">
-            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search name or email…') }}">
+            <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search name or email…') }}" aria-label="{{ __('Search clients') }}">
             <button class="btn secondary">{{ __('Search') }}</button>
         </form>
         <span class="count">{{ __(':n found', ['n' => $users->total()]) }}</span>

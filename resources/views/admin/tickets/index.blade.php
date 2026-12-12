@@ -16,8 +16,8 @@
             <td class="mono">#{{ $t->id }}</td>
             <td>{{ $t->user->name }}</td>
             <td class="rowlink"><a href="{{ route('admin.tickets.show', $t) }}">{{ $t->subject }}</a></td>
-            <td><span class="badge {{ $t->priority === 'high' ? 'overdue' : '' }}">{{ $t->priority }}</span></td>
-            <td><span class="badge {{ $t->status }}">{{ $t->status }}</span></td>
+            <td><span class="badge {{ $t->priority === 'high' ? 'overdue' : '' }}">{{ __($t->priority) }}</span></td>
+            <td><span class="badge {{ $t->status }}">{{ __($t->status) }}</span></td>
             <td class="mono mut">{{ $t->updated_at->format('Y-m-d H:i') }}</td>
             <td><a href="{{ route('admin.tickets.show', $t) }}">{{ __('Open') }}</a></td>
         </tr>

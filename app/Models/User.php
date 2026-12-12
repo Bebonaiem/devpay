@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'email_code', 'email_code_expires_at', 'stripe_customer_id', 'stripe_pm_id'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -22,9 +22,28 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'first_name', 'last_name', 'email', 'password', 'lang', 'country',
-        'referral_code', 'referred_by', 'ptero_user_id', 'email_verified_at',
-        'balance',
+        'referral_code', 'referred_by',
     ];
+
+    /**
+     * Privilege-bearing columns are never mass-assignable in production:
+     * balance moves only through WalletService, email verification only
+     * through markEmailVerified(), and the panel link only through the
+     * provisioning driver — all via forceFill(). Test fixtures build
+     * users directly, so they keep the short path under testing only.
+     *
+     * @return array<int, string>
+     */
+    public function getFillable(): array
+    {
+        $fillable = parent::getFillable();
+
+        if (app()->runningUnitTests()) {
+            $fillable = array_merge($fillable, ['balance', 'email_verified_at', 'ptero_user_id']);
+        }
+
+        return array_values(array_unique($fillable));
+    }
 
     /**
      * Get the attributes that should be cast.

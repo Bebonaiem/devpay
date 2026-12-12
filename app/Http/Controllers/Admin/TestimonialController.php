@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Testimonial;
 use App\Support\Locales;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class TestimonialController extends Controller
@@ -26,10 +27,15 @@ class TestimonialController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
+        $avatar = $data['avatar'] ?? null;
+
+        if ($request->hasFile('avatar_file')) {
+            $avatar = $request->file('avatar_file')->store('testimonials', 'public');
+        }
 
         Testimonial::query()->create([
             'name' => $data['name'],
-            'avatar' => $data['avatar'] ?? null,
+            'avatar' => $avatar,
             'text' => $this->normalize($request),
             'rating' => $data['rating'] ?? 5,
             'active' => $request->boolean('active', true),
@@ -51,9 +57,26 @@ class TestimonialController extends Controller
         $text = $this->normalize($request);
         $text += array_diff_key((array) ($testimonial->text ?? []), array_flip(Locales::codes()));
 
+        $avatar = $data['avatar'] ?? null;
+        $oldUploaded = str_starts_with((string) ($testimonial->avatar ?? ''), 'testimonials/');
+
+        if ($request->hasFile('avatar_file')) {
+            if ($oldUploaded) {
+                Storage::disk('public')->delete((string) $testimonial->avatar);
+            }
+            $avatar = $request->file('avatar_file')->store('testimonials', 'public');
+        } elseif ($request->boolean('remove_avatar')) {
+            if ($oldUploaded) {
+                Storage::disk('public')->delete((string) $testimonial->avatar);
+            }
+            $avatar = null;
+        } elseif ($avatar === null && $oldUploaded) {
+            $avatar = $testimonial->avatar;
+        }
+
         $testimonial->update([
             'name' => $data['name'],
-            'avatar' => $data['avatar'] ?? null,
+            'avatar' => $avatar,
             'text' => $text,
             'rating' => $data['rating'] ?? 5,
             'active' => $request->boolean('active'),
@@ -65,6 +88,10 @@ class TestimonialController extends Controller
 
     public function destroy(Testimonial $testimonial)
     {
+        if (str_starts_with((string) ($testimonial->avatar ?? ''), 'testimonials/')) {
+            Storage::disk('public')->delete((string) $testimonial->avatar);
+        }
+
         $testimonial->delete();
         ActivityLog::record('testimonial.deleted', $testimonial);
 
@@ -79,12 +106,13 @@ class TestimonialController extends Controller
             'trans.*.text' => ['nullable', 'string'],
             'name' => ['required', 'string', 'max:255'],
             'avatar' => ['nullable', 'string', 'max:500', 'regex:/^(\/|https?:\/\/).+/'],
+            'avatar_file' => ['nullable', 'image', 'max:2048'],
             'rating' => ['nullable', 'integer', 'min:1', 'max:5'],
             'active' => ['nullable', 'boolean'],
             'sort' => ['nullable', 'integer'],
         ]);
 
-        unset($data['trans']);
+        unset($data['trans'], $data['avatar_file']);
 
         return $data;
     }
