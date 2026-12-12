@@ -16,6 +16,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -411,6 +412,25 @@ class CoverageGapsTest extends TestCase
         $this->assertEquals(Service::STATUS_SUSPENDED, $fresh->status);
         $this->assertTrue($fresh->expires_at->isFuture());
         $this->assertTrue($fresh->suspended_at->gt(now()->subDay()), 'suspended_at should be refreshed so the grace clock restarts');
+    }
+
+    public function test_two_factor_secret_is_encrypted_at_rest(): void
+    {
+        $this->client->forceFill([
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => ['code-one', 'code-two'],
+        ])->save();
+
+        $rawSecret = DB::table('users')->where('id', $this->client->id)->value('two_factor_secret');
+        $rawCodes = DB::table('users')->where('id', $this->client->id)->value('two_factor_recovery_codes');
+
+        $this->assertNotEquals('JBSWY3DPEHPK3PXP', $rawSecret);
+        $this->assertStringNotContainsString('code-one', (string) $rawCodes);
+        $this->assertEquals('JBSWY3DPEHPK3PXP', Crypt::decryptString($rawSecret));
+        $this->assertEquals('JBSWY3DPEHPK3PXP', $this->client->fresh()->two_factor_secret);
+        $this->assertEquals(['code-one', 'code-two'], $this->client->fresh()->two_factor_recovery_codes);
+        $this->assertTrue($this->client->fresh()->hasTwoFactor());
     }
 
     public function test_checkout_with_unconfigured_stripe_leaves_invoice_pending(): void

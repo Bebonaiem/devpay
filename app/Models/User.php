@@ -56,7 +56,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'email_code_expires_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
-            'two_factor_recovery_codes' => 'array',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
             'password' => 'hashed',
             'balance' => 'decimal:2',
         ];
