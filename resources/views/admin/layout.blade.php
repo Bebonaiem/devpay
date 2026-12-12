@@ -434,6 +434,22 @@
           box-shadow: 0 0 0 3px rgba(245,165,36,.18);
         }
         th { background: rgba(255,255,255,.035); }
+        /* unified confirmation dialog */
+        .cf-modal { position: fixed; inset: 0; z-index: 240; display: grid; place-items: center; padding: 18px; }
+        .cf-modal[hidden] { display: none !important; }
+        .cf-backdrop { position: absolute; inset: 0; background: rgba(3,5,9,.72); backdrop-filter: blur(6px); }
+        .cf-panel {
+          position: relative; width: min(420px,100%); padding: 22px; border-radius: 16px;
+          border: 1px solid rgba(245,165,36,.3);
+          background: linear-gradient(165deg, var(--panel3), var(--panel2) 45%, var(--panel));
+          box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+          animation: cf-pop .18s ease;
+        }
+        @keyframes cf-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+        .cf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+        .cf-head h2 { margin: 0; font-size: 1.05rem; }
+        .cf-msg { color: var(--mut); margin: 0 0 20px; line-height: 1.55; }
+        .cf-actions { display: flex; justify-content: flex-end; gap: 10px; }
     </style>
 </head>
 <body>
@@ -529,5 +545,6 @@
     }
 })();
 </script>
+@include('admin.partials.confirm-dialog')
 </body>
 </html>

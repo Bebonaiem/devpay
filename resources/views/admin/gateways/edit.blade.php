@@ -10,7 +10,7 @@
     <div class="actions">
         <form class="inline" method="POST" action="{{ route('admin.gateways.test', $slug) }}">@csrf<button class="btn secondary">{{ __('Test connection') }}</button></form>
         @if($extra)
-            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" onsubmit="return confirm('{{ __('Create a fresh webhook endpoint in Stripe and store its secret automatically?') }}')">@csrf<button class="btn">{{ __('Auto-create webhook + secret') }}</button></form>
+            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" data-confirm="{{ __('Create a fresh webhook endpoint in Stripe and store its secret automatically?') }}">@csrf<button class="btn">{{ __('Auto-create webhook + secret') }}</button></form>
         @endif
     </div>
 </div>

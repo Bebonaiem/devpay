@@ -1777,3 +1777,44 @@ footer.site { background: linear-gradient(180deg, transparent, rgba(255, 255, 25
 @media (prefers-reduced-motion: reduce) {
   .pm-panel { animation: none; }
 }
+
+/* ===== layer: unified confirmation dialog ===== */
+.cf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.cf-modal[hidden] { display: none !important; }
+.cf-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 5, 9, 0.74);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.cf-panel {
+  position: relative;
+  width: min(420px, 100%);
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 178, 36, 0.28);
+  background: linear-gradient(165deg, var(--panel3) 0%, var(--panel2) 45%, var(--panel) 100%);
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: pm-pop 0.18s ease;
+}
+.cf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.cf-head h2 { margin: 0; font-size: 1.1rem; }
+.cf-msg { color: var(--mut); margin: 0 0 20px; line-height: 1.55; }
+.cf-actions { display: flex; justify-content: flex-end; gap: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .cf-panel { animation: none; }
+}

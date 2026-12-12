@@ -7,7 +7,7 @@
         <h1>{{ $coupon->exists ? $coupon->code : __('New coupon') }}</h1>
     </div>
     @if($coupon->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">

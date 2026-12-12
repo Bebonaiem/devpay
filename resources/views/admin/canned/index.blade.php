@@ -24,7 +24,7 @@
             <thead><tr><th scope="col">{{ __('Title') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @forelse($replies as $reply)
                 <tr><td><b>{{ $reply->title }}</b><br><small class="mut">{{ \Illuminate\Support\Str::limit($reply->body, 90) }}</small></td>
-                <td><form class="inline" method="POST" action="{{ route('admin.canned.destroy', $reply) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
+                <td><form class="inline" method="POST" action="{{ route('admin.canned.destroy', $reply) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
             @empty
                 <tr><td colspan="2"><div class="empty">@include('admin.partials.icon', ['name' => 'chat']){{ __('No canned replies yet.') }}</div></td></tr>
             @endforelse

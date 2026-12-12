@@ -7,7 +7,7 @@
         <h1>{{ $category->exists ? $category->name() : __('New category') }}</h1>
     </div>
     @if($category->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.categories.destroy', $category) }}" onsubmit="return confirm('{{ __('Delete? Products keep working, they just lose the category.') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="{{ __('Delete? Products keep working, they just lose the category.') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">

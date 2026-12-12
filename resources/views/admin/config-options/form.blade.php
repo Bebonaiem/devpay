@@ -7,7 +7,7 @@
         <h1>{{ $option->exists ? $option->name() : __('New option') }}</h1>
     </div>
     @if($option->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.config-options.destroy', $option) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.config-options.destroy', $option) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:720px">

@@ -91,7 +91,7 @@
                     <td>{{ $meta['rtl'] ? 'RTL' : 'LTR' }}</td>
                     <td>
                         @if(array_key_exists($code, config('devliopay.extra_locales', [])))
-                            <form class="inline" method="POST" action="{{ route('admin.settings.locales.destroy', $code) }}" onsubmit="return confirm('{{ __('Disable? Content in this language is kept.') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Disable') }}</button></form>
+                            <form class="inline" method="POST" action="{{ route('admin.settings.locales.destroy', $code) }}" data-confirm="{{ __('Disable? Content in this language is kept.') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Disable') }}</button></form>
                         @endif
                     </td>
                 </tr>
@@ -155,7 +155,7 @@
             <thead><tr><th scope="col">{{ __('Country') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Rate %') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($taxes as $t)
                 <tr><td class="mono"><b>{{ $t->country }}</b></td><td>{{ $t->name }}</td><td class="mono">{{ $t->rate }}</td>
-                <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
+                <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
             @endforeach
         </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.taxes.store') }}" style="padding:0 20px 16px;display:block">@csrf

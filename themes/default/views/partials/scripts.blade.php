@@ -157,12 +157,8 @@
     });
     setTimeout(function () { els.forEach(reveal); }, 600);
 
-    /* --------------------------------------------------- confirm + loading -- */
-    document.querySelectorAll('[data-confirm]').forEach(function (el) {
-        el.addEventListener('click', function (e) {
-            if (!window.confirm(el.dataset.confirm)) e.preventDefault();
-        });
-    });
+    /* ------------------------------------------------------------ loading -- */
+    // [data-confirm] is handled by the styled confirm dialog partial.
 
     document.querySelectorAll('form[data-submit-loading]').forEach(function (form) {
         form.addEventListener('submit', function () {

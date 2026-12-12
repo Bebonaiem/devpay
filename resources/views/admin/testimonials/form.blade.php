@@ -7,7 +7,7 @@
         <h1>{{ $testimonial->exists ? __('Edit testimonial') : __('New testimonial') }}</h1>
     </div>
     @if($testimonial->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.testimonials.destroy', $testimonial) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.testimonials.destroy', $testimonial) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">

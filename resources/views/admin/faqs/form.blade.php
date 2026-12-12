@@ -7,7 +7,7 @@
         <h1>{{ $faq->exists ? __('Edit FAQ') : __('New FAQ') }}</h1>
     </div>
     @if($faq->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.faqs.destroy', $faq) }}" onsubmit="return confirm('{{ __('Delete?') }}')">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.faqs.destroy', $faq) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">

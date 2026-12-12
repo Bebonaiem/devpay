@@ -51,6 +51,7 @@
 </main>
 
 @include('partials.footer')
+@include('partials.confirm-dialog')
 @include('partials.scripts')
 </body>
 </html>

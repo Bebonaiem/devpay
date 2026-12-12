@@ -88,7 +88,14 @@
                     var card = btn.closest('.trans-card');
                     var hasValues = Array.from(card.querySelectorAll('input, textarea'))
                         .some(function (el) { return el.value.trim() !== ''; });
-                    if (hasValues && !confirm('{{ __('Remove this language and its content?') }}')) return;
+                    if (hasValues && window.cfConfirm) {
+                        window.cfConfirm('{{ __('Remove this language and its content?') }}', function () { doRemove(card); }, {danger: true});
+                        return;
+                    }
+                    doRemove(card);
+                });
+
+                function doRemove(card) {
                     var code = card.dataset.locale;
                     var label = card.querySelector('h2').childNodes[0].textContent.trim() || code;
                     card.remove();
@@ -98,7 +105,7 @@
                         addSel.appendChild(opt);
                     }
                     syncAddRow();
-                });
+                }
             });
         }
         bindRemove(box);

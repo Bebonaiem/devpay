@@ -696,6 +696,7 @@
     "Your card needs verification. Pay via the Stripe checkout to confirm it.": "الكارت محتاج تأكيد. ادفع من صفحة Stripe للتأكيد.",
     "Your saved card was declined. Try another card or pay manually.": "الكارت المحفوظ اترفض. جرّب كارت تاني أو ادفع يدويًا.",
     "Confirm": "تأكيد",
+    "Are you sure?": "متأكد؟",
     "Confirm charge": "تأكيد الخصم",
     "Charge now": "اخصم دلوقتي",
     "Charge :amount to your saved card?": "اخصم :amount من كارتك المحفوظ؟",

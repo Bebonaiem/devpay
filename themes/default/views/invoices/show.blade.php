@@ -103,7 +103,7 @@
                     @if(auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id)
                         @php($defaultCard = auth()->user()->defaultSavedPaymentMethod())
                         <form method="POST" action="{{ route('invoices.auto-renew', $invoice) }}" style="margin-top:8px">@csrf
-                            <button class="btn ghost block" type="button" data-confirm-charge
+                            <button class="btn ghost block" type="button" data-confirm-charge data-confirm-title="{{ __('Confirm charge') }}"
                                 data-confirm-message="{{ $defaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total), 'card' => $defaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}"
                                 data-confirm-action="{{ __('Charge now') }}">{{ __('Charge saved card') }}</button>
                         </form>
