@@ -37,6 +37,14 @@ class Gateway implements PaymentGateway
 
     public function pay(Invoice $invoice): string
     {
+        // Refuse to send customers to a dead end: instructions and
+        // account details must be configured first (Admin → Gateways).
+        abort_if(
+            trim(self::instructions()) === '' && trim(self::accountDetails()) === '',
+            422,
+            __('Manual payments are not configured yet. Please choose another payment method or contact support.')
+        );
+
         $invoice->update(['gateway' => 'manual', 'gateway_ref' => 'manual-'.$invoice->id]);
 
         // No off-site redirect: the invoice page itself shows the instructions.

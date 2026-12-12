@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\DevliopayMail;
+use App\Models\ActivityLog;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
@@ -15,8 +16,10 @@ use Gateways\Manual\Gateway as ManualGateway;
 use Gateways\PayPal\Gateway;
 use Gateways\Stripe\Gateway as StripeGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Mockery;
 use Spatie\Permission\Models\Role;
 use Stripe\StripeClient;
@@ -443,6 +446,154 @@ class GatewayFlowsTest extends TestCase
         ]);
     }
 
+    public function test_manual_claim_stores_proof_and_notifies_staff(): void
+    {
+        Storage::fake('local');
+        Mail::fake();
+
+        Role::findOrCreate('admin');
+        $admin = User::query()->create([
+            'name' => 'Boss', 'email' => 'boss@test.com', 'password' => 'password', 'email_verified_at' => now(),
+        ]);
+        $admin->assignRole('admin');
+
+        Setting::set('gateway.manual.enabled', '1');
+        Setting::set('gateway.manual.instructions', 'Send to 0100');
+        Setting::set('gateway.manual.account_details', 'Vodafone Cash 0100');
+
+        $invoice = $this->makeInvoice();
+        $invoice->update(['gateway' => 'manual', 'gateway_ref' => 'manual-'.$invoice->id]);
+
+        $response = $this->actingAs($this->client)
+            ->from(route('invoices.show', $invoice))
+            ->post(route('invoices.manual-claim', $invoice), [
+                'reference' => 'TXN-12345',
+                'proof' => UploadedFile::fake()->create('receipt.pdf', 12, 'application/pdf'),
+            ]);
+
+        $response->assertRedirect(route('invoices.show', $invoice))->assertSessionHas('status');
+
+        $claim = $invoice->fresh()->meta['manual_claim'];
+        $this->assertEquals('TXN-12345', $claim['reference']);
+        $this->assertNotEmpty($claim['claimed_at']);
+        Storage::disk('local')->assertExists($claim['proof_path']);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'invoice.manual_claimed',
+            'subject_type' => Invoice::class,
+            'subject_id' => $invoice->id,
+        ]);
+        Mail::assertQueued(DevliopayMail::class);
+    }
+
+    public function test_manual_claim_guards(): void
+    {
+        Storage::fake('local');
+
+        $stripeInvoice = $this->makeInvoice();
+        $stripeInvoice->update(['gateway' => 'stripe']);
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.manual-claim', $stripeInvoice), ['reference' => 'X'])
+            ->assertStatus(422);
+
+        $other = User::query()->create([
+            'name' => 'Other', 'email' => 'other3@test.com', 'password' => 'password', 'email_verified_at' => now(),
+        ]);
+        $manualInvoice = $this->makeInvoice();
+        $manualInvoice->update(['gateway' => 'manual']);
+
+        $this->actingAs($other)
+            ->post(route('invoices.manual-claim', $manualInvoice), ['reference' => 'X'])
+            ->assertForbidden();
+    }
+
+    public function test_admin_proof_download_and_mark_paid_once(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('invoice-proofs/receipt.pdf', 'PDFDATA');
+
+        Role::findOrCreate('admin');
+        Role::findOrCreate('accountant');
+        $accountant = User::query()->create([
+            'name' => 'Acc', 'email' => 'acc@test.com', 'password' => 'password', 'email_verified_at' => now(),
+        ]);
+        $accountant->assignRole('accountant');
+
+        $invoice = $this->makeInvoice();
+        $invoice->update([
+            'gateway' => 'manual',
+            'gateway_ref' => 'manual-'.$invoice->id,
+            'meta' => ['manual_claim' => [
+                'reference' => 'TXN-9',
+                'claimed_at' => now()->toIso8601String(),
+                'proof_path' => 'invoice-proofs/receipt.pdf',
+                'proof_name' => 'receipt.pdf',
+            ]],
+        ]);
+
+        $download = $this->actingAs($accountant)->get(route('admin.invoices.proof', $invoice))->assertOk();
+        $this->assertStringContainsString('receipt.pdf', (string) $download->headers->get('Content-Disposition'));
+
+        $this->actingAs($this->client)
+            ->get(route('admin.invoices.proof', $invoice))
+            ->assertForbidden();
+
+        $this->actingAs($accountant)
+            ->from(route('admin.invoices.show', $invoice))
+            ->post(route('admin.invoices.mark-paid', $invoice))
+            ->assertRedirect(route('admin.invoices.show', $invoice));
+
+        $this->assertEquals(Invoice::STATUS_PAID, $invoice->fresh()->status);
+        $this->assertDatabaseHas('payments', [
+            'invoice_id' => $invoice->id, 'gateway' => 'manual', 'status' => 'succeeded',
+        ]);
+
+        // Second approval is a no-op error, not a duplicate log/payment.
+        $this->actingAs($accountant)
+            ->from(route('admin.invoices.show', $invoice))
+            ->post(route('admin.invoices.mark-paid', $invoice))
+            ->assertSessionHasErrors('invoice');
+
+        $this->assertEquals(1, ActivityLog::query()->where('action', 'invoice.marked_paid')->count());
+        $this->assertEquals(1, Payment::query()->where('invoice_id', $invoice->id)->where('gateway', 'manual')->count());
+    }
+
+    public function test_admin_invoices_claimed_filter(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::query()->create([
+            'name' => 'Boss', 'email' => 'boss2@test.com', 'password' => 'password', 'email_verified_at' => now(),
+        ]);
+        $admin->assignRole('admin');
+
+        $claimed = $this->makeInvoice();
+        $claimed->update([
+            'gateway' => 'manual',
+            'meta' => ['manual_claim' => ['reference' => 'TXN-F', 'claimed_at' => now()->toIso8601String()]],
+        ]);
+        $unclaimed = $this->makeInvoice();
+        $unclaimed->update(['gateway' => 'manual']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.invoices.index', ['claimed' => 1]))
+            ->assertOk()
+            ->assertSee($claimed->displayNumber())
+            ->assertDontSee($unclaimed->displayNumber());
+    }
+
+    public function test_manual_pay_refuses_when_unconfigured(): void
+    {
+        Setting::set('gateway.manual.enabled', '1');
+        Setting::query()->whereIn('key', ['gateway.manual.instructions', 'gateway.manual.account_details'])->delete();
+
+        $invoice = $this->makeInvoice();
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.pay', $invoice), ['gateway' => 'manual'])
+            ->assertStatus(422);
+    }
+
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void
     {
         $invoice = $this->makeInvoice();
@@ -533,6 +684,9 @@ class GatewayFlowsTest extends TestCase
 
     public function test_manual_gateway_basics(): void
     {
+        Setting::set('gateway.manual.instructions', 'Send to 0100');
+        Setting::set('gateway.manual.account_details', 'Vodafone Cash 0100');
+
         $invoice = $this->makeInvoice();
         $gateway = new ManualGateway;
 

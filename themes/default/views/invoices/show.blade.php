@@ -28,14 +28,25 @@
         <div class="grid-2" style="margin-bottom:22px">
             <div class="card" style="border-color:rgba(255,178,36,.3)" data-reveal>
                 <div class="card-head"><h2>{{ __('Manual payment') }}</h2></div>
-                <p style="white-space:pre-line">{{ \Gateways\Manual\Gateway::instructions() }}</p>
-                <dl class="spec">
-                    <div><dt>{{ __('Send to') }}</dt><dd style="font-family:var(--sans)">{{ \Gateways\Manual\Gateway::accountDetails() }}</dd></div>
-                    @if(\Gateways\Manual\Gateway::contact())
-                        <div><dt>{{ __('Confirm via') }}</dt><dd style="font-family:var(--sans)">{{ \Gateways\Manual\Gateway::contact() }}</dd></div>
-                    @endif
-                </dl>
-                <p class="mut small" style="margin:0">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
+                @if(\Gateways\Manual\Gateway::instructions() !== '' || \Gateways\Manual\Gateway::accountDetails() !== '')
+                    <p style="white-space:pre-line">{{ \Gateways\Manual\Gateway::instructions() }}</p>
+                    <dl class="spec">
+                        <div><dt>{{ __('Send to') }}</dt><dd style="font-family:var(--sans)"><span id="manual-account" dir="ltr">{{ \Gateways\Manual\Gateway::accountDetails() }}</span></dd></div>
+                        @if(\Gateways\Manual\Gateway::contact())
+                            <div><dt>{{ __('Confirm via') }}</dt><dd style="font-family:var(--sans)">{{ \Gateways\Manual\Gateway::contact() }}</dd></div>
+                        @endif
+                        <div><dt>{{ __('Amount to send') }}</dt><dd class="mono" id="manual-amount">{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
+                        <div><dt>{{ __('Reference') }}</dt><dd class="mono" id="manual-reference">{{ $invoice->displayNumber() }}</dd></div>
+                    </dl>
+                    <div class="row-flex" style="margin-bottom:14px">
+                        <button class="btn dark sm" type="button" data-copy-target="#manual-account" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy account') }}</span></button>
+                        <button class="btn dark sm" type="button" data-copy-target="#manual-amount" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy amount') }}</span></button>
+                        <button class="btn dark sm" type="button" data-copy-target="#manual-reference" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy reference') }}</span></button>
+                    </div>
+                    <p class="mut small" style="margin:0">{{ __('Use the invoice number as your transfer reference, then submit the claim below so our team can approve your invoice right away.') }}</p>
+                @else
+                    <div class="notice warning" style="margin:0">{{ __('Payment instructions are not configured yet. Please contact support.') }}</div>
+                @endif
             </div>
             <div class="card flat" data-reveal>
                 <div class="card-head"><h2>{{ __('Status') }}</h2></div>
@@ -45,6 +56,32 @@
                 <div class="kv"><dt>{{ __('Current status') }}</dt><dd><span class="pill warn">{{ __($invoice->status) }}</span></dd></div>
                 </dl>
             </div>
+        </div>
+
+        <div class="card" style="margin-bottom:22px" data-reveal>
+            <div class="card-head"><h2>{{ __('Already paid?') }}</h2></div>
+            @if(! empty($invoice->meta['manual_claim']['claimed_at'] ?? null))
+                <div class="notice success" role="status">
+                    <span class="eico">@include('partials.icon', ['name' => 'check-circle'])</span>
+                    <div>{{ __('Claim submitted on :date', ['date' => \Illuminate\Support\Carbon::parse($invoice->meta['manual_claim']['claimed_at'])->format('Y-m-d H:i')]) }}@if(! empty($invoice->meta['manual_claim']['reference'])) · {{ $invoice->meta['manual_claim']['reference'] }}@endif</div>
+                </div>
+                <p class="mut small">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
+            @endif
+            <form method="POST" action="{{ route('invoices.manual-claim', $invoice) }}" enctype="multipart/form-data" data-submit-loading>
+                @csrf
+                <div class="grid-2">
+                    <div class="field">
+                        <label class="lbl" for="manual-claim-reference">{{ __('Transfer reference (optional)') }}</label>
+                        <input class="in" id="manual-claim-reference" type="text" name="reference" value="{{ old('reference', $invoice->meta['manual_claim']['reference'] ?? '') }}" placeholder="{{ $invoice->displayNumber() }}" maxlength="120">
+                    </div>
+                    <div class="field">
+                        <label class="lbl" for="manual-claim-proof">{{ __('Proof of transfer (optional)') }}</label>
+                        <input class="in" id="manual-claim-proof" type="file" name="proof" accept=".jpg,.jpeg,.png,.webp,.pdf">
+                        <div class="help">{{ __('Screenshot or PDF, up to 5MB.') }}@if(! empty($invoice->meta['manual_claim']['proof_name'])) {{ __('Current proof:') }} {{ $invoice->meta['manual_claim']['proof_name'] }}@endif</div>
+                    </div>
+                </div>
+                <button class="btn" type="submit">@include('partials.icon', ['name' => 'check']) {{ __('I have paid — notify the team') }}</button>
+            </form>
         </div>
     @endif
 

@@ -191,6 +191,8 @@ class HardeningFixesTest extends TestCase
     public function test_partial_wallet_payment_on_invoice_pay(): void
     {
         Setting::set('gateway.manual.enabled', '1');
+        Setting::set('gateway.manual.instructions', 'Send to 0100');
+        Setting::set('gateway.manual.account_details', 'Vodafone Cash 0100');
 
         $product = $this->makeProduct();
         $user = $this->makeUser(balance: 40);

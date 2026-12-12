@@ -95,6 +95,8 @@ class SecurityFixesTest extends TestCase
     public function test_partial_wallet_payment_is_recorded_and_refunded_on_cancel(): void
     {
         Setting::set('gateway.manual.enabled', '1');
+        Setting::set('gateway.manual.instructions', 'Send to 0100');
+        Setting::set('gateway.manual.account_details', 'Vodafone Cash 0100');
 
         $this->actingAs($this->client);
         $this->post(route('cart.add', $this->product), ['cycle' => 'monthly']);

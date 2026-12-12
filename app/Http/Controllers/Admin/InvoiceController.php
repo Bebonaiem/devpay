@@ -10,12 +10,16 @@ use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\WalletService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class InvoiceController extends Controller
 {
     public function index()
     {
         $q = trim((string) request('q', ''));
+        $gateway = trim((string) request('gateway', ''));
+        $status = trim((string) request('status', ''));
+        $claimed = request('claimed') === '1';
 
         $invoices = Invoice::query()->with('user')
             ->when($q !== '', function ($query) use ($q) {
@@ -25,6 +29,9 @@ class InvoiceController extends Controller
                     ->orWhere('type', $q)
                     ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"));
             })
+            ->when($gateway !== '', fn ($query) => $query->where('gateway', $gateway))
+            ->when(in_array($status, [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE, Invoice::STATUS_PAID, Invoice::STATUS_CANCELLED], true), fn ($query) => $query->where('status', $status))
+            ->when($claimed, fn ($query) => $query->whereNotNull('meta->manual_claim->claimed_at'))
             ->latest()->paginate(20)->withQueryString();
 
         return view('admin.invoices.index', compact('invoices'));
@@ -41,10 +48,31 @@ class InvoiceController extends Controller
     {
         abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
 
+        if (! $invoice->isPayable()) {
+            return back()->withErrors(['invoice' => __('This invoice is already settled.')]);
+        }
+
         $billing->markInvoicePaid($invoice, 'manual', 'manual-'.$invoice->id, []);
         ActivityLog::record('invoice.marked_paid', $invoice);
 
         return back()->with('status', __('Invoice marked as paid.'));
+    }
+
+    /**
+     * Download the proof-of-transfer a customer attached to a manual
+     * payment claim. Finance staff only (route group + role check).
+     */
+    public function proof(Invoice $invoice)
+    {
+        abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
+
+        $claim = $invoice->meta['manual_claim'] ?? null;
+        abort_unless($claim['proof_path'] ?? null, 404);
+
+        return Storage::disk('local')->download(
+            $claim['proof_path'],
+            $claim['proof_name'] ?? basename($claim['proof_path'])
+        );
     }
 
     public function cancel(Invoice $invoice, WalletService $wallet)

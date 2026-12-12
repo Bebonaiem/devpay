@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Invoice;
+use App\Models\User;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\NotificationService;
+use App\Services\OutgoingWebhookService;
 use App\Support\Locales;
 use ArPHP\I18N\Arabic;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -76,6 +80,64 @@ class InvoiceController extends Controller
         abort_if(! $gateway, 422, 'Gateway not available.');
 
         return redirect()->away($gateway->pay($invoice));
+    }
+
+    /**
+     * Manual payments: the customer tells us they already transferred
+     * the money (reference + optional proof screenshot). Finance staff
+     * are notified and approve from the admin panel.
+     */
+    public function claimManualPayment(Request $request, Invoice $invoice)
+    {
+        abort_unless($invoice->user_id === $request->user()->id, 403);
+        abort_unless($invoice->gateway === 'manual', 422, __('This invoice is not a manual payment.'));
+        abort_unless($invoice->isPayable(), 422, __('This invoice can no longer be paid.'));
+
+        $data = $request->validate([
+            'reference' => ['nullable', 'string', 'max:120'],
+            'proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ]);
+
+        $claim = [
+            'reference' => $data['reference'] ?? null,
+            'claimed_at' => now()->toIso8601String(),
+        ];
+
+        if ($proof = $request->file('proof')) {
+            $claim['proof_path'] = $proof->store('invoice-proofs');
+            $claim['proof_name'] = $proof->getClientOriginalName();
+        } elseif ($existing = $invoice->meta['manual_claim'] ?? null) {
+            // Re-claiming without a new file keeps the previous proof.
+            $claim['proof_path'] = $existing['proof_path'] ?? null;
+            $claim['proof_name'] = $existing['proof_name'] ?? null;
+        }
+
+        $invoice->update(['meta' => array_merge($invoice->meta ?? [], ['manual_claim' => $claim])]);
+
+        ActivityLog::record('invoice.manual_claimed', $invoice, ['reference' => $claim['reference']]);
+
+        $notifications = app(NotificationService::class);
+        // whereHas instead of the role() scope: a missing role row must
+        // never turn a customer claim into a 500.
+        $staffMembers = User::query()
+            ->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'accountant']))
+            ->get();
+
+        foreach ($staffMembers as $staff) {
+            $notifications->send('invoice.manual_claimed', $staff, [
+                'invoice' => $invoice,
+                'reference' => $claim['reference'],
+                'customer_name' => $request->user()->name,
+            ]);
+        }
+
+        app(OutgoingWebhookService::class)->dispatch('invoice.manual_claimed', [
+            'invoice_id' => $invoice->id,
+            'invoice_number' => $invoice->displayNumber(),
+            'reference' => $claim['reference'],
+        ]);
+
+        return back()->with('status', __('Payment claim submitted. Our team will review it and approve your invoice shortly.'));
     }
 
     public function pdf(Invoice $invoice)

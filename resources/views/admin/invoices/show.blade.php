@@ -24,6 +24,17 @@
     <div><dt>{{ __('Total') }}</dt><dd class="mono">{{ $invoice->total }} {{ $invoice->currency }}</dd></div>
     <div><dt>{{ __('Paid at') }}</dt><dd class="mono">{{ $invoice->paid_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
 </dl>
+@if(! empty($invoice->meta['manual_claim']['claimed_at'] ?? null))
+    <div class="card">
+        <h2>{{ __('Manual payment claim') }}</h2>
+        <dl class="def" style="margin-bottom:0">
+            <div><dt>{{ __('Claimed at') }}</dt><dd class="mono">{{ \Illuminate\Support\Carbon::parse($invoice->meta['manual_claim']['claimed_at'])->format('Y-m-d H:i') }}</dd></div>
+            <div><dt>{{ __('Transfer reference') }}</dt><dd class="mono">{{ $invoice->meta['manual_claim']['reference'] ?: '—' }}</dd></div>
+            <div><dt>{{ __('Proof of transfer') }}</dt><dd>@if(! empty($invoice->meta['manual_claim']['proof_path']))<a href="{{ route('admin.invoices.proof', $invoice) }}">{{ __('Download proof') }} ({{ $invoice->meta['manual_claim']['proof_name'] ?? 'proof' }})</a>@else — @endif</dd></div>
+            <div><dt>{{ __('Gateway') }}</dt><dd>{{ $invoice->gateway ?? '—' }}</dd></div>
+        </dl>
+    </div>
+@endif
 <div class="card flat">
     <h2>{{ __('Payments') }}</h2>
     <table>
