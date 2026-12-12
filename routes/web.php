@@ -180,6 +180,8 @@ Route::middleware('auth')->group(function () {
             $expiresAt
         );
 
-        return back()->with('api_token', explode('|', $token->plainTextToken, 2)[1] ?? $token->plainTextToken);
+        // Sanctum Bearer tokens are "{id}|{token}" — the full plain text
+        // must be shown or the copied credential cannot authenticate.
+        return back()->with('api_token', $token->plainTextToken);
     })->middleware('throttle:forms')->name('api-tokens.store');
 });

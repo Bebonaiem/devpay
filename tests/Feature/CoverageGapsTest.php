@@ -157,6 +157,26 @@ class CoverageGapsTest extends TestCase
 
     }
 
+    public function test_api_token_shown_by_ui_flow_authenticates(): void
+    {
+        $response = $this->actingAs($this->client)
+            ->post(route('api-tokens.store'), [
+                'name' => 'UI bot',
+                'abilities' => ['invoices:read'],
+                'expires' => 'never',
+            ])
+            ->assertRedirect();
+
+        $plain = session('api_token');
+        $this->assertNotEmpty($plain);
+        $this->assertStringContainsString('|', $plain);
+
+        // The exact string shown to the user must work as a Bearer token.
+        $this->withHeader('Authorization', 'Bearer '.$plain)
+            ->getJson('/api/v1/invoices')
+            ->assertOk();
+    }
+
     public function test_api_token_without_ability_is_forbidden(): void
     {
         // Separate test: Sanctum guard caches the authenticated token
