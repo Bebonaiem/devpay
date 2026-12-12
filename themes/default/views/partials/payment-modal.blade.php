@@ -116,13 +116,19 @@
         @endif
 
         @if(($pmInvoice ?? null) && (auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id))
+            @php($pmDefaultCard = auth()->user()->defaultSavedPaymentMethod())
             <form method="POST" action="{{ route('invoices.auto-renew', $pmInvoice) }}" data-submit-loading style="margin-top:10px">
                 @csrf
-                <button class="btn ghost block" type="submit">{{ __('Charge saved card') }}</button>
+                <button class="btn ghost block" type="button" data-confirm-charge
+                    data-confirm-message="{{ $pmDefaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::money((float) $pmTotal), 'card' => $pmDefaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::money((float) $pmTotal)]) }}"
+                    data-confirm-action="{{ __('Charge now') }}">{{ __('Charge saved card') }}</button>
             </form>
         @endif
     </div>
 </div>
+
+@include('partials.confirm-dialog')
+
 <script>
 (function () {
     var modal = document.getElementById('payModal');

@@ -101,8 +101,11 @@
                     <button class="btn block lg" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Choose payment method') }}</button>
                     <p class="faint tiny" style="margin:10px 0 0;text-align:center">{{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::money((float) auth()->user()->balance) }}</span></p>
                     @if(auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id)
+                        @php($defaultCard = auth()->user()->defaultSavedPaymentMethod())
                         <form method="POST" action="{{ route('invoices.auto-renew', $invoice) }}" style="margin-top:8px">@csrf
-                            <button class="btn ghost block" type="submit">{{ __('Charge saved card') }}</button>
+                            <button class="btn ghost block" type="button" data-confirm-charge
+                                data-confirm-message="{{ $defaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total), 'card' => $defaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}"
+                                data-confirm-action="{{ __('Charge now') }}">{{ __('Charge saved card') }}</button>
                         </form>
                     @endif
                     <p class="faint tiny" style="margin:10px 0 0;text-align:center">{{ __('Secure payment. We never store card details.') }}</p>
