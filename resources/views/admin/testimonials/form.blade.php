@@ -14,10 +14,10 @@
 <form method="POST" enctype="multipart/form-data" action="{{ $testimonial->exists ? route('admin.testimonials.update', $testimonial) : route('admin.testimonials.store') }}">
     @csrf @if($testimonial->exists) @method('PUT') @endif
     <div class="grid2">
-        <div><label>{{ __('Name') }}</label><input name="name" value="{{ old('name', $testimonial->name) }}" required></div>
-        <div><label>{{ __('Rating (1-5)') }}</label><input name="rating" type="number" min="1" max="5" value="{{ old('rating', $testimonial->rating ?? 5) }}"></div>
+        <div><label for="f-name">{{ __('Name') }}</label><input id="f-name" name="name" value="{{ old('name', $testimonial->name) }}" required></div>
+        <div><label for="f-rating">{{ __('Rating (1-5)') }}</label><input id="f-rating" name="rating" type="number" min="1" max="5" value="{{ old('rating', $testimonial->rating ?? 5) }}"></div>
     </div>
-    <label>{{ __('Photo') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
+    <label for="t-avatar-file">{{ __('Photo') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
     <div class="imgdrop" id="t-imgdrop">
         <input type="file" name="avatar_file" id="t-avatar-file" accept="image/*" hidden>
         <div class="imgdrop-preview" id="t-imgdrop-preview" style="width:106px;height:106px;border-radius:50%">
@@ -37,7 +37,7 @@
         <label style="margin-bottom:10px"><input type="checkbox" name="remove_avatar" value="1"> {{ __('Remove') }}</label>
     @endif
     @php($avatarUrlValue = str_starts_with((string) ($testimonial->avatar ?? ''), 'testimonials/') ? '' : ($testimonial->avatar ?? ''))
-    <div><label>{{ __('Photo URL') }}</label><input name="avatar" type="url" dir="ltr" placeholder="https://…" value="{{ old('avatar', $avatarUrlValue) }}"></div>
+    <div><label for="f-avatar-url">{{ __('Photo URL') }}</label><input id="f-avatar-url" name="avatar" type="url" dir="ltr" placeholder="https://…" value="{{ old('avatar', $avatarUrlValue) }}"></div>
     @php($transValues = [])
     @foreach(array_keys($testimonial->text ?? []) as $lc)
         @php($transValues[$lc] = ['text' => ($testimonial->text ?? [])[$lc] ?? ''])
@@ -53,7 +53,7 @@
         ],
     ])
     <div class="grid2">
-        <div><label>{{ __('Sort') }}</label><input name="sort" type="number" value="{{ old('sort', $testimonial->sort ?? 0) }}"></div>
+        <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $testimonial->sort ?? 0) }}"></div>
         <div style="display:flex;align-items:flex-end"><label><input type="checkbox" name="active" value="1" @checked(old('active', $testimonial->active ?? true))> {{ __('Active') }}</label></div>
     </div>
     <button class="btn">{{ __('Save') }}</button>

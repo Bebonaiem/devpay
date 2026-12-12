@@ -20,7 +20,7 @@
 <div>
     <div class="card">
         <h2>{{ __('Storefront') }}</h2>
-        <label>{{ __('Product image') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
+        <label for="f-image">{{ __('Product image') }} <small class="mut">({{ __('JPG, PNG or WebP up to 2MB — replacing deletes the old one') }})</small></label>
         <div class="imgdrop" id="imgdrop">
             <input type="file" name="image" id="f-image" accept="image/*" hidden>
             <div class="imgdrop-preview" id="imgdrop-preview">
@@ -54,10 +54,10 @@
         <div class="grid3">
             <div><label><input type="checkbox" name="active" value="1" @checked(old('active', $product->active ?? true))> {{ __('Active') }}</label></div>
             <div><label><input type="checkbox" name="featured" value="1" @checked(old('featured', $product->featured))> {{ __('Featured') }}</label></div>
-            <div><label>{{ __('Sort') }}</label><input name="sort" type="number" value="{{ old('sort', $product->sort ?? 0) }}"></div>
+            <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $product->sort ?? 0) }}"></div>
         </div>
-        <div><label>{{ __('Category') }}</label>
-            <select name="category_id">
+        <div><label for="f-category">{{ __('Category') }}</label>
+            <select id="f-category" name="category_id">
                 <option value="">— {{ __('None') }} —</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}" @selected((string) old('category_id', $product->category_id ?? '') === (string) $cat->id)>{{ $cat->name() }}</option>
@@ -70,15 +70,15 @@
         <h2>{{ __('Pricing') }} <small class="mut">({{ __('base currency, empty = cycle disabled') }})</small></h2>
         <div class="grid3">
             @foreach(config('devliopay.cycles') as $cycle => $days)
-                <div><label>{{ $cycle }} <span class="mut">· {{ $days }}d</span></label><input name="prices[{{ $cycle }}]" value="{{ old('prices.'.$cycle, $product->prices->firstWhere('cycle', $cycle)?->price) }}" placeholder="—"></div>
+                <div><label for="f-price-{{ $cycle }}">{{ $cycle }} <span class="mut">· {{ $days }}d</span></label><input id="f-price-{{ $cycle }}" name="prices[{{ $cycle }}]" value="{{ old('prices.'.$cycle, $product->prices->firstWhere('cycle', $cycle)?->price) }}" placeholder="—"></div>
             @endforeach
         </div>
-        <label>{{ __('Setup fee (charged once)') }}</label><input name="setup_fee" value="{{ old('setup_fee', $product->setup_fee) }}">
+        <label for="f-setup-fee">{{ __('Setup fee (charged once)') }}</label><input id="f-setup-fee" name="setup_fee" value="{{ old('setup_fee', $product->setup_fee) }}">
     </div>
 
     <div class="card">
         <h2>{{ __('Provisioning') }}</h2>
-        <label>{{ __('Server type') }}</label>
+        <label for="server_type">{{ __('Server type') }}</label>
         <select name="server_type" id="server_type">
             <option value="none">{{ __('None (no provisioning)') }}</option>
             @foreach($serverTypes as $st)
@@ -90,7 +90,7 @@
             @php($saved = old('settings', $product->settings ?? []))
             <div class="grid2">
                 <div>
-                    <label>{{ __('Nest') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <label for="f-nest">{{ __('Nest') }} <span class="mut">({{ __('from panel') }})</span></label>
                     <select name="settings[nest_id]" id="f-nest">
                         <option value="">— {{ __('Select') }} —</option>
                         @foreach(($panelOptions['nests'] ?? []) as $nest)
@@ -99,7 +99,7 @@
                     </select>
                 </div>
                 <div>
-                    <label>{{ __('Egg') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <label for="f-egg">{{ __('Egg') }} <span class="mut">({{ __('from panel') }})</span></label>
                     <select name="settings[egg_id]" id="f-egg" data-saved="{{ $saved['egg_id'] ?? '' }}">
                         <option value="">— {{ __('Select nest first') }} —</option>
                         @foreach(($panelOptions['eggs'] ?? []) as $egg)
@@ -108,7 +108,7 @@
                     </select>
                 </div>
                 <div>
-                    <label>{{ __('Node') }} <span class="mut">({{ __('from panel') }})</span></label>
+                    <label for="f-node">{{ __('Node') }} <span class="mut">({{ __('from panel') }})</span></label>
                     <select name="settings[node_id]" id="f-node">
                         <option value="">— {{ __('Select') }} —</option>
                         @foreach(($panelOptions['nodes'] ?? []) as $node)
@@ -117,7 +117,7 @@
                     </select>
                 </div>
                 <div>
-                    <label>{{ __('Allocation') }} <span class="mut">({{ __('free IP:port on the node') }})</span></label>
+                    <label for="f-allocation">{{ __('Allocation') }} <span class="mut">({{ __('free IP:port on the node') }})</span></label>
                     <select name="settings[allocation_id]" id="f-allocation" data-saved="{{ $saved['allocation_id'] ?? '' }}">
                         <option value="">— {{ __('Select node first') }} —</option>
                         @if(! empty($saved['allocation_id']))
@@ -127,28 +127,28 @@
                 </div>
             </div>
             <div class="grid3">
-                <div><label>{{ __('Memory MB') }}</label><input name="settings[memory]" value="{{ old('settings.memory', $product->settings['memory'] ?? 1024) }}"></div>
-                <div><label>{{ __('Swap MB') }}</label><input name="settings[swap]" value="{{ old('settings.swap', $product->settings['swap'] ?? 0) }}"></div>
-                <div><label>{{ __('Disk MB') }}</label><input name="settings[disk]" value="{{ old('settings.disk', $product->settings['disk'] ?? 5120) }}"></div>
-                <div><label>{{ __('CPU %') }}</label><input name="settings[cpu]" value="{{ old('settings.cpu', $product->settings['cpu'] ?? 100) }}"></div>
-                <div><label>{{ __('IO') }}</label><input name="settings[io]" value="{{ old('settings.io', $product->settings['io'] ?? 500) }}"></div>
-                <div><label>{{ __('Databases') }}</label><input name="settings[databases]" value="{{ old('settings.databases', $product->settings['databases'] ?? 0) }}"></div>
-                <div><label>{{ __('Backups') }}</label><input name="settings[backups]" value="{{ old('settings.backups', $product->settings['backups'] ?? 0) }}"></div>
-                <div><label>{{ __('Extra ports') }}</label><input name="settings[allocations]" value="{{ old('settings.allocations', $product->settings['allocations'] ?? 0) }}"></div>
+                <div><label for="f-memory">{{ __('Memory MB') }}</label><input id="f-memory" name="settings[memory]" value="{{ old('settings.memory', $product->settings['memory'] ?? 1024) }}"></div>
+                <div><label for="f-swap">{{ __('Swap MB') }}</label><input id="f-swap" name="settings[swap]" value="{{ old('settings.swap', $product->settings['swap'] ?? 0) }}"></div>
+                <div><label for="f-disk">{{ __('Disk MB') }}</label><input id="f-disk" name="settings[disk]" value="{{ old('settings.disk', $product->settings['disk'] ?? 5120) }}"></div>
+                <div><label for="f-cpu">{{ __('CPU %') }}</label><input id="f-cpu" name="settings[cpu]" value="{{ old('settings.cpu', $product->settings['cpu'] ?? 100) }}"></div>
+                <div><label for="f-io">{{ __('IO') }}</label><input id="f-io" name="settings[io]" value="{{ old('settings.io', $product->settings['io'] ?? 500) }}"></div>
+                <div><label for="f-databases">{{ __('Databases') }}</label><input id="f-databases" name="settings[databases]" value="{{ old('settings.databases', $product->settings['databases'] ?? 0) }}"></div>
+                <div><label for="f-backups">{{ __('Backups') }}</label><input id="f-backups" name="settings[backups]" value="{{ old('settings.backups', $product->settings['backups'] ?? 0) }}"></div>
+                <div><label for="f-extra-ports">{{ __('Extra ports') }}</label><input id="f-extra-ports" name="settings[allocations]" value="{{ old('settings.allocations', $product->settings['allocations'] ?? 0) }}"></div>
             </div>
-            <label>{{ __('Docker image (override)') }}</label><input name="settings[docker_image]" value="{{ old('settings.docker_image', $product->settings['docker_image'] ?? '') }}">
-            <label>{{ __('Startup (override)') }}</label><input name="settings[startup]" value="{{ old('settings.startup', $product->settings['startup'] ?? '') }}">
+            <label for="f-docker-image">{{ __('Docker image (override)') }}</label><input id="f-docker-image" name="settings[docker_image]" value="{{ old('settings.docker_image', $product->settings['docker_image'] ?? '') }}">
+            <label for="f-startup">{{ __('Startup (override)') }}</label><input id="f-startup" name="settings[startup]" value="{{ old('settings.startup', $product->settings['startup'] ?? '') }}">
         </div>
     </div>
 
     <button class="btn" type="submit" style="padding:12px 34px">{{ __('Save product') }}</button>
 </div>
 <aside class="help">
-    <h4>{{ __('Live panel dropdowns') }}</h4>
+    <h3>{{ __('Live panel dropdowns') }}</h3>
     <p>{{ __('Nest, egg, node and allocation all come from your Pterodactyl panel as dropdowns. Picking an egg auto-fills docker image + startup. Picking a node lists its free allocations.') }}</p>
-    <h4>{{ __('Upgrades') }}</h4>
+    <h3>{{ __('Upgrades') }}</h3>
     <p>{{ __('Plans sharing a server_type become upgrade targets; customers pay only the prorated difference.') }}</p>
-    <h4>{{ __('Cycles') }}</h4>
+    <h3>{{ __('Cycles') }}</h3>
     <p>{{ __('Leave a cycle empty to disable it for this plan. Setup fee applies to first orders only.') }}</p>
 </aside>
 </div>

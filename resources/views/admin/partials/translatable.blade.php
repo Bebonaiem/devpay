@@ -21,11 +21,11 @@
                 </h2>
                 @foreach($fields as $field)
                     @if(($field['type'] ?? 'text') === 'textarea')
-                        <label>{{ $field['label'] }}@if(!empty($field['required']) && $code === $default) * @endif</label>
-                        <textarea name="{{ $name }}[{{ $code }}][{{ $field['key'] }}]" rows="2" @if(!empty($field['required']) && $code === $default) required @endif>{{ old("{$name}.{$code}.{$field['key']}", $values[$code][$field['key']] ?? '') }}</textarea>
+                        <label for="f-{{ $name }}-{{ $code }}-{{ $field['key'] }}">{{ $field['label'] }}@if(!empty($field['required']) && $code === $default) * @endif</label>
+                        <textarea id="f-{{ $name }}-{{ $code }}-{{ $field['key'] }}" name="{{ $name }}[{{ $code }}][{{ $field['key'] }}]" rows="2" @if(!empty($field['required']) && $code === $default) required @endif>{{ old("{$name}.{$code}.{$field['key']}", $values[$code][$field['key']] ?? '') }}</textarea>
                     @else
-                        <label>{{ $field['label'] }}@if(!empty($field['required']) && $code === $default) * @endif</label>
-                        <input name="{{ $name }}[{{ $code }}][{{ $field['key'] }}]" value="{{ old("{$name}.{$code}.{$field['key']}", $values[$code][$field['key']] ?? '') }}" @if(!empty($field['required']) && $code === $default) required @endif>
+                        <label for="f-{{ $name }}-{{ $code }}-{{ $field['key'] }}">{{ $field['label'] }}@if(!empty($field['required']) && $code === $default) * @endif</label>
+                        <input id="f-{{ $name }}-{{ $code }}-{{ $field['key'] }}" name="{{ $name }}[{{ $code }}][{{ $field['key'] }}]" value="{{ old("{$name}.{$code}.{$field['key']}", $values[$code][$field['key']] ?? '') }}" @if(!empty($field['required']) && $code === $default) required @endif>
                     @endif
                 @endforeach
             </div>
@@ -35,8 +35,8 @@
     <div class="card trans-add-row" style="background:var(--bg1);border-style:dashed">
         <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
             <div style="flex:1;min-width:200px">
-                <label>{{ __('Add another language') }}</label>
-                <select class="trans-add-select" style="margin:0">
+                <label for="trans-add-{{ $name }}">{{ __('Add another language') }}</label>
+                <select id="trans-add-{{ $name }}" class="trans-add-select" style="margin:0">
                     @foreach($locales as $code => $meta)
                         @if($code !== $default)
                             <option value="{{ $code }}" data-kind="shown">{{ $meta['name'] }} ({{ $code }})</option>
@@ -59,11 +59,11 @@
             </h2>
             @foreach($fields as $field)
                 @if(($field['type'] ?? 'text') === 'textarea')
-                    <label>{{ $field['label'] }}</label>
-                    <textarea name="{{ $name }}[__CODE__][{{ $field['key'] }}]" rows="2"></textarea>
+                    <label for="f-{{ $name }}-__CODE__-{{ $field['key'] }}">{{ $field['label'] }}</label>
+                    <textarea id="f-{{ $name }}-__CODE__-{{ $field['key'] }}" name="{{ $name }}[__CODE__][{{ $field['key'] }}]" rows="2"></textarea>
                 @else
-                    <label>{{ $field['label'] }}</label>
-                    <input name="{{ $name }}[__CODE__][{{ $field['key'] }}]" value="">
+                    <label for="f-{{ $name }}-__CODE__-{{ $field['key'] }}">{{ $field['label'] }}</label>
+                    <input id="f-{{ $name }}-__CODE__-{{ $field['key'] }}" name="{{ $name }}[__CODE__][{{ $field['key'] }}]" value="">
                 @endif
             @endforeach
         </div>
@@ -90,7 +90,7 @@
                         .some(function (el) { return el.value.trim() !== ''; });
                     if (hasValues && !confirm('{{ __('Remove this language and its content?') }}')) return;
                     var code = card.dataset.locale;
-                    var label = card.querySelector('h3').childNodes[0].textContent.trim() || code;
+                    var label = card.querySelector('h2').childNodes[0].textContent.trim() || code;
                     card.remove();
                     if (addSel) {
                         var opt = document.createElement('option');

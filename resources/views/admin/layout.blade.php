@@ -230,7 +230,7 @@
         /* ---------- forms ---------- */
         .split { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; align-items: start; }
         .help { background: rgba(255,255,255,.02); border: 1px dashed var(--line2); border-radius: var(--r); padding: 17px 19px; font-size: .84rem; color: var(--mut); position: sticky; top: 76px; }
-        .help h4 { margin: 0 0 9px; color: var(--txt); font-size: .86rem; }
+        .help h3 { margin: 0 0 9px; color: var(--txt); font-size: .86rem; }
         .help code { display: block; margin: 7px 0; word-break: break-all; }
         .actionbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; }
         .empty { text-align: center; padding: 48px 22px; color: var(--dim); }

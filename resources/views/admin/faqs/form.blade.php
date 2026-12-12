@@ -29,7 +29,7 @@
         ],
     ])
     <div class="grid2">
-        <div><label>{{ __('Sort') }}</label><input name="sort" type="number" value="{{ old('sort', $faq->sort ?? 0) }}"></div>
+        <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $faq->sort ?? 0) }}"></div>
         <div style="display:flex;align-items:flex-end"><label><input type="checkbox" name="active" value="1" @checked(old('active', $faq->active ?? true))> {{ __('Active') }}</label></div>
     </div>
     <button class="btn">{{ __('Save') }}</button>

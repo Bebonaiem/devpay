@@ -32,7 +32,7 @@
         <h2>{{ __('Role') }}</h2>
         <form class="inline" method="POST" action="{{ route('admin.users.role', $user) }}">@csrf
             <div style="display:flex;gap:8px">
-                <select name="role" style="margin:0">
+                <select name="role" style="margin:0" aria-label="{{ __('Role') }}">
                     @foreach(['client', 'support', 'accountant', 'admin'] as $r)<option @selected($user->hasRole($r))>{{ $r }}</option>@endforeach
                 </select>
                 <button class="btn secondary">{{ __('Set') }}</button>

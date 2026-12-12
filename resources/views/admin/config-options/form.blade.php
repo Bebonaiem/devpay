@@ -30,16 +30,16 @@
         ],
     ])
     <div class="grid3">
-        <div><label>{{ __('Type') }}</label>
+        <div><label for="opt-type">{{ __('Type') }}</label>
             <select name="type" id="opt-type">
                 @foreach(['select' => __('Dropdown'), 'number' => __('Quantity'), 'checkbox' => __('Checkbox')] as $v => $label)
                     <option value="{{ $v }}" @selected(old('type', $option->type ?? 'select') === $v)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <div><label>{{ __('Sort') }}</label><input name="sort" type="number" min="0" value="{{ old('sort', $option->sort ?? 0) }}"></div>
-        <div><label>{{ __('Products') }}</label>
-            <select name="product_ids[]" multiple size="5">
+        <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" min="0" value="{{ old('sort', $option->sort ?? 0) }}"></div>
+        <div><label for="opt-products">{{ __('Products') }}</label>
+            <select id="opt-products" name="product_ids[]" multiple size="5">
                 @foreach($products as $p)
                     <option value="{{ $p->id }}" @selected(in_array((string) $p->id, old('product_ids', $attachedIds ?? []), true))>#{{ $p->id }} — {{ $p->name() }}</option>
                 @endforeach
@@ -52,11 +52,11 @@
             @php $rows = old('choices', $option->type === 'select' ? ($option->values ?? []) : [['key' => '', 'label' => '', 'price' => '', 'setup' => '']]); @endphp
             @foreach($rows as $i => $row)
                 <div class="grid3 choice-row" style="margin-bottom:8px">
-                    <input name="choices[{{ $i }}][key]" placeholder="{{ __('key') }}" value="{{ $row['key'] ?? '' }}">
-                    <input name="choices[{{ $i }}][label]" placeholder="{{ __('Label') }}" value="{{ $row['label'] ?? '' }}">
+                    <input name="choices[{{ $i }}][key]" placeholder="{{ __('key') }}" value="{{ $row['key'] ?? '' }}" aria-label="{{ __('key') }} {{ $i + 1 }}">
+                    <input name="choices[{{ $i }}][label]" placeholder="{{ __('Label') }}" value="{{ $row['label'] ?? '' }}" aria-label="{{ __('Label') }} {{ $i + 1 }}">
                     <div style="display:flex;gap:6px">
-                        <input name="choices[{{ $i }}][price]" type="number" step="0.01" min="0" placeholder="{{ __('Price') }}" value="{{ $row['price'] ?? '' }}">
-                        <input name="choices[{{ $i }}][setup]" type="number" step="0.01" min="0" placeholder="{{ __('Setup') }}" value="{{ $row['setup'] ?? '' }}">
+                        <input name="choices[{{ $i }}][price]" type="number" step="0.01" min="0" placeholder="{{ __('Price') }}" value="{{ $row['price'] ?? '' }}" aria-label="{{ __('Price') }} {{ $i + 1 }}">
+                        <input name="choices[{{ $i }}][setup]" type="number" step="0.01" min="0" placeholder="{{ __('Setup') }}" value="{{ $row['setup'] ?? '' }}" aria-label="{{ __('Setup') }} {{ $i + 1 }}">
                     </div>
                 </div>
             @endforeach
@@ -66,17 +66,17 @@
     <div id="vals-number" hidden>
         <h2>{{ __('Per-unit pricing') }}</h2>
         <div class="grid3">
-            <div><label>{{ __('Min') }}</label><input name="num_min" type="number" min="0" value="{{ old('num_min', $option->values['min'] ?? 0) }}"></div>
-            <div><label>{{ __('Max (0 = unlimited)') }}</label><input name="num_max" type="number" min="0" value="{{ old('num_max', $option->values['max'] ?? 0) }}"></div>
-            <div><label>{{ __('Price per unit') }}</label><input name="num_price" type="number" step="0.01" min="0" value="{{ old('num_price', $option->values['price_per_unit'] ?? 0) }}"></div>
-            <div><label>{{ __('Setup per unit') }}</label><input name="num_setup" type="number" step="0.01" min="0" value="{{ old('num_setup', $option->values['setup_per_unit'] ?? 0) }}"></div>
+            <div><label for="f-num-min">{{ __('Min') }}</label><input id="f-num-min" name="num_min" type="number" min="0" value="{{ old('num_min', $option->values['min'] ?? 0) }}"></div>
+            <div><label for="f-num-max">{{ __('Max (0 = unlimited)') }}</label><input id="f-num-max" name="num_max" type="number" min="0" value="{{ old('num_max', $option->values['max'] ?? 0) }}"></div>
+            <div><label for="f-num-price">{{ __('Price per unit') }}</label><input id="f-num-price" name="num_price" type="number" step="0.01" min="0" value="{{ old('num_price', $option->values['price_per_unit'] ?? 0) }}"></div>
+            <div><label for="f-num-setup">{{ __('Setup per unit') }}</label><input id="f-num-setup" name="num_setup" type="number" step="0.01" min="0" value="{{ old('num_setup', $option->values['setup_per_unit'] ?? 0) }}"></div>
         </div>
     </div>
     <div id="vals-checkbox" hidden>
         <h2>{{ __('Flat price when checked') }}</h2>
         <div class="grid2">
-            <div><label>{{ __('Price') }}</label><input name="check_price" type="number" step="0.01" min="0" value="{{ old('check_price', $option->values['price'] ?? 0) }}"></div>
-            <div><label>{{ __('Setup') }}</label><input name="check_setup" type="number" step="0.01" min="0" value="{{ old('check_setup', $option->values['setup'] ?? 0) }}"></div>
+            <div><label for="f-check-price">{{ __('Price') }}</label><input id="f-check-price" name="check_price" type="number" step="0.01" min="0" value="{{ old('check_price', $option->values['price'] ?? 0) }}"></div>
+            <div><label for="f-check-setup">{{ __('Setup') }}</label><input id="f-check-setup" name="check_setup" type="number" step="0.01" min="0" value="{{ old('check_setup', $option->values['setup'] ?? 0) }}"></div>
         </div>
     </div>
     <label><input type="checkbox" name="required" value="1" @checked(old('required', $option->required ?? false))> {{ __('Required') }}</label>
@@ -99,7 +99,7 @@
         var row = document.createElement('div');
         row.className = 'grid3 choice-row';
         row.style.marginBottom = '8px';
-        row.innerHTML = '<input name="choices[' + idx + '][key]" placeholder="{{ __('key') }}"><input name="choices[' + idx + '][label]" placeholder="{{ __('Label') }}"><div style="display:flex;gap:6px"><input name="choices[' + idx + '][price]" type="number" step="0.01" min="0" placeholder="{{ __('Price') }}"><input name="choices[' + idx + '][setup]" type="number" step="0.01" min="0" placeholder="{{ __('Setup') }}"></div>';
+        row.innerHTML = '<input name="choices[' + idx + '][key]" placeholder="{{ __('key') }}" aria-label="{{ __('key') }} ' + (idx + 1) + '"><input name="choices[' + idx + '][label]" placeholder="{{ __('Label') }}" aria-label="{{ __('Label') }} ' + (idx + 1) + '"><div style="display:flex;gap:6px"><input name="choices[' + idx + '][price]" type="number" step="0.01" min="0" placeholder="{{ __('Price') }}" aria-label="{{ __('Price') }} ' + (idx + 1) + '"><input name="choices[' + idx + '][setup]" type="number" step="0.01" min="0" placeholder="{{ __('Setup') }}" aria-label="{{ __('Setup') }} ' + (idx + 1) + '"></div>';
         document.getElementById('choice-rows').appendChild(row);
         idx++;
     });
