@@ -197,6 +197,11 @@
             p.hidden = p.dataset.tabPanel !== name;
         });
         try { sessionStorage.setItem(KEY, name); } catch (e) {}
+        try {
+            var url = new URL(window.location.href);
+            url.searchParams.set('tab', name);
+            window.history.replaceState(null, '', url.toString());
+        } catch (e) {}
     }
 
     tabs.forEach(function (btn, i) {
@@ -206,6 +211,11 @@
             var next = (i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
             activate(tabs[next].dataset.setTab, true);
         });
+    });
+
+    window.addEventListener('popstate', function () {
+        var fromUrl = new URLSearchParams(window.location.search).get('tab');
+        activate(tabs.some(function (b) { return b.dataset.setTab === fromUrl; }) ? fromUrl : 'general', false);
     });
 
     var initial = new URLSearchParams(window.location.search).get('tab');
