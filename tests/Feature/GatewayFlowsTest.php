@@ -433,6 +433,7 @@ class GatewayFlowsTest extends TestCase
         $this->actingAs($this->client)
             ->get(route('wallet.cards'))
             ->assertOk()
+            ->assertSee('card-brand', false)
             ->assertDontSee('pm_legacy', false);
 
         $this->assertDatabaseHas('saved_payment_methods', [

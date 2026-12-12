@@ -35,7 +35,7 @@
                     <div class="list-row" style="padding:11px 0">
                         <div class="lr-main">
                             <div class="lr-title" style="font-size:.9rem">
-                                @include('partials.icon', ['name' => 'card']) {{ $card->brandLabel() }}
+                                @include('partials.card-brand', ['brand' => $card->brand]) {{ $card->brandLabel() }}
                                 @if($card->is_default)
                                     <span class="pill ok">{{ __('default') }}</span>
                                 @endif

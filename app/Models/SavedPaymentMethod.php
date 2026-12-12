@@ -48,7 +48,18 @@ class SavedPaymentMethod extends Model
      */
     public function brandLabel(): string
     {
-        $brand = $this->brand ? Str::title((string) $this->brand) : __('Card');
+        $names = [
+            'visa' => 'Visa',
+            'mastercard' => 'Mastercard',
+            'amex' => 'Amex',
+            'discover' => 'Discover',
+            'diners' => 'Diners Club',
+            'jcb' => 'JCB',
+            'unionpay' => 'UnionPay',
+        ];
+
+        $key = strtolower(trim((string) $this->brand));
+        $brand = $names[$key] ?? ($this->brand ? Str::title((string) $this->brand) : __('Card'));
 
         return $brand.($this->last4 ? ' •••• '.$this->last4 : '');
     }
