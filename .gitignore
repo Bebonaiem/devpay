@@ -28,6 +28,7 @@ Thumbs.db
 
 # added by opencode repo fix
 .env.*
+!.env.example
 *.key
 *.pem
 *.p12
