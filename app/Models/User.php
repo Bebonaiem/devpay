@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -61,6 +62,36 @@ class User extends Authenticatable
             'password' => 'hashed',
             'balance' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Legacy and seeded users may carry only the combined `name`.
+     * Derive the parts for display/prefill until the profile is saved
+     * with explicit values; a stored part always wins.
+     */
+    public function getFirstNameAttribute(?string $value): ?string
+    {
+        if ($value !== null && $value !== '') {
+            return $value;
+        }
+
+        $name = trim((string) ($this->attributes['name'] ?? ''));
+
+        return $name === '' ? $value : Str::before($name, ' ');
+    }
+
+    public function getLastNameAttribute(?string $value): ?string
+    {
+        if ($value !== null && $value !== '') {
+            return $value;
+        }
+
+        $name = trim((string) ($this->attributes['name'] ?? ''));
+        $rest = Str::after($name, ' ');
+
+        // Single-word names (e.g. the seeded admin) prefill with the
+        // word itself so the required profile field is completable.
+        return $name === '' ? $value : ($rest === $name ? Str::before($name, ' ') : $rest);
     }
 
     public function hasTwoFactor(): bool

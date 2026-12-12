@@ -439,6 +439,34 @@ class CoverageGapsTest extends TestCase
         $this->assertTrue($fresh->suspended_at->gt(now()->subDay()), 'suspended_at should be refreshed so the grace clock restarts');
     }
 
+    public function test_user_name_parts_fall_back_to_combined_name(): void
+    {
+        // Legacy/seeded users carry only `name`; the accessors derive
+        // the parts so the profile form prefills instead of showing
+        // empty required fields.
+        $legacy = new User(['name' => 'Mary Jane Watson']);
+        $this->assertSame('Mary', $legacy->first_name);
+        $this->assertSame('Jane Watson', $legacy->last_name);
+
+        $single = new User(['name' => 'Admin']);
+        $this->assertSame('Admin', $single->first_name);
+        $this->assertSame('Admin', $single->last_name);
+
+        // Stored parts always win over the derivation.
+        $explicit = new User([
+            'name' => 'Mary Jane Watson', 'first_name' => 'MJ', 'last_name' => 'Parker',
+        ]);
+        $this->assertSame('MJ', $explicit->first_name);
+        $this->assertSame('Parker', $explicit->last_name);
+
+        $legacy->forceFill(['email' => 'legacy@test.com', 'password' => 'legacy-pass-123'])->save();
+
+        $this->actingAs($legacy)
+            ->get(route('profile.index'))
+            ->assertOk()
+            ->assertSee('Mary', false);
+    }
+
     public function test_theme_assets_get_cache_headers(): void
     {
         $versioned = $this->get(route('theme.asset', ['slug' => 'default', 'path' => 'css/app.css', 'v' => 123]))
