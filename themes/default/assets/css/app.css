@@ -1818,3 +1818,35 @@ footer.site { background: linear-gradient(180deg, transparent, rgba(255, 255, 25
 @media (prefers-reduced-motion: reduce) {
   .cf-panel { animation: none; }
 }
+
+/* ===== layer: cumulative file picker chips ===== */
+.file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.file-chips:empty { display: none; }
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 0.82rem;
+}
+.file-chip-name { font-weight: 600; word-break: break-all; }
+.file-chip-size { color: var(--dim); font-size: 0.72rem; }
+.file-chip-x {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--txt);
+  cursor: pointer;
+  font-size: 0.8rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.file-chip-x:hover { background: rgba(240, 68, 82, 0.18); border-color: rgba(240, 68, 82, 0.5); color: #ff9aa2; }

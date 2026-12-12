@@ -179,5 +179,67 @@
             bar.classList.toggle('show', !es[0].isIntersecting);
         }).observe(sentinel);
     });
+
+    /* ------------------------------------------- cumulative file picker -- */
+    /* Native file inputs replace the selection on every pick; this keeps an
+       accumulator instead, so files can be added one by one and removed
+       individually (chips with an ×) before submitting. */
+    document.querySelectorAll('input.multi-file[type="file"]').forEach(function (input) {
+        var wrap = input.closest('.field') || input.parentElement;
+        var chipsBox = wrap ? wrap.querySelector('[data-file-chips]') : null;
+        if (!chipsBox) return;
+        var errBox = wrap ? wrap.querySelector('[data-file-error]') : null;
+        var max = parseInt(input.dataset.maxFiles || '3', 10);
+        var removeLabel = chipsBox.dataset.removeLabel || 'Remove';
+        var files = [];
+
+        function render() {
+            chipsBox.innerHTML = '';
+            files.forEach(function (f, i) {
+                var chip = document.createElement('span');
+                chip.className = 'file-chip';
+                var name = document.createElement('span');
+                name.className = 'file-chip-name';
+                name.textContent = f.name;
+                var size = document.createElement('span');
+                size.className = 'file-chip-size';
+                size.textContent = '(' + Math.max(1, Math.round(f.size / 1024)) + ' KB)';
+                var x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'file-chip-x';
+                x.setAttribute('aria-label', removeLabel + ' ' + f.name);
+                x.textContent = '×';
+                x.addEventListener('click', function () {
+                    files.splice(i, 1);
+                    if (errBox) errBox.hidden = true;
+                    render();
+                });
+                chip.appendChild(name);
+                chip.appendChild(size);
+                chip.appendChild(x);
+                chipsBox.appendChild(chip);
+            });
+            var dt = new DataTransfer();
+            files.forEach(function (f) { dt.items.add(f); });
+            input.files = dt.files;
+        }
+
+        input.addEventListener('change', function () {
+            var incoming = Array.prototype.slice.call(input.files || []);
+            var rejected = false;
+            incoming.forEach(function (f) {
+                if (files.some(function (x) { return x.name === f.name && x.size === f.size; })) return;
+                if (files.length >= max) { rejected = true; return; }
+                files.push(f);
+            });
+            if (errBox) {
+                errBox.hidden = !rejected;
+                if (rejected) errBox.textContent = input.dataset.maxMessage || '';
+            }
+            render();
+        });
+
+        render();
+    });
 })();
 </script>

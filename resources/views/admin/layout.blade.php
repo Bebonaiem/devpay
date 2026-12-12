@@ -450,6 +450,23 @@
         .cf-head h2 { margin: 0; font-size: 1.05rem; }
         .cf-msg { color: var(--mut); margin: 0 0 20px; line-height: 1.55; }
         .cf-actions { display: flex; justify-content: flex-end; gap: 10px; }
+        .file-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .file-chips:empty { display: none; }
+        .file-chip {
+          display: inline-flex; align-items: center; gap: 7px;
+          padding: 6px 8px 6px 12px; border-radius: 999px;
+          border: 1px solid var(--line2); background: rgba(255,255,255,.05);
+          font-size: .82rem;
+        }
+        .file-chip-name { font-weight: 600; word-break: break-all; }
+        .file-chip-size { color: var(--dim); font-size: .72rem; }
+        .file-chip-x {
+          width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+          border: 1px solid var(--line2); background: rgba(255,255,255,.06);
+          color: var(--txt); cursor: pointer; font-size: .8rem; line-height: 1;
+          display: grid; place-items: center; padding: 0;
+        }
+        .file-chip-x:hover { background: rgba(240,86,98,.18); border-color: rgba(240,86,98,.5); color: #ff9aa2; }
 
         /* ===== redesign: ops console refresh ===== */
         :root {
@@ -691,6 +708,67 @@
             try { sessionStorage.setItem(KEY, String(side.scrollTop)); } catch (e) {}
         });
     }
+})();
+</script>
+<script>
+(function () {
+    document.querySelectorAll('input.multi-file[type="file"]').forEach(function (input) {
+        var wrap = input.closest('div') || input.parentElement;
+        var chipsBox = wrap ? wrap.querySelector('[data-file-chips]') : null;
+        if (!chipsBox) return;
+        var errBox = wrap ? wrap.querySelector('[data-file-error]') : null;
+        var max = parseInt(input.dataset.maxFiles || '3', 10);
+        var removeLabel = chipsBox.dataset.removeLabel || 'Remove';
+        var files = [];
+
+        function render() {
+            chipsBox.innerHTML = '';
+            files.forEach(function (f, i) {
+                var chip = document.createElement('span');
+                chip.className = 'file-chip';
+                var name = document.createElement('span');
+                name.className = 'file-chip-name';
+                name.textContent = f.name;
+                var size = document.createElement('span');
+                size.className = 'file-chip-size';
+                size.textContent = '(' + Math.max(1, Math.round(f.size / 1024)) + ' KB)';
+                var x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'file-chip-x';
+                x.setAttribute('aria-label', removeLabel + ' ' + f.name);
+                x.textContent = '×';
+                x.addEventListener('click', function () {
+                    files.splice(i, 1);
+                    if (errBox) errBox.hidden = true;
+                    render();
+                });
+                chip.appendChild(name);
+                chip.appendChild(size);
+                chip.appendChild(x);
+                chipsBox.appendChild(chip);
+            });
+            var dt = new DataTransfer();
+            files.forEach(function (f) { dt.items.add(f); });
+            input.files = dt.files;
+        }
+
+        input.addEventListener('change', function () {
+            var incoming = Array.prototype.slice.call(input.files || []);
+            var rejected = false;
+            incoming.forEach(function (f) {
+                if (files.some(function (x) { return x.name === f.name && x.size === f.size; })) return;
+                if (files.length >= max) { rejected = true; return; }
+                files.push(f);
+            });
+            if (errBox) {
+                errBox.hidden = !rejected;
+                if (rejected) errBox.textContent = input.dataset.maxMessage || '';
+            }
+            render();
+        });
+
+        render();
+    });
 })();
 </script>
 @include('admin.partials.confirm-dialog')

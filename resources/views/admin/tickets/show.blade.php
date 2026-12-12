@@ -67,7 +67,9 @@
             <textarea name="message" rows="4" required placeholder="{{ __('Write the reply the customer will get by email too…') }}"></textarea>
             <div style="margin:10px 0">
                 <label style="font-size:.85rem;color:var(--mut)">{{ __('Attachments') }} <small>({{ __('Optional, max 3 files') }})</small></label>
-                <input type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" style="display:block;margin-top:4px">
+                <input id="admin-attachments" class="multi-file" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" style="display:block;margin-top:4px" data-max-files="3" data-max-message="{{ __('You can attach up to 3 files.') }}">
+                <div class="file-chips" data-file-chips data-remove-label="{{ __('Remove') }}"></div>
+                <p data-file-error style="color:var(--bad);font-size:.82rem;margin:6px 0 0" hidden></p>
             </div>
             <button class="btn">{{ __('Reply') }}</button>
         </form>

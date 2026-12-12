@@ -69,7 +69,9 @@
 
                 <div class="field">
                     <label class="lbl" for="attachments">{{ __('Attachments') }} <span class="faint tiny">({{ __('Max 3 files, 5MB each: png, jpg, webp, pdf, txt, log') }})</span></label>
-                    <input class="in" id="attachments" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log">
+                    <input class="in multi-file" id="attachments" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" data-max-files="3" data-max-message="{{ __('You can attach up to 3 files.') }}">
+                    <div class="file-chips" data-file-chips data-remove-label="{{ __('Remove') }}"></div>
+                    <p class="help" data-file-error style="color:var(--bad)" hidden></p>
                 </div>
 
                 <button class="btn lg" type="submit">{{ __('Submit Ticket') }}</button>

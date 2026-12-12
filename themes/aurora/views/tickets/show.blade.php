@@ -75,7 +75,9 @@
                 <div class="row-flex" style="justify-content:space-between">
                     <div class="field" style="margin:0">
                         <label class="lbl" for="reply-attachments">{{ __('Attachments') }} <span class="faint tiny">({{ __('Max 3 files, 5MB each') }})</span></label>
-                        <input class="in" id="reply-attachments" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log">
+                        <input class="in multi-file" id="reply-attachments" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" data-max-files="3" data-max-message="{{ __('You can attach up to 3 files.') }}">
+                        <div class="file-chips" data-file-chips data-remove-label="{{ __('Remove') }}"></div>
+                        <p class="help" data-file-error style="color:var(--bad)" hidden></p>
                     </div>
                     <button class="btn" type="submit" style="margin-top:18px">{{ __('Send Reply') }}</button>
                 </div>
