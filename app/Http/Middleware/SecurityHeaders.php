@@ -28,8 +28,10 @@ class SecurityHeaders
         }
 
         // PHP adds X-Powered-By by default; it only advertises the
-        // runtime version to fingerprinting.
-        if (function_exists('header_remove')) {
+        // runtime version to fingerprinting. header_remove() warns
+        // (converted to an exception) once output has started, e.g.
+        // when the kernel handles multiple requests in CLI/tests.
+        if (! headers_sent() && function_exists('header_remove')) {
             header_remove('X-Powered-By');
         }
 

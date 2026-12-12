@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\SecurityHeaders;
 use App\Models\Coupon;
 use App\Models\Currency;
 use App\Models\Invoice;
@@ -14,6 +15,8 @@ use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\ProvisioningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
@@ -265,6 +268,25 @@ class HardeningFixesTest extends TestCase
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->assertHeaderMissing('X-Powered-By');
+    }
+
+    public function test_security_headers_tolerate_already_sent_output(): void
+    {
+        // header_remove() raises a warning once output has started;
+        // the middleware must not turn that into a 500.
+        ob_start();
+        echo 'output already sent';
+
+        try {
+            $response = (new SecurityHeaders)->handle(
+                Request::create('/'),
+                fn () => new Response('ok')
+            );
+            $this->assertSame(200, $response->getStatusCode());
+            $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        } finally {
+            ob_end_clean();
+        }
     }
 
     public function test_sign_out_everywhere_revokes_tokens_but_keeps_session(): void
