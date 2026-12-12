@@ -20,6 +20,7 @@ class InvoiceController extends Controller
         $invoices = Invoice::query()->with('user')
             ->when($q !== '', function ($query) use ($q) {
                 $query->where('id', $q)
+                    ->orWhere('number', 'like', "%{$q}%")
                     ->orWhere('status', $q)
                     ->orWhere('type', $q)
                     ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"));

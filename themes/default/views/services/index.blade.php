@@ -53,7 +53,7 @@
     @else
         <div class="empty-state" data-reveal>
             <span class="es-ico">@include('partials.icon', ['name' => 'server'])</span>
-            <h3>{{ __('No services yet.') }}</h3>
+            <h2>{{ __('No services yet.') }}</h2>
             <p>{{ __('Pick a plan and your server will be online in minutes.') }}</p>
             <div class="es-actions">
                 <a class="btn" href="{{ route('shop.index') }}">{{ __('Browse plans') }}</a>

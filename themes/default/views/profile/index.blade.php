@@ -14,7 +14,7 @@
 
     <div class="grid-2">
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('Personal info') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Personal info') }}</h2></div>
             <form method="POST" action="{{ route('profile.update') }}" data-submit-loading>
                 @csrf @method('PUT')
                 <div class="form-grid">
@@ -59,7 +59,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('Change password') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Change password') }}</h2></div>
             <form method="POST" action="{{ route('profile.password') }}" data-submit-loading>
                 @csrf @method('PUT')
                 <div class="field">

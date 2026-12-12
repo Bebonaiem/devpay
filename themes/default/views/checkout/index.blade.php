@@ -55,7 +55,7 @@
                 </section>
 
                 <section class="card" data-reveal>
-                    <div class="card-head"><h3>{{ __('Payment method') }}</h3></div>
+                    <div class="card-head"><h2>{{ __('Payment method') }}</h2></div>
 
                     @forelse($gateways as $gw)
                         <label class="pay-opt">
@@ -93,7 +93,7 @@
                 </section>
 
                 <section class="card flat" data-reveal>
-                    <div class="card-head"><h3>{{ __('After payment') }}</h3></div>
+                    <div class="card-head"><h2>{{ __('After payment') }}</h2></div>
                     <ol class="timeline-list">
                         <li><strong>{{ __('Provisioning starts') }}</strong><span class="mut small">{{ __('Your server is created automatically — usually under two minutes.') }}</span></li>
                         <li><strong>{{ __('You get the panel link') }}</strong><span class="mut small">{{ __('It appears in My Services with the connection address.') }}</span></li>

@@ -57,7 +57,7 @@
     <div class="dash">
         <div class="w big" data-reveal>
             <div class="card-head">
-                <h3>{{ __('My Services') }}</h3>
+                <h2>{{ __('My Services') }}</h2>
                 <a class="small" href="{{ route('services.index') }}">{{ __('View all') }}</a>
             </div>
             @forelse($services as $service)
@@ -73,7 +73,7 @@
             @empty
                 <div class="empty-state" style="padding:32px 18px;margin-top:6px">
                     <span class="es-ico" style="width:52px;height:52px;border-radius:16px">@include('partials.icon', ['name' => 'server'])</span>
-                    <h3>{{ __('No services yet.') }}</h3>
+                    <h2>{{ __('No services yet.') }}</h2>
                     <p>{{ __('Pick a plan and your server will be online in minutes.') }}</p>
                     <div class="es-actions"><a class="btn sm" href="{{ route('shop.index') }}">{{ __('Browse plans') }}</a></div>
                 </div>
@@ -81,7 +81,7 @@
         </div>
 
         <div class="w" data-reveal>
-            <div class="card-head"><h3>{{ __('Expiring soon') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Expiring soon') }}</h2></div>
             @forelse($expiring as $service)
                 <div class="list-row" style="padding:11px 0">
                     <span class="led warn"></span>
@@ -96,7 +96,7 @@
             @endforelse
 
             <hr class="hr">
-            <div class="card-head"><h3>{{ __('Referral link') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Referral link') }}</h2></div>
             <div class="frow">
                 <input class="in mono" id="dash-ref-url" type="text" readonly value="{{ route('register', ['ref' => $user->referral_code]) }}" style="font-size:.76rem" aria-label="{{ __('Referral link') }}">
                 <button class="btn dark sm" type="button" data-copy-target="#dash-ref-url" data-copied-text="{{ __('Copied!') }}" aria-label="{{ __('Copy') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy') }}</span></button>

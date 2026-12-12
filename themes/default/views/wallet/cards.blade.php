@@ -22,7 +22,7 @@
     <div class="grid-2" style="margin-top:18px">
         <div class="card" data-reveal>
             <div class="card-head">
-                <h3>{{ __('Auto-renew card') }}</h3>
+                <h2>{{ __('Auto-renew card') }}</h2>
                 @if($user->stripe_pm_id)
                     <span class="pill ok">{{ __('Active') }}</span>
                 @else
@@ -48,7 +48,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('API tokens') }}</h3></div>
+            <div class="card-head"><h2>{{ __('API tokens') }}</h2></div>
             <p class="mut small">{{ __('Create tokens to connect Discord bots or external apps.') }}</p>
 
             <form method="POST" action="{{ route('api-tokens.store') }}" data-submit-loading>
@@ -81,7 +81,7 @@
 
             @if($tokens->count())
                 <hr class="hr">
-                <div class="card-head"><h3>{{ __('Your tokens') }}</h3></div>
+                <div class="card-head"><h2>{{ __('Your tokens') }}</h2></div>
                 @foreach($tokens as $token)
                     <div class="list-row" style="padding:11px 0">
                         <div class="lr-main">

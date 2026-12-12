@@ -23,7 +23,7 @@
 
     <div class="grid-2">
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('Items') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Items') }}</h2></div>
             @foreach($order->items as $item)
                 <div class="list-row">
                     <span class="li-thumb" aria-hidden="true" style="width:44px;height:44px;font-size:1rem">{{ mb_substr($item->product?->name() ?? '?', 0, 1) }}</span>
@@ -37,7 +37,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('Summary') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Summary') }}</h2></div>
             <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->subtotal) }}</dd></div>
             @if($order->setup_fee > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->setup_fee) }}</dd></div>@endif
             @if($order->discount > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $order->discount) }}</dd></div>@endif

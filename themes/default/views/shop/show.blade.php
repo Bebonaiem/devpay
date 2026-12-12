@@ -51,7 +51,7 @@
             </div>
 
             <div class="card flat" style="margin-top:8px">
-                <div class="card-head"><h3>{{ __('What you get') }}</h3></div>
+                <div class="card-head"><h2>{{ __('What you get') }}</h2></div>
                 <ul class="check-list">
                     <li>@include('partials.icon', ['name' => 'check-circle']) {{ __('Instant provisioning') }}</li>
                     <li>@include('partials.icon', ['name' => 'check-circle']) {{ __('Upgrade anytime') }}</li>
@@ -62,7 +62,7 @@
         </div>
 
         <aside class="buybox card hot" id="buybox" aria-label="{{ __('Configure') }}">
-            <div class="card-head"><h3>{{ __('Configure') }}</h3><span class="faint tiny">{{ $product->name() }}</span></div>
+            <div class="card-head"><h2>{{ __('Configure') }}</h2><span class="faint tiny">{{ $product->name() }}</span></div>
             <form method="POST" action="{{ route('cart.add', $product) }}" id="orderform">
                 @csrf
 

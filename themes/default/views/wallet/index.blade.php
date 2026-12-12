@@ -31,7 +31,7 @@
         </div>
         <div class="wh-form">
             <div class="card flat" style="background:rgba(0,0,0,.22)">
-                <div class="card-head"><h3>{{ __('Top up') }}</h3><span class="faint tiny">{{ $display }}</span></div>
+                <div class="card-head"><h2>{{ __('Top up') }}</h2><span class="faint tiny">{{ $display }}</span></div>
                 <form method="POST" action="{{ route('wallet.topup') }}" data-submit-loading>
                     @csrf
                     <div class="preset-row">
@@ -70,7 +70,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('Referral link') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Referral link') }}</h2></div>
             <div class="frow">
                 <input class="in mono" id="wal-ref-url" type="text" readonly value="{{ route('register', ['ref' => $user->referral_code]) }}" style="font-size:.76rem" aria-label="{{ __('Referral link') }}">
                 <button class="btn dark sm" type="button" data-copy-target="#wal-ref-url" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy') }}</span></button>
@@ -105,7 +105,7 @@
         @else
             <div class="empty-state" style="padding:32px 18px;border:0;background:transparent">
                 <span class="es-ico" style="width:52px;height:52px;border-radius:16px">@include('partials.icon', ['name' => 'wallet'])</span>
-                <h3>{{ __('Nothing here yet.') }}</h3>
+                <h2>{{ __('Nothing here yet.') }}</h2>
                 <p>{{ __('Top-ups, purchases and referral rewards will show up here.') }}</p>
             </div>
         @endif

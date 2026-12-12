@@ -32,7 +32,7 @@
         <div class="grid-2">
             <div class="stack">
                 <div class="card" data-reveal>
-                    <div class="card-head"><h3>{{ __('Before you go') }}</h3></div>
+                    <div class="card-head"><h2>{{ __('Before you go') }}</h2></div>
                     <div class="list-row">
                         <span class="eico" style="color:var(--amb)">@include('partials.icon', ['name' => 'spark'])</span>
                         <div class="lr-main">
@@ -73,7 +73,7 @@
             </div>
 
             <aside class="card flat" data-reveal>
-                <div class="card-head"><h3>{{ __('What happens next') }}</h3></div>
+                <div class="card-head"><h2>{{ __('What happens next') }}</h2></div>
                 <ol class="timeline-list">
                     <li><strong>{{ __('We review the request') }}</strong><span class="mut small">{{ __('Usually within one business day.') }}</span></li>
                     <li><strong>{{ __('Service stops at renewal') }}</strong><span class="mut small">{{ __('Your files stay available until the paid period ends.') }}</span></li>

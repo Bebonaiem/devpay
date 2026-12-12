@@ -269,7 +269,7 @@ a.card:hover, .card.lift:hover {
 .card.pad-sm { padding: 16px 18px; }
 .card.flat { box-shadow: none; background: var(--panel); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.card-head h3 { margin: 0; }
+.card-head h2, .card-head h3 { margin: 0; font-size: 1.05rem; }
 .card-head .eico { color: var(--dim); }
 
 .product-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -277,7 +277,7 @@ a.card:hover, .card.lift:hover {
 .product-card .pc-media .pimg, .product-card .pc-media .pimg-fallback { border: 0; border-radius: 0; margin: 0; height: 176px; }
 .product-card .pc-body { padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1; gap: 10px; }
 .product-card .pc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.product-card h3 { margin: 0; font-size: 1.12rem; }
+.product-card h2 { margin: 0; font-size: 1.12rem; }
 .product-card .pc-desc { color: var(--mut); font-size: 0.88rem; line-height: 1.6; margin: 0; }
 .product-card .pc-specs { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-chip {
@@ -316,7 +316,7 @@ a.card:hover, .card.lift:hover {
   color: var(--amb);
 }
 .empty-state .es-ico svg { width: 28px; height: 28px; }
-.empty-state h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.empty-state h2, .empty-state h3 { margin: 0 0 6px; font-size: 1.05rem; }
 .empty-state p { color: var(--mut); margin: 0 auto; max-width: 34rem; font-size: 0.9rem; }
 .empty-state .es-actions { margin-top: 18px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
@@ -562,7 +562,7 @@ textarea.in { min-height: 128px; }
 .status-hero.bad { border-color: rgba(255, 90, 106, 0.4); background: rgba(255, 90, 106, 0.06); }
 .status-hero .sh-ico { width: 46px; height: 46px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(61, 220, 132, 0.12); color: var(--ok); }
 .status-hero.bad .sh-ico { background: rgba(255, 90, 106, 0.12); color: var(--bad); }
-.status-hero h3 { margin: 0; }
+.status-hero h2, .status-hero h3 { margin: 0; font-size: 1.05rem; }
 
 /* ---------------------------------------------------------------- footer --- */
 

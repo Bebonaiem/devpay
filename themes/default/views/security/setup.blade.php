@@ -20,7 +20,7 @@
 
     <div class="grid-2">
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('1. Scan the code') }}</h3></div>
+            <div class="card-head"><h2>{{ __('1. Scan the code') }}</h2></div>
             <p class="mut small">{{ __('Open Google Authenticator, Authy or 1Password and scan this QR code.') }}</p>
             @if($qr)
                 <div class="qr-box">{!! $qr !!}</div>
@@ -35,7 +35,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('2. Confirm the code') }}</h3></div>
+            <div class="card-head"><h2>{{ __('2. Confirm the code') }}</h2></div>
             <form method="POST" action="{{ route('two-factor.confirm') }}" data-submit-loading>
                 @csrf
                 <div class="field">

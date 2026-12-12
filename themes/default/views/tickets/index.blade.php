@@ -35,7 +35,7 @@
     @else
         <div class="empty-state" data-reveal>
             <span class="es-ico">@include('partials.icon', ['name' => 'ticket'])</span>
-            <h3>{{ __('Nothing here yet.') }}</h3>
+            <h2>{{ __('Nothing here yet.') }}</h2>
             <p>{{ __('When you open a ticket, the conversation and its history live here.') }}</p>
             <div class="es-actions"><a class="btn" href="{{ route('tickets.create') }}">{{ __('New ticket') }}</a></div>
         </div>

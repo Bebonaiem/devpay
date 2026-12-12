@@ -25,7 +25,7 @@
     <div class="grid-2">
         <div class="card" data-reveal>
             <div class="card-head">
-                <h3>{{ __('Outgoing webhooks') }}</h3>
+                <h2>{{ __('Outgoing webhooks') }}</h2>
                 <span class="faint tiny">{{ $endpoints->count() }}</span>
             </div>
 
@@ -47,7 +47,7 @@
             @endforelse
 
             <hr class="hr">
-            <div class="card-head"><h3>{{ __('Add endpoint') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Add endpoint') }}</h2></div>
             <form method="POST" action="{{ route('developers.webhooks.store') }}" data-submit-loading>
                 @csrf
                 <div class="field">
@@ -75,7 +75,7 @@
 
         <div class="stack">
             <div class="card" data-reveal>
-                <div class="card-head"><h3>{{ __('API tokens') }}</h3></div>
+                <div class="card-head"><h2>{{ __('API tokens') }}</h2></div>
                 @forelse($tokens as $token)
                     <div class="list-row" style="padding:10px 0">
                         <span class="eico faint">@include('partials.icon', ['name' => 'key'])</span>
@@ -91,7 +91,7 @@
             </div>
 
             <div class="card" data-reveal>
-                <div class="card-head"><h3>{{ __('Verify signatures') }}</h3></div>
+                <div class="card-head"><h2>{{ __('Verify signatures') }}</h2></div>
                 <p class="mut small">{{ __('Every delivery carries X-Devliopay-Signature: HMAC-SHA256 of the raw body with your endpoint secret.') }}</p>
                 <pre class="code-block" dir="ltr"><code>hash_equals(
   $_SERVER['HTTP_X_DEVLIOPAY_SIGNATURE'],
@@ -100,7 +100,7 @@
             </div>
 
             <div class="card" data-reveal>
-                <div class="card-head"><h3>{{ __('REST API quickstart') }}</h3></div>
+                <div class="card-head"><h2>{{ __('REST API quickstart') }}</h2></div>
                 <pre class="code-block" dir="ltr"><code>GET  /api/v1/services
 GET  /api/v1/services/{id}
 POST /api/v1/services/{id}/reinstall

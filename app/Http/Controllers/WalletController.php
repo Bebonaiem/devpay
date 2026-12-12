@@ -40,9 +40,32 @@ class WalletController extends Controller
         return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
     }
 
-    public function cards()
+    public function cards(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user();
+
+        // Returning from Stripe's saved-card setup: verify the session
+        // server-side so the card is stored even if the webhook has
+        // not arrived (or cannot reach this server).
+        if ($sessionId = (string) $request->query('session_id', '')) {
+            $gateway = app(GatewayManager::class)->find('stripe', requireEnabled: true);
+            $verified = false;
+
+            if ($gateway && method_exists($gateway, 'verifySetupSession')) {
+                try {
+                    $verified = ($gateway->verifySetupSession($sessionId, $user)['ok'] ?? false);
+                } catch (\Throwable) {
+                    $verified = false;
+                }
+            }
+
+            if ($verified) {
+                return redirect()->route('wallet.cards')->with('status', __('Card saved.'));
+            }
+
+            return redirect()->route('wallet.cards')
+                ->withErrors(['card' => __('We could not verify the saved card. Please try again.')]);
+        }
 
         return view('wallet.cards', ['user' => $user, 'tokens' => $user->tokens()->latest()->get()]);
     }

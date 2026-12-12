@@ -1186,5 +1186,8 @@
     "Live node health checks run continuously; results refresh every 5 minutes.": "فحوص صحة العقد الحية تعمل باستمرار؛ النتائج تتحدث كل 5 دقائق.",
     "Search clients": "ابحث في العملاء",
     "Search invoices": "ابحث في الفواتير",
+    "Search number, id, email, status…": "ابحث برقم الفاتورة أو الـID أو الإيميل أو الحالة…",
+    "Card saved.": "اتحفظ الكارت.",
+    "We could not verify the saved card. Please try again.": "مقدرناش نتأكد من الكارت المحفوظ. جرّب تاني.",
     "Search services": "ابحث في الخدمات"
 }

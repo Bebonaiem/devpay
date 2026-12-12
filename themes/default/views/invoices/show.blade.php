@@ -27,7 +27,7 @@
     @if($invoice->isPayable() && $invoice->gateway === 'manual')
         <div class="grid-2" style="margin-bottom:22px">
             <div class="card" style="border-color:rgba(255,178,36,.3)" data-reveal>
-                <div class="card-head"><h3>{{ __('Manual payment') }}</h3></div>
+                <div class="card-head"><h2>{{ __('Manual payment') }}</h2></div>
                 <p style="white-space:pre-line">{{ \Gateways\Manual\Gateway::instructions() }}</p>
                 <dl class="spec">
                     <div><dt>{{ __('Send to') }}</dt><dd style="font-family:var(--sans)">{{ \Gateways\Manual\Gateway::accountDetails() }}</dd></div>
@@ -38,7 +38,7 @@
                 <p class="mut small" style="margin:0">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
             </div>
             <div class="card flat" data-reveal>
-                <div class="card-head"><h3>{{ __('Status') }}</h3></div>
+                <div class="card-head"><h2>{{ __('Status') }}</h2></div>
                 <div class="kv"><dt>{{ __('Invoice') }}</dt><dd>{{ $invoice->displayNumber() }}</dd></div>
                 <div class="kv"><dt>{{ __('Amount due') }}</dt><dd style="color:var(--amb)">{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
                 <div class="kv"><dt>{{ __('Current status') }}</dt><dd><span class="pill warn">{{ __($invoice->status) }}</span></dd></div>
@@ -116,7 +116,7 @@
         <aside class="stack">
             @if($invoice->isPayable())
                 <div class="card hot" id="pay" data-reveal>
-                    <div class="card-head"><h3>{{ __('Pay now') }}</h3><span class="pill warn">{{ __($invoice->status) }}</span></div>
+                    <div class="card-head"><h2>{{ __('Pay now') }}</h2><span class="pill warn">{{ __($invoice->status) }}</span></div>
                     <form method="POST" action="{{ route('invoices.pay', $invoice) }}" data-submit-loading>
                         @csrf
                         <div class="wallet-box" style="margin-bottom:12px">
@@ -148,7 +148,7 @@
                 </div>
             @else
                 <div class="card" data-reveal>
-                    <div class="card-head"><h3>{{ __('Receipt') }}</h3><span class="pill {{ $invoice->status === 'paid' ? 'ok' : '' }}">{{ __($invoice->status) }}</span></div>
+                    <div class="card-head"><h2>{{ __('Receipt') }}</h2><span class="pill {{ $invoice->status === 'paid' ? 'ok' : '' }}">{{ __($invoice->status) }}</span></div>
                     <div class="kv"><dt>{{ __('Total') }}</dt><dd>{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
                     <div class="kv"><dt>{{ __('Paid at') }}</dt><dd>{{ $invoice->paid_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
                     <div class="kv"><dt>{{ __('Gateway') }}</dt><dd>{{ $invoice->gateway ?? '—' }}</dd></div>
@@ -158,7 +158,7 @@
 
             @if($invoice->payments->count())
                 <div class="card" data-reveal>
-                    <div class="card-head"><h3>{{ __('Payments') }}</h3></div>
+                    <div class="card-head"><h2>{{ __('Payments') }}</h2></div>
                     @foreach($invoice->payments as $payment)
                         <div class="list-row" style="padding:11px 0">
                             <div class="lr-main">

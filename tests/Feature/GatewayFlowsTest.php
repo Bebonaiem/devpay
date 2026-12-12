@@ -204,6 +204,67 @@ class GatewayFlowsTest extends TestCase
         Mail::assertQueued(DevliopayMail::class);
     }
 
+    public function test_stripe_verify_setup_session_stores_card(): void
+    {
+        $session = (object) [
+            'status' => 'complete',
+            'customer' => 'cus_saved_1',
+            'setup_intent' => 'seti_1',
+            'metadata' => (object) ['type' => 'setup', 'user_id' => (string) $this->client->id],
+        ];
+
+        $sessions = Mockery::mock();
+        $sessions->shouldReceive('retrieve')->with('cs_setup_1')->once()->andReturn($session);
+
+        $client = $this->stripeClientWithSessions($sessions);
+        $intents = Mockery::mock();
+        $intents->shouldReceive('retrieve')->with('seti_1')->once()->andReturn((object) ['payment_method' => 'pm_saved_1']);
+        $client->setupIntents = $intents;
+
+        $gateway = $this->stripeGatewayWith($client);
+
+        $this->assertTrue($gateway->verifySetupSession('cs_setup_1', $this->client)['ok']);
+        $this->assertEquals('cus_saved_1', $this->client->fresh()->stripe_customer_id);
+        $this->assertEquals('pm_saved_1', $this->client->fresh()->stripe_pm_id);
+
+        // Sessions created without an explicit customer leave
+        // session->customer empty; the id must come from the SetupIntent.
+        $nocust = User::query()->create([
+            'name' => 'NoCust', 'email' => 'nocust@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $session2 = (object) [
+            'status' => 'complete',
+            'customer' => null,
+            'setup_intent' => 'seti_2',
+            'metadata' => (object) ['type' => 'setup', 'user_id' => (string) $nocust->id],
+        ];
+        $sessions3 = Mockery::mock();
+        $sessions3->shouldReceive('retrieve')->with('cs_setup_2')->once()->andReturn($session2);
+        $client3 = $this->stripeClientWithSessions($sessions3);
+        $intents3 = Mockery::mock();
+        $intents3->shouldReceive('retrieve')->with('seti_2')->once()
+            ->andReturn((object) ['payment_method' => 'pm_2', 'customer' => 'cus_from_intent']);
+        $client3->setupIntents = $intents3;
+        $gateway3 = $this->stripeGatewayWith($client3);
+
+        $this->assertTrue($gateway3->verifySetupSession('cs_setup_2', $nocust)['ok']);
+        $this->assertEquals('cus_from_intent', $nocust->fresh()->stripe_customer_id);
+        $this->assertEquals('pm_2', $nocust->fresh()->stripe_pm_id);
+
+        // A session belonging to someone else is rejected.
+        $other = User::query()->create([
+            'name' => 'Other', 'email' => 'other@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $sessions2 = Mockery::mock();
+        $sessions2->shouldReceive('retrieve')->with('cs_setup_1')->once()->andReturn($session);
+        $client2 = $this->stripeClientWithSessions($sessions2);
+        $client2->setupIntents = Mockery::mock();
+        $gateway2 = $this->stripeGatewayWith($client2);
+        $this->assertFalse($gateway2->verifySetupSession('cs_setup_1', $other)['ok']);
+    }
+
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void
     {
         $invoice = $this->makeInvoice();

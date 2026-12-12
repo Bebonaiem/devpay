@@ -62,7 +62,7 @@
     @else
         <div class="empty-state">
             <span class="es-ico">@include('partials.icon', ['name' => 'spark'])</span>
-            <h3>{{ __('No other plans for this service type.') }}</h3>
+            <h2>{{ __('No other plans for this service type.') }}</h2>
             <p>{{ __('You are already on the best fit — or we have not published the next tier yet.') }}</p>
             <div class="es-actions"><a class="btn ghost" href="{{ route('services.show', $service) }}">{{ __('Back to service') }}</a></div>
         </div>

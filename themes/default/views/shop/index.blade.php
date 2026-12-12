@@ -59,7 +59,7 @@
                 </div>
                 <div class="pc-body">
                     <div class="pc-top">
-                        <h3>{{ $product->name() }}</h3>
+                        <h2>{{ $product->name() }}</h2>
                     </div>
                     <p class="pc-desc">{{ \Illuminate\Support\Str::limit($product->description(), 105) }}</p>
                     <div class="pc-specs">
@@ -94,7 +94,7 @@
             <div style="grid-column:1/-1" data-reveal>
                 <div class="empty-state">
                     <span class="es-ico">@include('partials.icon', ['name' => 'search'])</span>
-                    <h3>{{ __('No plans found.') }}</h3>
+                    <h2>{{ __('No plans found.') }}</h2>
                     <p>{{ __('Try a different search or category — or browse everything we host.') }}</p>
                     <div class="es-actions">
                         <a class="btn ghost" href="{{ route('shop.index') }}">{{ __('Clear filters') }}</a>

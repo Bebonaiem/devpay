@@ -79,7 +79,7 @@
         <div class="empty-state" data-reveal>
             <span class="es-ico">@include('partials.icon', ['name' => 'card'])</span>
             @if($filter === 'all')
-                <h3>{{ __('Nothing here yet.') }}</h3>
+                <h2>{{ __('Nothing here yet.') }}</h2>
                 <p>{{ __('Once you order a plan, every invoice and receipt lands here.') }}</p>
                 <div class="es-actions">
                     <a class="btn" href="{{ route('shop.index') }}">{{ __('Browse plans') }}</a>

@@ -227,6 +227,41 @@ class Gateway implements PaymentGateway
     }
 
     /**
+     * Fallback for saved-card setup: verify a setup Checkout Session on
+     * the success return (same pattern as verifyCheckoutSession for
+     * payments) so the card is stored even if the webhook is delayed
+     * or cannot reach this server.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function verifySetupSession(string $sessionId, User $expectedUser): array
+    {
+        if (! $this->apiKey()) {
+            return ['ok' => false, 'message' => 'Stripe is not configured.'];
+        }
+
+        try {
+            $session = $this->client()->checkout->sessions->retrieve($sessionId);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'Stripe error: '.$e->getMessage()];
+        }
+
+        $meta = self::metadataArray($session->metadata ?? null);
+
+        if (($meta['type'] ?? null) !== 'setup' || (int) ($meta['user_id'] ?? 0) !== $expectedUser->id) {
+            return ['ok' => false, 'message' => 'Session does not belong to this account.'];
+        }
+
+        if (($session->status ?? null) !== 'complete' || empty($session->setup_intent)) {
+            return ['ok' => false, 'message' => 'Card setup is not complete yet.'];
+        }
+
+        $this->storeSetupCard($session, $expectedUser->id);
+
+        return ['ok' => true, 'message' => 'Card saved.'];
+    }
+
+    /**
      * Normalize Stripe metadata to a plain array. Real Stripe objects are
      * StripeObject instances — a plain (array) cast yields mangled
      * protected-property keys, so toArray() is required.
@@ -375,7 +410,7 @@ class Gateway implements PaymentGateway
 
         $txn = $session->payment_intent ?? $session->id;
 
-        $billing->markInvoicePaid($invoice, 'stripe', (string) $txn, (array) $session);
+        $billing->markInvoicePaid($invoice, 'stripe', (string) $txn, self::metadataArray($session));
     }
 
     protected function storeSetupCard(object $session, int $userId): void
@@ -388,9 +423,23 @@ class Gateway implements PaymentGateway
 
         $setupIntent = $this->client()->setupIntents->retrieve($session->setup_intent);
 
+        // Setup sessions created without an explicit customer may leave
+        // session->customer empty; the SetupIntent carries the customer
+        // Stripe created for the saved payment method.
+        $customerId = $session->customer ?? $setupIntent->customer ?? null;
+
+        if ($customerId instanceof StripeObject) {
+            $customerId = $customerId->id;
+        }
+
+        $paymentMethod = $setupIntent->payment_method;
+        if ($paymentMethod instanceof StripeObject) {
+            $paymentMethod = $paymentMethod->id;
+        }
+
         $user->forceFill([
-            'stripe_customer_id' => $session->customer,
-            'stripe_pm_id' => $setupIntent->payment_method,
+            'stripe_customer_id' => $customerId,
+            'stripe_pm_id' => $paymentMethod,
         ])->save();
     }
 
@@ -464,7 +513,7 @@ class Gateway implements PaymentGateway
             'customer_email' => $user->email,
             'payment_method_types' => ['card'],
             'metadata' => ['type' => 'setup', 'user_id' => (string) $user->id],
-            'success_url' => route('wallet.cards').'?saved=1',
+            'success_url' => route('wallet.cards').'?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('wallet.cards'),
         ];
 

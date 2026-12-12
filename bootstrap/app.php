@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             SecurityHeaders::class,
         ]);
+        $middleware->api(append: [
+            SecurityHeaders::class,
+        ]);
         $middleware->alias([
             'staff' => EnsureStaff::class,
         ]);

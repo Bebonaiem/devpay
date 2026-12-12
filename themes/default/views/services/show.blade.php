@@ -134,7 +134,7 @@
 
         <aside class="stack">
             <div class="card" data-reveal>
-                <div class="card-head"><h3>{{ __('Specifications') }}</h3></div>
+                <div class="card-head"><h2>{{ __('Specifications') }}</h2></div>
                 <dl class="spec" style="margin:0">
                     <div><dt>{{ __('Expires') }}</dt><dd class="mono">{{ $service->expires_at?->format('Y-m-d') ?? '—' }}</dd></div>
                     <div><dt>{{ __('Identifier') }}</dt><dd class="mono">{{ $service->properties['ptero_identifier'] ?? ($service->ptero_server_id ? '#'.$service->ptero_server_id : '—') }}</dd></div>
@@ -151,7 +151,7 @@
 
             @if($service->ptero_server_id)
                 <div class="card" data-reveal>
-                    <div class="card-head"><h3>{{ __('Control Panel Credentials') }}</h3></div>
+                    <div class="card-head"><h2>{{ __('Control Panel Credentials') }}</h2></div>
                     <p class="mut small" style="margin:0 0 10px">{{ __('Panel username:') }} <strong class="mono" style="color:var(--txt)">{{ auth()->user()->email }}</strong></p>
                     <p class="faint tiny" style="margin:0">{{ __('If this is your first server, check your email for the password setup link, or use "Forgot Password" on the control panel.') }}</p>
                 </div>

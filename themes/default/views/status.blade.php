@@ -19,7 +19,7 @@
     <div class="status-hero {{ $offline ? 'bad' : '' }}" data-reveal>
         <span class="sh-ico">@include('partials.icon', ['name' => $offline ? 'alert' : 'check-circle'])</span>
         <div class="grow">
-            <h3>{{ $offline ? __('Degraded performance') : __('Everything is running') }}</h3>
+            <h2>{{ $offline ? __('Degraded performance') : __('Everything is running') }}</h2>
             <div class="small mut">{{ __('Live node health checks run continuously; results refresh every 5 minutes.') }}</div>
         </div>
         <span class="mono faint" style="font-size:.8rem">{{ now()->format('Y-m-d H:i') }}</span>
@@ -45,7 +45,7 @@
             <div style="grid-column:1/-1">
                 <div class="empty-state">
                     <span class="es-ico">@include('partials.icon', ['name' => 'server'])</span>
-                    <h3>{{ __('No nodes configured yet.') }}</h3>
+                    <h2>{{ __('No nodes configured yet.') }}</h2>
                     <p>{{ __('Once a panel is connected, its nodes show up here automatically.') }}</p>
                 </div>
             </div>

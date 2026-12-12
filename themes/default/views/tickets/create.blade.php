@@ -77,7 +77,7 @@
         </div>
 
         <aside class="card flat" data-reveal>
-            <div class="card-head"><h3>{{ __('Before you send') }}</h3></div>
+            <div class="card-head"><h2>{{ __('Before you send') }}</h2></div>
             <ul class="check-list">
                 <li>@include('partials.icon', ['name' => 'search']) {{ __('Check the status page for maintenance windows.') }}</li>
                 <li>@include('partials.icon', ['name' => 'clock']) {{ __('Include timestamps — they make logs easy to find.') }}</li>

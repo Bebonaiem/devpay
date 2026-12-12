@@ -15,7 +15,7 @@
     <div class="grid-2">
         <div class="card" data-reveal>
             <div class="card-head">
-                <h3>{{ __('Two-factor authentication') }}</h3>
+                <h2>{{ __('Two-factor authentication') }}</h2>
                 @if($user->hasTwoFactor())
                     <span class="pill ok">{{ __('Enabled') }}</span>
                 @else
@@ -46,7 +46,7 @@
         </div>
 
         <div class="card" data-reveal>
-            <div class="card-head"><h3>{{ __('This session') }}</h3></div>
+            <div class="card-head"><h2>{{ __('This session') }}</h2></div>
             <div class="kv"><dt>{{ __('IP address') }}</dt><dd class="mono">{{ request()->ip() }}</dd></div>
             <div class="kv"><dt>{{ __('Language') }}</dt><dd class="mono">{{ $user->lang }}</dd></div>
             <div class="kv"><dt>{{ __('Email verified') }}</dt><dd>{{ $user->isVerified() ? __('Yes') : __('No') }}</dd></div>

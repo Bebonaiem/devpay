@@ -141,7 +141,9 @@ class CoverageGapsTest extends TestCase
 
         $list = $this->withHeader('Authorization', 'Bearer '.$readToken)
             ->getJson('/api/v1/invoices')
-            ->assertOk();
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $first = $list->json('data.0');
         $this->assertEquals($invoice->id, $first['id']);
         $this->assertArrayHasKey('number', $first);
@@ -412,6 +414,16 @@ class CoverageGapsTest extends TestCase
         $this->assertEquals(Service::STATUS_SUSPENDED, $fresh->status);
         $this->assertTrue($fresh->expires_at->isFuture());
         $this->assertTrue($fresh->suspended_at->gt(now()->subDay()), 'suspended_at should be refreshed so the grace clock restarts');
+    }
+
+    public function test_admin_invoice_search_matches_display_number(): void
+    {
+        $invoice = $this->makeInvoice($this->client);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.invoices.index', ['q' => $invoice->displayNumber()]))
+            ->assertOk()
+            ->assertSee($invoice->displayNumber());
     }
 
     public function test_two_factor_secret_is_encrypted_at_rest(): void
