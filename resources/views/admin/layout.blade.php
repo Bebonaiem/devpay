@@ -450,6 +450,98 @@
         .cf-head h2 { margin: 0; font-size: 1.05rem; }
         .cf-msg { color: var(--mut); margin: 0 0 20px; line-height: 1.55; }
         .cf-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* ===== redesign: ops console refresh ===== */
+        :root {
+          --bg0: #05070d; --bg1: #090d16;
+          --panel: #0d1320; --panel2: #121a2a; --panel3: #182338;
+          --line: rgba(148,163,184,.14); --line2: rgba(148,163,184,.28);
+          --r: 16px; --r-sm: 11px;
+          --sh: 0 18px 44px rgba(0,0,0,.5);
+        }
+        body {
+          background:
+            radial-gradient(1000px 480px at 92% -10%, rgba(245,165,36,.12), transparent 62%),
+            radial-gradient(800px 480px at -6% 22%, rgba(74,168,255,.08), transparent 60%),
+            radial-gradient(rgba(255,255,255,.05) 1px, transparent 1px),
+            var(--bg0);
+          background-size: auto, auto, 26px 26px, auto;
+        }
+        aside {
+          background: linear-gradient(180deg, #0c1220 0%, #070a12 70%);
+          border-inline-end: 1px solid rgba(148,163,184,.16);
+          box-shadow: 18px 0 44px rgba(0,0,0,.35);
+          padding: 20px 14px 14px;
+        }
+        aside .brand { padding: 4px 8px 20px; }
+        aside .brand .mark {
+          width: 40px; height: 40px; border-radius: 12px;
+          box-shadow: 0 8px 22px var(--amb-glow), inset 0 1px 0 rgba(255,255,255,.35);
+        }
+        aside .sec { display: flex; align-items: center; gap: 9px; letter-spacing: .18em; padding: 18px 12px 8px; }
+        aside .sec::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line2), transparent); }
+        [dir="rtl"] aside .sec::after { background: linear-gradient(-90deg, var(--line2), transparent); }
+        aside a.lnk { padding: 9px 12px; border-radius: 12px; }
+        aside a.lnk .ic-tile {
+          width: 32px; height: 32px; border-radius: 10px;
+          background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+          border: 1px solid var(--line);
+        }
+        aside a.lnk.on {
+          background: linear-gradient(90deg, rgba(245,165,36,.18), rgba(245,165,36,.05));
+          border-color: rgba(245,165,36,.35);
+          box-shadow: inset 3px 0 0 var(--amb), 0 8px 20px rgba(245,165,36,.12);
+        }
+        [dir="rtl"] aside a.lnk.on { box-shadow: inset -3px 0 0 var(--amb), 0 8px 20px rgba(245,165,36,.12); }
+        aside a.lnk.on .ic-tile { box-shadow: 0 4px 14px var(--amb-glow); }
+        aside::-webkit-scrollbar { width: 6px; }
+        .topbar {
+          position: sticky; top: 14px;
+          margin: 14px 22px 0; padding: 10px 16px;
+          border: 1px solid rgba(255,255,255,.11); border-radius: 16px;
+          background: rgba(11,15,24,.72);
+          backdrop-filter: blur(16px) saturate(1.3);
+          -webkit-backdrop-filter: blur(16px) saturate(1.3);
+          box-shadow: 0 14px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
+        }
+        main { padding: 24px 26px 70px; }
+        @media (max-width: 860px) { .topbar { margin: 10px 12px 0; } }
+        .phead h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; }
+        .phead .crumbs { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+        .kpi {
+          border-radius: 18px; padding: 20px;
+          background: linear-gradient(165deg, var(--panel3), var(--panel2) 45%, var(--panel));
+          box-shadow: 0 14px 36px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
+        }
+        .kpi .val { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; }
+        .kpi.brand::after { background: radial-gradient(circle, rgba(245,165,36,.16), transparent 70%); }
+        .kpi.ok::after { background: radial-gradient(circle, rgba(61,220,132,.14), transparent 70%); }
+        .kpi.bad::after { background: radial-gradient(circle, rgba(240,86,98,.14), transparent 70%); }
+        .kpi.warn::after { background: radial-gradient(circle, rgba(245,165,36,.14), transparent 70%); }
+        .card {
+          border-radius: 18px;
+          background: linear-gradient(165deg, var(--panel3), var(--panel2) 45%, var(--panel));
+          border-color: rgba(255,255,255,.09);
+          box-shadow: 0 16px 40px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05);
+        }
+        th {
+          background: linear-gradient(180deg, rgba(24,32,48,.92), rgba(16,22,36,.92));
+          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+          padding: 13px 18px;
+        }
+        td { padding: 13px 18px; }
+        tbody tr:hover td { background: rgba(245,165,36,.05); }
+        .badge { padding: 4px 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+        .btn { border-radius: 11px; padding: 10px 18px; letter-spacing: .01em; }
+        .alert { border-radius: 14px; border-inline-start-width: 3px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+        .pg { border-radius: 11px; background: rgba(255,255,255,.03); }
+        label { color: var(--txt); font-weight: 600; }
+        input, select, textarea { border-radius: 11px; background: rgba(0,0,0,.38); }
+        .def { border-radius: 16px; }
+        .def > div { background: linear-gradient(160deg, var(--panel2), var(--panel)); }
+        .stat { border-radius: 16px; background: linear-gradient(165deg, var(--panel2), var(--panel)); }
+        .imgdrop { border-radius: 16px; }
+        code { border-radius: 7px; }
     </style>
 </head>
 <body>
