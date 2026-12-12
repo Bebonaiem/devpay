@@ -438,7 +438,8 @@ class Gateway implements PaymentGateway
         }
 
         $user->forceFill([
-            'stripe_customer_id' => $customerId,
+            // Never overwrite a known customer with null.
+            'stripe_customer_id' => $customerId ?? $user->stripe_customer_id,
             'stripe_pm_id' => $paymentMethod,
         ])->save();
     }
@@ -508,10 +509,29 @@ class Gateway implements PaymentGateway
 
     public function createBillingAgreement(User $user): string
     {
+        // Ensure the user has a Stripe customer up front: newer API
+        // versions no longer create one implicitly from customer_email
+        // during setup, and off-session charges need the customer id.
+        if (! $user->stripe_customer_id) {
+            try {
+                $customer = $this->client()->customers->create([
+                    'email' => $user->email,
+                    'metadata' => ['user_id' => (string) $user->id],
+                ]);
+                $user->forceFill(['stripe_customer_id' => $customer->id])->save();
+            } catch (\Throwable) {
+                // Fall back to customer_email session creation below.
+            }
+        }
+
+        // No payment_method_types: newer Stripe API versions removed
+        // it from Checkout Session creation (account defaults apply).
+        // Setup sessions carry no line items, and newer API versions
+        // require an explicit currency for them.
         $params = [
             'mode' => 'setup',
+            'currency' => strtolower((string) config('devliopay.base_currency', 'USD')),
             'customer_email' => $user->email,
-            'payment_method_types' => ['card'],
             'metadata' => ['type' => 'setup', 'user_id' => (string) $user->id],
             'success_url' => route('wallet.cards').'?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('wallet.cards'),

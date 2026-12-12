@@ -265,6 +265,42 @@ class GatewayFlowsTest extends TestCase
         $this->assertFalse($gateway2->verifySetupSession('cs_setup_1', $other)['ok']);
     }
 
+    public function test_create_billing_agreement_creates_stripe_customer_first(): void
+    {
+        $user = User::query()->create([
+            'name' => 'NewCust', 'email' => 'newcust@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+
+        $customers = Mockery::mock();
+        $customers->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(fn ($params) => ($params['email'] ?? null) === 'newcust@test.com'))
+            ->andReturn((object) ['id' => 'cus_created_1']);
+
+        $sessions = Mockery::mock();
+        $sessions->shouldReceive('create')
+            ->once()
+            ->with(Mockery::on(function ($params) {
+                // Newer Stripe API versions: setup sessions require an
+                // explicit currency and no longer accept
+                // payment_method_types; session must carry the customer.
+                return ($params['mode'] ?? null) === 'setup'
+                    && ($params['customer'] ?? null) === 'cus_created_1'
+                    && ! empty($params['currency'])
+                    && ! array_key_exists('payment_method_types', $params);
+            }))
+            ->andReturn((object) ['url' => 'https://checkout.stripe.com/setup/1']);
+
+        $client = $this->stripeClientWithSessions($sessions);
+        $client->customers = $customers;
+
+        $gateway = $this->stripeGatewayWith($client);
+
+        $this->assertSame('https://checkout.stripe.com/setup/1', $gateway->createBillingAgreement($user));
+        $this->assertEquals('cus_created_1', $user->fresh()->stripe_customer_id);
+    }
+
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void
     {
         $invoice = $this->makeInvoice();
