@@ -628,7 +628,7 @@ class Gateway implements PaymentGateway
 
             $this->recordChargeFailure($invoice, $user, (string) $intent->id, 'Payment intent status: '.$intent->status);
         } catch (\Throwable $e) {
-            $this->recordChargeFailure($invoice, $user, null, $e->getMessage());
+            $this->recordChargeFailure($invoice, $user, null, $e->getMessage(), $e);
         }
 
         return false;
@@ -648,8 +648,14 @@ class Gateway implements PaymentGateway
         }
     }
 
-    protected function recordChargeFailure(Invoice $invoice, User $user, ?string $intentId, string $reason): void
+    protected function recordChargeFailure(Invoice $invoice, User $user, ?string $intentId, string $reason, ?\Throwable $exception = null): void
     {
+        // Keep the machine-readable Stripe codes alongside the human
+        // message so the UI can explain declines/auth failures.
+        $error = $exception && method_exists($exception, 'getError') ? $exception->getError() : null;
+        $code = is_object($error) ? ($error->code ?? null) : null;
+        $declineCode = $exception && method_exists($exception, 'getDeclineCode') ? $exception->getDeclineCode() : null;
+
         try {
             Payment::query()->create([
                 'invoice_id' => $invoice->id,
@@ -658,7 +664,12 @@ class Gateway implements PaymentGateway
                 'amount' => $invoice->total,
                 'currency' => $invoice->currency,
                 'status' => 'failed',
-                'raw' => ['failure' => $reason, 'auto_renew' => true],
+                'raw' => array_filter([
+                    'failure' => $reason,
+                    'auto_renew' => true,
+                    'code' => $code,
+                    'decline_code' => $declineCode,
+                ], fn ($v) => $v !== null),
             ]);
         } catch (\Throwable) {
             // Duplicate intent id (idempotent replay) — already recorded.

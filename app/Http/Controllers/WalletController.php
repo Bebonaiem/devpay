@@ -131,13 +131,47 @@ class WalletController extends Controller
         abort_unless($invoice->user_id === auth()->id() && $invoice->isPayable(), 403);
 
         $user = $request->user();
-        $gateway = app(GatewayManager::class)->find((string) ($invoice->gateway ?? 'stripe'), requireEnabled: true);
+
+        // Saved cards are a Stripe capability regardless of which
+        // gateway the invoice was opened with (a manual invoice must
+        // still be chargeable to the saved card).
+        $gateway = app(GatewayManager::class)->find('stripe', true);
 
         if ($gateway && $gateway->supportsBillingAgreements() && $gateway->charge($invoice, $user)) {
             return redirect()->route('invoices.show', $invoice)->with('status', __('Charged to saved card.'));
         }
 
-        return back()->withErrors(['gateway' => __('Saved card charge failed. Pay manually.')]);
+        return back()->withErrors(['gateway' => $this->savedCardFailureMessage($invoice)]);
+    }
+
+    /**
+     * Translate the last recorded charge failure into an actionable
+     * customer message instead of one generic line for every cause.
+     */
+    protected function savedCardFailureMessage(Invoice $invoice): string
+    {
+        $failure = $invoice->payments()
+            ->where('status', 'failed')
+            ->latest('id')
+            ->first();
+
+        $code = (string) ($failure?->raw['code'] ?? '');
+        $decline = (string) ($failure?->raw['decline_code'] ?? '');
+        $reason = (string) ($failure?->raw['failure'] ?? '');
+
+        if (in_array($code, ['authentication_required', 'payment_intent_authentication_failure'], true)
+            || str_contains($reason, 'requires_action')
+            || str_contains($reason, 'authentication')) {
+            return __('Your card needs verification. Pay via the Stripe checkout to confirm it.');
+        }
+
+        if (in_array($code, ['card_declined', 'expired_card'], true)
+            || in_array($decline, ['insufficient_funds', 'card_declined', 'generic_decline', 'expired_card'], true)
+            || str_contains($reason, 'declined')) {
+            return __('Your saved card was declined. Try another card or pay manually.');
+        }
+
+        return __('Saved card charge failed. Pay manually.');
     }
 
     public function destroyToken(int $tokenId)

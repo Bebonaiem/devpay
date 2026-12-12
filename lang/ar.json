@@ -693,6 +693,8 @@
     "Proof of transfer": "إثبات التحويل",
     "Download proof": "تحميل الإثبات",
     "This invoice is already settled.": "الفاتورة دي مسددة خلاص.",
+    "Your card needs verification. Pay via the Stripe checkout to confirm it.": "الكارت محتاج تأكيد. ادفع من صفحة Stripe للتأكيد.",
+    "Your saved card was declined. Try another card or pay manually.": "الكارت المحفوظ اترفض. جرّب كارت تاني أو ادفع يدويًا.",
     "Send to": "ابعت على",
     "Confirm via": "أكّد عن طريق",
     "After you pay, our team approves the invoice and your service activates.": "بعد ما تدفع، فريقنا بيعتمد الفاتورة وخدمتك بتشتغل.",

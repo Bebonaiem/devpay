@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\BillingService;
+use App\Services\GatewayManager;
 use Gateways\Manual\Gateway as ManualGateway;
 use Gateways\PayPal\Gateway;
 use Gateways\Stripe\Gateway as StripeGateway;
@@ -605,6 +606,59 @@ class GatewayFlowsTest extends TestCase
             ->assertSee('id="payModal"', false)
             ->assertSee('data-open-pay', false)
             ->assertSee('pm-claim-reference', false);
+    }
+
+    public function test_auto_renew_charges_stripe_regardless_of_invoice_gateway(): void
+    {
+        $invoice = $this->makeInvoice();
+        $invoice->update(['gateway' => 'manual']);
+
+        $gateway = Mockery::mock();
+        $gateway->shouldReceive('supportsBillingAgreements')->once()->andReturnTrue();
+        $gateway->shouldReceive('charge')->once()->andReturnTrue();
+
+        $manager = Mockery::mock();
+        $manager->shouldReceive('find')->once()->with('stripe', true)->andReturn($gateway);
+        $this->app->instance(GatewayManager::class, $manager);
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.auto-renew', $invoice))
+            ->assertRedirect(route('invoices.show', $invoice))
+            ->assertSessionHas('status', __('Charged to saved card.'));
+    }
+
+    public function test_auto_renew_failure_message_maps_stripe_codes(): void
+    {
+        $invoice = $this->makeInvoice();
+        $invoice->update(['gateway' => 'manual']);
+
+        Payment::query()->create([
+            'invoice_id' => $invoice->id, 'gateway' => 'stripe', 'txn_id' => null,
+            'amount' => $invoice->total, 'currency' => $invoice->currency, 'status' => 'failed',
+            'raw' => ['failure' => 'Your card was declined.', 'code' => 'card_declined', 'auto_renew' => true],
+        ]);
+
+        $gateway = Mockery::mock();
+        $gateway->shouldReceive('supportsBillingAgreements')->andReturnTrue();
+        $gateway->shouldReceive('charge')->andReturnFalse();
+
+        $manager = Mockery::mock();
+        $manager->shouldReceive('find')->with('stripe', true)->andReturn($gateway);
+        $this->app->instance(GatewayManager::class, $manager);
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.auto-renew', $invoice))
+            ->assertSessionHasErrors(['gateway' => __('Your saved card was declined. Try another card or pay manually.')]);
+
+        Payment::query()->create([
+            'invoice_id' => $invoice->id, 'gateway' => 'stripe', 'txn_id' => null,
+            'amount' => $invoice->total, 'currency' => $invoice->currency, 'status' => 'failed',
+            'raw' => ['failure' => 'The card requires authentication.', 'code' => 'authentication_required', 'auto_renew' => true],
+        ]);
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.auto-renew', $invoice))
+            ->assertSessionHasErrors(['gateway' => __('Your card needs verification. Pay via the Stripe checkout to confirm it.')]);
     }
 
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void
