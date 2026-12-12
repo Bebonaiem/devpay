@@ -19,7 +19,7 @@
         <div class="ph-actions">
             <a class="btn ghost" href="{{ route('invoices.pdf', $invoice) }}">@include('partials.icon', ['name' => 'download']) {{ __('Download PDF') }}</a>
             @if($invoice->isPayable())
-                <a class="btn" href="#pay">@include('partials.icon', ['name' => 'card']) {{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}</a>
+                <button class="btn" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}</button>
             @endif
         </div>
     </div>
@@ -67,21 +67,7 @@
                 </div>
                 <p class="mut small">{{ __('After you pay, our team approves the invoice and your service activates.') }}</p>
             @endif
-            <form method="POST" action="{{ route('invoices.manual-claim', $invoice) }}" enctype="multipart/form-data" data-submit-loading>
-                @csrf
-                <div class="grid-2">
-                    <div class="field">
-                        <label class="lbl" for="manual-claim-reference">{{ __('Transfer reference (optional)') }}</label>
-                        <input class="in" id="manual-claim-reference" type="text" name="reference" value="{{ old('reference', $invoice->meta['manual_claim']['reference'] ?? '') }}" placeholder="{{ $invoice->displayNumber() }}" maxlength="120">
-                    </div>
-                    <div class="field">
-                        <label class="lbl" for="manual-claim-proof">{{ __('Proof of transfer (optional)') }}</label>
-                        <input class="in" id="manual-claim-proof" type="file" name="proof" accept=".jpg,.jpeg,.png,.webp,.pdf">
-                        <div class="help">{{ __('Screenshot or PDF, up to 5MB.') }}@if(! empty($invoice->meta['manual_claim']['proof_name'])) {{ __('Current proof:') }} {{ $invoice->meta['manual_claim']['proof_name'] }}@endif</div>
-                    </div>
-                </div>
-                <button class="btn" type="submit">@include('partials.icon', ['name' => 'check']) {{ __('I have paid — notify the team') }}</button>
-            </form>
+            <button class="btn" type="button" data-open-pay="manual">@include('partials.icon', ['name' => 'check']) {{ __('Submit payment claim') }}</button>
         </div>
     @endif
 
@@ -156,28 +142,9 @@
             @if($invoice->isPayable())
                 <div class="card hot" id="pay" data-reveal>
                     <div class="card-head"><h2>{{ __('Pay now') }}</h2><span class="pill warn">{{ __($invoice->status) }}</span></div>
-                    <form method="POST" action="{{ route('invoices.pay', $invoice) }}" data-submit-loading>
-                        @csrf
-                        <div class="wallet-box" style="margin-bottom:12px">
-                            <label class="switch" style="padding:0">
-                                <input type="checkbox" name="use_wallet" value="1" @checked((float) auth()->user()->balance > 0)>
-                                <span class="sw-text">
-                                    <strong>{{ __('Use wallet balance') }}</strong>
-                                    <small>{{ \App\Services\BillingService::money((float) auth()->user()->balance) }} {{ __('available') }}</small>
-                                </span>
-                            </label>
-                        </div>
-                        @if($gateways->count())
-                            <label class="lbl">{{ __('Payment gateway') }}</label>
-                            @foreach($gateways as $gw)
-                                <label class="pay-opt" style="margin-bottom:8px">
-                                    <input type="radio" name="gateway" value="{{ $gw['slug'] }}" @checked($loop->first)>
-                                    <span class="po-main"><span class="po-name">{{ $gw['name'] }}</span></span>
-                                </label>
-                            @endforeach
-                        @endif
-                        <button class="btn block lg" type="submit">{{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}</button>
-                    </form>
+                    <p class="mut small">{{ __('Pick a payment method to continue securely.') }}</p>
+                    <button class="btn block lg" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Choose payment method') }}</button>
+                    <p class="faint tiny" style="margin:10px 0 0;text-align:center">{{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::money((float) auth()->user()->balance) }}</span></p>
                     @if(auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id)
                         <form method="POST" action="{{ route('invoices.auto-renew', $invoice) }}" style="margin-top:8px">@csrf
                             <button class="btn ghost block" type="submit">{{ __('Charge saved card') }}</button>
@@ -215,4 +182,14 @@
         </aside>
     </div>
 </section>
+
+    @if($invoice->isPayable())
+        @include('partials.payment-modal', [
+            'pmAction' => route('invoices.pay', $invoice),
+            'pmTotal' => (float) $invoice->total,
+            'pmBalance' => (float) auth()->user()->balance,
+            'pmGateways' => $gateways,
+            'pmInvoice' => $invoice,
+        ])
+    @endif
 @endsection

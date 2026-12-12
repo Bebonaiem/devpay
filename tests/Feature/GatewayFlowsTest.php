@@ -594,6 +594,19 @@ class GatewayFlowsTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_invoice_page_renders_payment_modal(): void
+    {
+        $invoice = $this->makeInvoice();
+        $invoice->update(['gateway' => 'manual']);
+
+        $this->actingAs($this->client)
+            ->get(route('invoices.show', $invoice))
+            ->assertOk()
+            ->assertSee('id="payModal"', false)
+            ->assertSee('data-open-pay', false)
+            ->assertSee('pm-claim-reference', false);
+    }
+
     public function test_paypal_completed_with_wrong_amount_is_recorded_not_paid(): void
     {
         $invoice = $this->makeInvoice();

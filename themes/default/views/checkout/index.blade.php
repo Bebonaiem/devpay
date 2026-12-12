@@ -56,40 +56,14 @@
 
                 <section class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Payment method') }}</h2></div>
-
-                    @forelse($gateways as $gw)
-                        <label class="pay-opt">
-                            <input type="radio" name="gateway" value="{{ $gw['slug'] }}" @checked($loop->first)>
-                            <span class="po-main">
-                                <span class="po-name">{{ $gw['name'] }}</span>
-                                <span class="po-sub">{{ __('You will be redirected to :gateway to complete payment.', ['gateway' => $gw['name']]) }}</span>
-                            </span>
-                            <span class="po-badge {{ $gw['slug'] === 'manual' ? 'manual' : '' }}">{{ $gw['slug'] === 'manual' ? __('Manual') : __('Instant') }}</span>
-                        </label>
-                    @empty
-                        <div class="notice warning" style="margin:0">
-                            <span class="eico">@include('partials.icon', ['name' => 'alert'])</span>
-                            <div>{{ __('No payment gateway is enabled right now. You can still pay from your wallet balance if it covers the total.') }}</div>
-                        </div>
-                    @endforelse
-                </section>
-
-                <section class="wallet-box" data-reveal>
-                    <div class="wb-top">
-                        <span class="eico">@include('partials.icon', ['name' => 'wallet'])</span>
-                        <div>
-                            <strong>{{ __('Wallet balance') }}</strong>
-                            <div class="small mut">{{ $balance >= $total ? __('Covers the full total') : __('Can be applied as partial credit') }}</div>
-                        </div>
-                        <span class="wb-balance">{{ \App\Services\BillingService::money($balance) }}</span>
-                    </div>
-                    <label class="switch" style="padding-bottom:0">
-                        <input type="checkbox" name="use_wallet" value="1" @checked($balance > 0)>
-                        <span class="sw-text">
-                            <strong>{{ __('Use wallet balance') }}</strong>
-                            <small>{{ __('We credit it first, then charge the rest to the gateway.') }}</small>
-                        </span>
-                    </label>
+                    <p class="mut small">{{ __('Pick how you want to pay — card, wallet, or manual transfer.') }}</p>
+                    <button class="btn ghost block" type="button" data-open-pay>
+                        @include('partials.icon', ['name' => 'card']) {{ __('Choose payment method') }}
+                    </button>
+                    <p class="faint tiny" style="margin:12px 0 0">
+                        @include('partials.icon', ['name' => 'wallet']) {{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::money($balance) }}</span>
+                        @if($balance >= $total) · {{ __('Covers the full total') }}@endif
+                    </p>
                 </section>
 
                 <section class="card flat" data-reveal>
@@ -122,7 +96,7 @@
                     @endunless
                 </div>
 
-                <button class="btn block lg" type="submit">
+                <button class="btn block lg" type="button" data-open-pay>
                     @include('partials.icon', ['name' => 'lock'])
                     {{ __('Pay :amount', ['amount' => \App\Services\BillingService::money($total)]) }}
                 </button>
@@ -138,6 +112,14 @@
                 </ul>
             </aside>
         </div>
+
+        @include('partials.payment-modal', [
+            'pmAction' => route('checkout.store'),
+            'pmTotal' => $total,
+            'pmBalance' => $balance,
+            'pmGateways' => $gateways,
+            'pmInvoice' => null,
+        ])
     </form>
 </section>
 @endsection
