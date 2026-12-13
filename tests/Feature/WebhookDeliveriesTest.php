@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\WebhookDelivery;
+use App\Models\WebhookEndpoint;
+use App\Services\OutgoingWebhookService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class WebhookDeliveriesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $owner;
+
+    protected User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Role::findOrCreate('admin');
+        Role::findOrCreate('support');
+        Role::findOrCreate('client');
+
+        $this->owner = User::query()->create([
+            'name' => 'Owner', 'email' => 'owner@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $this->owner->assignRole('client');
+
+        $this->admin = User::query()->create([
+            'name' => 'Admin', 'email' => 'admin@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $this->admin->assignRole('admin');
+    }
+
+    protected function makeEndpoint(array $overrides = []): WebhookEndpoint
+    {
+        return $this->owner->webhookEndpoints()->create(array_merge([
+            'name' => 'Probe hook',
+            'url' => 'https://hooks.example.com/x',
+            'secret' => 'wh_testsecret',
+            'events' => ['invoice.paid'],
+            'active' => true,
+        ], $overrides));
+    }
+
+    protected function deliver(WebhookEndpoint $endpoint): bool
+    {
+        return app(OutgoingWebhookService::class)->deliverTo($endpoint, 'invoice.paid', ['invoice_id' => 1]);
+    }
+
+    public function test_successful_delivery_is_recorded(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+        $endpoint = $this->makeEndpoint();
+
+        $this->assertTrue($this->deliver($endpoint));
+
+        $this->assertDatabaseHas('webhook_deliveries', [
+            'webhook_endpoint_id' => $endpoint->id,
+            'event' => 'invoice.paid',
+            'status_code' => 200,
+            'success' => 1,
+        ]);
+        $this->assertEquals('ok', $endpoint->fresh()->last_status);
+    }
+
+    public function test_failed_http_response_is_recorded(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response('nope', 503)]);
+        $endpoint = $this->makeEndpoint();
+
+        $this->assertFalse($this->deliver($endpoint));
+
+        $row = WebhookDelivery::query()->firstOrFail();
+        $this->assertEquals(0, (int) $row->success);
+        $this->assertEquals(503, $row->status_code);
+        $this->assertStringContainsString('503', (string) $row->error);
+    }
+
+    public function test_connection_exception_is_recorded(): void
+    {
+        Http::fake(function () {
+            throw new ConnectionException('connection refused');
+        });
+        $endpoint = $this->makeEndpoint();
+
+        $this->assertFalse($this->deliver($endpoint));
+
+        $row = WebhookDelivery::query()->firstOrFail();
+        $this->assertEquals(0, (int) $row->success);
+        $this->assertStringContainsString('connection refused', (string) $row->error);
+    }
+
+    public function test_blocked_unsafe_url_is_recorded(): void
+    {
+        $endpoint = $this->makeEndpoint(['url' => 'http://127.0.0.1/hook']);
+
+        $this->assertTrue($this->deliver($endpoint));
+
+        $row = WebhookDelivery::query()->firstOrFail();
+        $this->assertEquals(0, (int) $row->success);
+        $this->assertStringContainsString('Blocked', (string) $row->error);
+        $this->assertEquals('blocked', $endpoint->fresh()->last_status);
+    }
+
+    public function test_developers_page_shows_recent_deliveries(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+        $this->deliver($this->makeEndpoint());
+
+        $this->actingAs($this->owner)
+            ->get('/developers')
+            ->assertOk()
+            ->assertSee('Recent deliveries')
+            ->assertSee('invoice.paid');
+    }
+
+    public function test_admin_deliveries_page_is_admin_only(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+        $this->deliver($this->makeEndpoint());
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.webhook-deliveries.index'))
+            ->assertOk()
+            ->assertSee('invoice.paid')
+            ->assertSee('hooks.example.com');
+
+        $support = User::query()->create([
+            'name' => 'Support', 'email' => 'support@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $support->assignRole('support');
+
+        $this->actingAs($support)
+            ->get(route('admin.webhook-deliveries.index'))
+            ->assertForbidden();
+    }
+
+    public function test_prune_logs_removes_old_deliveries(): void
+    {
+        $endpoint = $this->makeEndpoint();
+
+        $old = WebhookDelivery::query()->create([
+            'webhook_endpoint_id' => $endpoint->id, 'event' => 'invoice.paid',
+            'status_code' => 200, 'success' => true,
+        ]);
+        $old->forceFill(['created_at' => now()->subDays(100)])->save();
+
+        $recent = WebhookDelivery::query()->create([
+            'webhook_endpoint_id' => $endpoint->id, 'event' => 'invoice.paid',
+            'status_code' => 200, 'success' => true,
+        ]);
+
+        $this->artisan('billing:prune-logs')->assertExitCode(0);
+
+        $this->assertDatabaseMissing('webhook_deliveries', ['id' => $old->id]);
+        $this->assertDatabaseHas('webhook_deliveries', ['id' => $recent->id]);
+    }
+}

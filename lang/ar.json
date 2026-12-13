@@ -1,4 +1,9 @@
 {
+    "Error": "خطأ",
+    "Every outgoing webhook attempt, newest first.": "كل محاولة توصيل ويب هوك، الأحدث أولًا.",
+    "No webhook deliveries yet.": "لا توجد توصيلات ويب هوك بعد.",
+    "Recent deliveries": "آخر التوصيلات",
+    "Webhook deliveries": "توصيلات الويب هوك",
     "Active sessions": "الجلسات النشطة",
     "Last activity": "آخر نشاط",
     "No active sessions recorded.": "لا توجد جلسات نشطة مسجلة.",

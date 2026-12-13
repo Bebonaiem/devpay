@@ -12,7 +12,9 @@ class DeveloperController extends Controller
 {
     public function index(Request $request)
     {
-        $endpoints = $request->user()->webhookEndpoints()->get();
+        $endpoints = $request->user()->webhookEndpoints()
+            ->with(['deliveries' => fn ($q) => $q->limit(5)])
+            ->get();
 
         return view('developers.index', [
             'endpoints' => $endpoints,

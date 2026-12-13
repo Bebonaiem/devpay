@@ -36,6 +36,9 @@
                         <div class="lr-title" style="font-size:.92rem">{{ $ep->name }}</div>
                         <div class="lr-sub mono">{{ $ep->url }}</div>
                         <div class="lr-sub">{{ implode(', ', $ep->events ?? []) }} · {{ __('last: :s', ['s' => $ep->last_status ?? '—']) }}</div>
+                        @if($ep->deliveries->isNotEmpty())
+                            <div class="lr-sub">{{ __('Recent deliveries') }}: {{ $ep->deliveries->map(fn ($d) => ($d->success ? '✓' : '✗').' '.$d->event.' ('.($d->status_code ?? '—').') '.$d->created_at->format('Y-m-d H:i'))->implode(' · ') }}</div>
+                        @endif
                     </div>
                     <div class="row-flex" style="gap:6px;flex-wrap:nowrap">
                         <form method="POST" action="{{ route('developers.webhooks.toggle', $ep) }}">@csrf<button class="btn dark sm" type="submit">{{ $ep->active ? __('Pause') : __('Resume') }}</button></form>
