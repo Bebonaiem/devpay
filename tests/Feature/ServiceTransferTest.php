@@ -219,7 +219,8 @@ class ServiceTransferTest extends TestCase
         $this->assertEquals($this->recipient->id, $service->fresh()->user_id);
 
         Http::assertSent(fn ($r) => str_contains($r->url(), '/servers/55/details')
-            && ($r->data()['owner_id'] ?? null) === 77);
+            && ($r->data()['user'] ?? null) === 77
+            && ! empty($r->data()['name']));
     }
 
     public function test_panel_failure_blocks_the_transfer(): void

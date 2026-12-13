@@ -291,7 +291,7 @@ class PterodactylClient
         $this->patch("/servers/{$id}/startup", $startup);
     }
 
-    /** @param array<string, mixed> $details e.g. ['owner_id' => 42] */
+    /** @param array<string, mixed> $details e.g. ['name' => 'My Server', 'user' => 42] */
     public function updateServerDetails(int $id, array $details): void
     {
         $this->patch("/servers/{$id}/details", $details);

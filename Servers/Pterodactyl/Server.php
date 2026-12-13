@@ -810,7 +810,15 @@ class Server implements GameServer
             throw new \RuntimeException('Could not resolve panel user for '.$newOwner->email.'.');
         }
 
-        $client->updateServerDetails((int) $service->ptero_server_id, ['owner_id' => (int) $panelUser['id']]);
+        // The panel details endpoint requires the current name plus
+        // the new owner under the `user` key (422s verified live).
+        $current = $client->server((int) $service->ptero_server_id);
+        $name = $current['name'] ?? $service->properties['server_name'] ?? ('Service-'.$service->id);
+
+        $client->updateServerDetails((int) $service->ptero_server_id, [
+            'name' => $name,
+            'user' => (int) $panelUser['id'],
+        ]);
         $service->update(['ptero_user_id' => (int) $panelUser['id']]);
     }
 
