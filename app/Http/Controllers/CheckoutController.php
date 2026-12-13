@@ -8,13 +8,17 @@ use App\Models\Product;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CheckoutController extends Controller
 {
     public function index(BillingService $billing)
     {
         $cart = CartController::cart();
-        abort_if($cart === [], 400, 'Cart is empty.');
+
+        if ($cart === []) {
+            return redirect()->route('cart.index')->withErrors(['cart' => __('Your cart is empty.')]);
+        }
 
         $quote = $billing->quote($cart, session('coupon'), auth()->user()->country);
         $gateways = app(GatewayManager::class)->enabled();
@@ -51,7 +55,10 @@ class CheckoutController extends Controller
 
         $user = $request->user();
         $cart = CartController::cart();
-        abort_if($cart === [], 400, 'Cart is empty.');
+
+        if ($cart === []) {
+            return redirect()->route('cart.index')->withErrors(['cart' => __('Your cart is empty.')]);
+        }
 
         $order = $billing->createOrder($user, $cart, session('coupon'));
         $invoice = $order->invoices()->latest()->firstOrFail();
@@ -86,7 +93,16 @@ class CheckoutController extends Controller
 
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
-        return redirect()->away($gateway->pay($invoice));
+        try {
+            return redirect()->away($gateway->pay($invoice));
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('invoices.show', $invoice)
+                ->withErrors(['gateway' => __('Payment could not be started. Please try again.')]);
+        }
     }
 
     public function success(Request $request, Invoice $invoice)

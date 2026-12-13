@@ -16,7 +16,7 @@
     </div>
     <div class="actions">
         @if($ticket->status !== 'closed')
-            <form class="inline" method="POST" action="{{ route('admin.tickets.close', $ticket) }}">@csrf<button class="btn secondary">{{ __('Close ticket') }}</button></form>
+            <form class="inline" method="POST" action="{{ route('admin.tickets.close', $ticket) }}">@csrf<button class="btn secondary" type="submit">{{ __('Close ticket') }}</button></form>
         @endif
     </div>
 </div>
@@ -49,7 +49,7 @@
     @if($ticket->status !== 'closed')
         <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data">@csrf
             @if($canned->count())
-                <select id="canned-select" style="margin-bottom:8px">
+                <select id="canned-select" style="margin-bottom:8px" aria-label="{{ __('Insert canned reply…') }}">
                     <option value="">{{ __('Insert canned reply…') }}</option>
                     @foreach($canned as $c)<option value="{{ $c->id }}" data-body="{{ $c->body }}">{{ $c->title }}</option>@endforeach
                 </select>
@@ -64,14 +64,14 @@
                 })();
                 </script>
             @endif
-            <textarea name="message" rows="4" required placeholder="{{ __('Write the reply the customer will get by email too…') }}"></textarea>
+            <textarea name="message" rows="4" required aria-label="{{ __('Reply') }}" placeholder="{{ __('Write the reply the customer will get by email too…') }}"></textarea>
             <div style="margin:10px 0">
-                <label style="font-size:.85rem;color:var(--mut)">{{ __('Attachments') }} <small>({{ __('Optional, max 3 files') }})</small></label>
+                <label for="admin-attachments" style="font-size:.85rem;color:var(--mut)">{{ __('Attachments') }} <small>({{ __('Optional, max 3 files') }})</small></label>
                 <input id="admin-attachments" class="multi-file" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" style="display:block;margin-top:4px" data-max-files="3" data-max-message="{{ __('You can attach up to 3 files.') }}">
                 <div class="file-chips" data-file-chips data-remove-label="{{ __('Remove') }}"></div>
                 <p data-file-error style="color:var(--bad);font-size:.82rem;margin:6px 0 0" hidden></p>
             </div>
-            <button class="btn">{{ __('Reply') }}</button>
+            <button class="btn" type="submit">{{ __('Reply') }}</button>
         </form>
     @endif
 </div>

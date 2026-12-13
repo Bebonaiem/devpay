@@ -13,6 +13,7 @@ use App\Services\ServerManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ServiceController extends Controller
 {
@@ -87,7 +88,16 @@ class ServiceController extends Controller
         $gateway = app(GatewayManager::class)->enabled()->first();
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
-        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+        try {
+            return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('services.show', $service)
+                ->withErrors(['gateway' => __('Payment could not be started. Please try again.')]);
+        }
     }
 
     public function power(Request $request, Service $service)

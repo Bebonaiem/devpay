@@ -13,6 +13,7 @@ use App\Support\Locales;
 use ArPHP\I18N\Arabic;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class InvoiceController extends Controller
 {
@@ -79,7 +80,16 @@ class InvoiceController extends Controller
 
         abort_if(! $gateway, 422, 'Gateway not available.');
 
-        return redirect()->away($gateway->pay($invoice));
+        try {
+            return redirect()->away($gateway->pay($invoice));
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('invoices.show', $invoice)
+                ->withErrors(['gateway' => __('Payment could not be started. Please try again.')]);
+        }
     }
 
     /**

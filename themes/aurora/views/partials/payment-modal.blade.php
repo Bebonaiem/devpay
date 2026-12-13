@@ -100,6 +100,7 @@
 
         @if(($pmInvoice ?? null) && $pmAlreadyManual)
             <form method="POST" action="{{ route('invoices.manual-claim', $pmInvoice) }}" enctype="multipart/form-data" data-submit-loading data-method-panel="manual" hidden>
+                @csrf
                 <div class="pm-section" style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
                     <div class="field">
                         <label class="lbl" for="pm-claim-reference">{{ __('Transfer reference (optional)') }}</label>

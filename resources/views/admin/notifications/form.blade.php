@@ -19,7 +19,7 @@
         <label><input type="checkbox" name="channels_enabled" value="1" @checked(old('channels_enabled', $template->channels_enabled))> {{ __('Send Discord / Telegram') }}</label>
         <label><input type="checkbox" name="active" value="1" @checked(old('active', $template->active))> {{ __('Active') }}</label>
     </div>
-    <button class="btn">{{ __('Save template') }}</button>
+    <button class="btn" type="submit">{{ __('Save template') }}</button>
 </form>
 </div>
 @endsection

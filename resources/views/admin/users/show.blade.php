@@ -24,7 +24,7 @@
         <form class="inline" method="POST" action="{{ route('admin.users.balance', $user) }}">@csrf
             <div style="display:flex;gap:8px">
                 <input name="amount" type="number" step="0.01" placeholder="+50 / −20" style="margin:0" aria-label="{{ __('Amount in :code', ['code' => \App\Models\Currency::baseCode()]) }}">
-                <button class="btn">{{ __('Apply') }}</button>
+                <button class="btn" type="submit">{{ __('Apply') }}</button>
             </div>
         </form>
     </div>
@@ -35,7 +35,7 @@
                 <select name="role" style="margin:0" aria-label="{{ __('Role') }}">
                     @foreach(['client', 'support', 'accountant', 'admin'] as $r)<option @selected($user->hasRole($r))>{{ $r }}</option>@endforeach
                 </select>
-                <button class="btn secondary">{{ __('Set') }}</button>
+                <button class="btn secondary" type="submit">{{ __('Set') }}</button>
             </div>
         </form>
     </div>

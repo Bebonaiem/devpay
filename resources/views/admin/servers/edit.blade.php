@@ -23,7 +23,7 @@
                     placeholder="{{ ($field['type'] ?? '') === 'password' ? __('•••••• (leave blank to keep)') : '' }}">
             @endif
         @endforeach
-        <button class="btn">{{ __('Save & test') }}</button>
+        <button class="btn" type="submit">{{ __('Save & test') }}</button>
     </form>
 </div>
 <aside class="help">

@@ -7,7 +7,7 @@
         <h1>{{ $coupon->exists ? $coupon->code : __('New coupon') }}</h1>
     </div>
     @if($coupon->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">
@@ -45,7 +45,7 @@
     </div>
     <label><input type="checkbox" name="active" value="1" @checked(old('active', $coupon->active ?? true))> {{ __('Active') }}</label>
     <label><input type="checkbox" name="recurring" value="1" @checked(old('recurring', $coupon->recurring ?? false))> {{ __('Recurring discount on renewals') }}</label>
-    <br><button class="btn">{{ __('Save coupon') }}</button>
+    <br><button class="btn" type="submit">{{ __('Save coupon') }}</button>
 </form>
 </div>
 <script>

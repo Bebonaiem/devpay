@@ -12,7 +12,7 @@
     <div class="toolbar" style="padding:16px 20px 0">
         <form class="search" method="GET" action="{{ route('admin.services.index') }}">
             <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search id, email, status, panel id…') }}" aria-label="{{ __('Search services') }}">
-            <button class="btn secondary">{{ __('Search') }}</button>
+            <button class="btn secondary" type="submit">{{ __('Search') }}</button>
         </form>
         <span class="count">{{ __(':n found', ['n' => $services->total()]) }}</span>
     </div>

@@ -19,11 +19,11 @@
     @endif
 </dl>
 <div class="actionbar">
-    <form class="inline" method="POST" action="{{ route('admin.services.unsuspend', $service) }}">@csrf<button class="btn ok">{{ __('Unsuspend') }}</button></form>
-    <form class="inline" method="POST" action="{{ route('admin.services.suspend', $service) }}">@csrf<button class="btn danger">{{ __('Suspend') }}</button></form>
-    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.retry', $service) }}">@csrf<button class="btn secondary">{{ __('Retry provisioning') }}</button></form>@endrole
-    <form class="inline" method="POST" action="{{ route('admin.services.sync', $service) }}">@csrf<button class="btn secondary">{{ __('Sync from panel') }}</button></form>
-    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.terminate', $service) }}" data-confirm="{{ __('Terminate and delete the panel server?') }}">@csrf<button class="btn danger">{{ __('Terminate') }}</button></form>@endrole
+    <form class="inline" method="POST" action="{{ route('admin.services.unsuspend', $service) }}">@csrf<button class="btn ok" type="submit">{{ __('Unsuspend') }}</button></form>
+    <form class="inline" method="POST" action="{{ route('admin.services.suspend', $service) }}">@csrf<button class="btn danger" type="submit">{{ __('Suspend') }}</button></form>
+    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.retry', $service) }}">@csrf<button class="btn secondary" type="submit">{{ __('Retry provisioning') }}</button></form>@endrole
+    <form class="inline" method="POST" action="{{ route('admin.services.sync', $service) }}">@csrf<button class="btn secondary" type="submit">{{ __('Sync from panel') }}</button></form>
+    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.terminate', $service) }}" data-confirm="{{ __('Terminate and delete the panel server?') }}">@csrf<button class="btn danger" type="submit">{{ __('Terminate') }}</button></form>@endrole
 </div>
 <div class="card flat">
     <h2>{{ __('Renewal invoices') }}</h2>

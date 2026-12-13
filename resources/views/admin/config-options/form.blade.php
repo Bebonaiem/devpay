@@ -7,7 +7,7 @@
         <h1>{{ $option->exists ? $option->name() : __('New option') }}</h1>
     </div>
     @if($option->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.config-options.destroy', $option) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.config-options.destroy', $option) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:720px">
@@ -81,7 +81,7 @@
     </div>
     <label><input type="checkbox" name="required" value="1" @checked(old('required', $option->required ?? false))> {{ __('Required') }}</label>
     <label><input type="checkbox" name="active" value="1" @checked(old('active', $option->active ?? true))> {{ __('Active') }}</label>
-    <br><button class="btn">{{ __('Save option') }}</button>
+    <br><button class="btn" type="submit">{{ __('Save option') }}</button>
 </form>
 </div>
 <script>

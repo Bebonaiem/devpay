@@ -8,9 +8,9 @@
         <p class="sub">{{ __('Keys, connection, and the auto-created webhook — all in one place.') }}</p>
     </div>
     <div class="actions">
-        <form class="inline" method="POST" action="{{ route('admin.gateways.test', $slug) }}">@csrf<button class="btn secondary">{{ __('Test connection') }}</button></form>
+        <form class="inline" method="POST" action="{{ route('admin.gateways.test', $slug) }}">@csrf<button class="btn secondary" type="submit">{{ __('Test connection') }}</button></form>
         @if($extra)
-            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" data-confirm="{{ __('Create a fresh webhook endpoint in Stripe and store its secret automatically?') }}">@csrf<button class="btn">{{ __('Auto-create webhook + secret') }}</button></form>
+            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" data-confirm="{{ __('Create a fresh webhook endpoint in Stripe and store its secret automatically?') }}">@csrf<button class="btn" type="submit">{{ __('Auto-create webhook + secret') }}</button></form>
         @endif
     </div>
 </div>
@@ -60,7 +60,7 @@
                     placeholder="{{ ($field['type'] ?? '') === 'password' ? __('•••••• (leave blank to keep)') : '' }}">
             @endif
         @endforeach
-        <button class="btn">{{ __('Save keys') }}</button>
+        <button class="btn" type="submit">{{ __('Save keys') }}</button>
     </form>
 </div>
 @endsection

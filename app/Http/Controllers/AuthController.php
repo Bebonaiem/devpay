@@ -7,6 +7,7 @@ use App\Models\Referral;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\NotificationService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -86,14 +87,19 @@ class AuthController extends Controller
         ]);
 
         if ($secret = Setting::get('site.turnstile_secret')) {
-            $ok = Http::asForm()->timeout(10)->post(
-                'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-                [
-                    'secret' => $secret,
-                    'response' => (string) $request->input('cf-turnstile-response', ''),
-                    'remoteip' => $request->ip(),
-                ]
-            )->json('success', false);
+            try {
+                $ok = Http::asForm()->timeout(10)->post(
+                    'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+                    [
+                        'secret' => $secret,
+                        'response' => (string) $request->input('cf-turnstile-response', ''),
+                        'remoteip' => $request->ip(),
+                    ]
+                )->json('success', false);
+            } catch (ConnectionException $e) {
+                report($e);
+                $ok = false;
+            }
 
             if (! $ok) {
                 return back()->withErrors(['captcha' => __('Captcha check failed. Please try again.')])->onlyInput('email');

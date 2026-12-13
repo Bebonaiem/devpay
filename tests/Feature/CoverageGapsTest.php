@@ -16,6 +16,7 @@ use App\Services\WalletService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
@@ -125,6 +126,54 @@ class CoverageGapsTest extends TestCase
         ])->assertRedirect(route('verification.notice', ['email' => 'turnstile@test.com']));
 
         $this->assertNotNull(User::where('email', 'turnstile@test.com')->first());
+    }
+
+    public function test_turnstile_network_failure_blocks_registration_gracefully(): void
+    {
+        Setting::set('site.turnstile_secret', 'secret_x');
+
+        Http::fake(fn () => throw new ConnectionException('cURL error 60: SSL certificate problem'));
+
+        $this->post(route('register'), [
+            'first_name' => 'Turn',
+            'last_name' => 'Stile',
+            'email' => 'turnstile-down@test.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'cf-turnstile-response' => 'token_123',
+        ])->assertSessionHasErrors('captcha');
+
+        $this->assertNull(User::where('email', 'turnstile-down@test.com')->first());
+    }
+
+    public function test_empty_cart_checkout_redirects_to_cart_with_error(): void
+    {
+        $this->actingAs($this->client)
+            ->get(route('checkout.index'))
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('cart');
+
+        $this->actingAs($this->client)
+            ->post(route('checkout.store'))
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('cart');
+    }
+
+    public function test_gateway_start_failure_shows_friendly_error_on_invoice(): void
+    {
+        Setting::set('gateway.paypal.enabled', '1');
+        Setting::set('gateway.paypal.client_id', 'pp_id');
+        Setting::set('gateway.paypal.client_secret', 'pp_secret');
+        Setting::set('gateway.paypal.mode', 'sandbox');
+
+        Http::fake(fn () => throw new ConnectionException('cURL error 6: Could not resolve host'));
+
+        $invoice = $this->makeInvoice($this->client);
+
+        $this->actingAs($this->client)
+            ->post(route('invoices.pay', $invoice), ['gateway' => 'paypal'])
+            ->assertRedirect(route('invoices.show', $invoice))
+            ->assertSessionHasErrors('gateway');
     }
 
     public function test_api_resources_shape_and_abilities(): void

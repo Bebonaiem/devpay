@@ -29,7 +29,7 @@
                 <label class="lbl">{{ __('Or enter the key manually') }}</label>
                 <div class="frow">
                     <code class="addr" id="2fa-key" style="flex:1;overflow-wrap:anywhere">{{ $manualKey }}</code>
-                    <button class="btn dark sm" type="button" data-copy-target="#2fa-key" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy'])</button>
+                    <button class="btn dark sm" type="button" data-copy-target="#2fa-key" data-copied-text="{{ __('Copied!') }}" aria-label="{{ __('Copy') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy') }}</span></button>
                 </div>
             </div>
         </div>

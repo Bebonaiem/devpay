@@ -36,7 +36,7 @@
         <h2>{{ __('SEO') }}</h2>
         <label for="set-meta-title">{{ __('Meta title') }}</label><input id="set-meta-title" name="site[meta_title]" value="{{ old('site.meta_title', $settings['site.meta_title'] ?? '') }}">
         <label for="set-meta-description">{{ __('Meta description') }}</label><textarea id="set-meta-description" name="site[meta_description]" rows="2">{{ old('site.meta_description', $settings['site.meta_description'] ?? '') }}</textarea>
-        <p class="mut"><a href="{{ route('sitemap') }}" target="_blank">sitemap.xml</a> {{ __('is generated automatically.') }}</p>
+        <p class="mut"><a href="{{ route('sitemap') }}" target="_blank" rel="noopener">sitemap.xml</a> {{ __('is generated automatically.') }}</p>
     </div>
     <div class="card" data-tab-panel="security" hidden>
         <h2>{{ __('Staff security') }}</h2>
@@ -103,7 +103,7 @@
                     <td>{{ $meta['rtl'] ? 'RTL' : 'LTR' }}</td>
                     <td>
                         @if(array_key_exists($code, config('devliopay.extra_locales', [])))
-                            <form class="inline" method="POST" action="{{ route('admin.settings.locales.destroy', $code) }}" data-confirm="{{ __('Disable? Content in this language is kept.') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Disable') }}</button></form>
+                            <form class="inline" method="POST" action="{{ route('admin.settings.locales.destroy', $code) }}" data-confirm="{{ __('Disable? Content in this language is kept.') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Disable') }}</button></form>
                         @endif
                     </td>
                 </tr>
@@ -116,7 +116,7 @@
                         <option value="{{ $code }}">{{ $meta['name'] }} ({{ $code }})</option>
                     @endforeach
                 </select>
-                <button class="btn">+ {{ __('Add language') }}</button>
+                <button class="btn" type="submit">+ {{ __('Add language') }}</button>
             </form>
         @else
             <p class="mut">{{ __('All available languages are enabled.') }}</p>
@@ -127,7 +127,7 @@
                     <option value="{{ $code }}" @selected($code === $defaultContentLocale)>{{ $meta['name'] }} ({{ $code }})</option>
                 @endforeach
             </select>
-            <button class="btn secondary">{{ __('Set default content') }}</button>
+            <button class="btn secondary" type="submit">{{ __('Set default content') }}</button>
         </form>
     </div>
     <div class="card" data-tab-panel="email" style="grid-column:1/-1" hidden>
@@ -135,7 +135,7 @@
         <form class="inline" method="POST" action="{{ route('admin.settings.test-mail') }}">@csrf
             <div style="display:flex;gap:8px">
                 <input name="email" type="email" placeholder="you@example.com" style="margin:0" required aria-label="{{ __('Test email address') }}">
-                <button class="btn secondary">{{ __('Send') }}</button>
+                <button class="btn secondary" type="submit">{{ __('Send') }}</button>
             </div>
         </form>
     </div>
@@ -148,7 +148,7 @@
             <thead><tr><th scope="col">{{ __('Code') }}</th><th scope="col">{{ __('Symbol') }}</th><th scope="col">{{ __('Rate') }}</th><th scope="col">{{ __('Active') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($currencies as $c)
                 <tr><td class="mono"><b>{{ $c->code }}</b></td><td>{{ $c->symbol }}</td><td class="mono">{{ $c->rate }}</td><td><span class="badge {{ $c->active ? 'active' : 'closed' }}">{{ $c->active ? __('on') : __('off') }}</span></td>
-                <td><form class="inline" method="POST" action="{{ route('admin.settings.currencies.toggle', $c) }}">@csrf<button class="btn secondary">{{ __('Toggle') }}</button></form></td></tr>
+                <td><form class="inline" method="POST" action="{{ route('admin.settings.currencies.toggle', $c) }}">@csrf<button class="btn secondary" type="submit">{{ __('Toggle') }}</button></form></td></tr>
             @endforeach
         </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.currencies.store') }}" style="padding:0 20px 16px;display:block">@csrf
@@ -157,7 +157,7 @@
                 <input name="name" placeholder="{{ __('Egyptian Pound') }}" style="margin:0" required aria-label="{{ __('Currency name') }}">
                 <input name="symbol" placeholder="E£" style="margin:0;max-width:70px" required aria-label="{{ __('Currency symbol') }}">
                 <input name="rate" type="number" step="0.000001" min="0.000001" placeholder="48" style="margin:0;max-width:100px" required aria-label="{{ __('Exchange rate') }}">
-                <button class="btn">{{ __('Add') }}</button>
+                <button class="btn" type="submit">{{ __('Add') }}</button>
             </div>
         </form>
     </div>
@@ -167,7 +167,7 @@
             <thead><tr><th scope="col">{{ __('Country') }}</th><th scope="col">{{ __('Name') }}</th><th scope="col">{{ __('Rate %') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @foreach($taxes as $t)
                 <tr><td class="mono"><b>{{ $t->country }}</b></td><td>{{ $t->name }}</td><td class="mono">{{ $t->rate }}</td>
-                <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></td></tr>
+                <td><form class="inline" method="POST" action="{{ route('admin.settings.taxes.destroy', $t) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></td></tr>
             @endforeach
         </tbody></table>
         <form class="inline" method="POST" action="{{ route('admin.settings.taxes.store') }}" style="padding:0 20px 16px;display:block">@csrf
@@ -175,7 +175,7 @@
                 <input name="country" placeholder="EG" maxlength="2" style="margin:0;max-width:70px" required aria-label="{{ __('Country code') }}">
                 <input name="name" placeholder="VAT" style="margin:0" required aria-label="{{ __('Tax name') }}">
                 <input name="rate" type="number" step="0.01" placeholder="14" style="margin:0;max-width:90px" required aria-label="{{ __('Tax rate %') }}">
-                <button class="btn">{{ __('Add rule') }}</button>
+                <button class="btn" type="submit">{{ __('Add rule') }}</button>
             </div>
         </form>
     </div>

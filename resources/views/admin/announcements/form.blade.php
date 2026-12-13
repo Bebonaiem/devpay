@@ -7,7 +7,7 @@
         <h1>{{ $announcement->exists ? __('Edit announcement') : __('New announcement') }}</h1>
     </div>
     @if($announcement->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.announcements.destroy', $announcement) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.announcements.destroy', $announcement) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">
@@ -36,7 +36,7 @@
         <div><label for="f-ends-at">{{ __('Ends at') }}</label><input id="f-ends-at" name="ends_at" type="date" value="{{ old('ends_at', $announcement->ends_at?->format('Y-m-d')) }}"></div>
     </div>
     <label><input type="checkbox" name="active" value="1" @checked(old('active', $announcement->active ?? true))> {{ __('Active') }}</label>
-    <br><button class="btn">{{ __('Save') }}</button>
+    <br><button class="btn" type="submit">{{ __('Save') }}</button>
 </form>
 </div>
 @endsection

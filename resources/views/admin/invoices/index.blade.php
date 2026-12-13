@@ -12,7 +12,7 @@
     <div class="toolbar" style="padding:16px 20px 0">
         <form class="search" method="GET" action="{{ route('admin.invoices.index') }}">
             <input name="q" value="{{ request('q') }}" placeholder="{{ __('Search number, id, email, status…') }}" aria-label="{{ __('Search invoices') }}">
-            <button class="btn secondary">{{ __('Search') }}</button>
+            <button class="btn secondary" type="submit">{{ __('Search') }}</button>
         </form>
         <span class="count">{{ __(':n found', ['n' => $invoices->total()]) }}</span>
         <a class="btn secondary" style="padding:6px 12px;font-size:.8rem" href="{{ route('admin.invoices.index') }}">{{ __('All invoices') }}</a>

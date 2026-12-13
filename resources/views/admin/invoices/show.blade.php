@@ -9,10 +9,10 @@
     </div>
     <div class="actions">
         @if($invoice->isPayable())
-            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.mark-paid', $invoice) }}">@csrf<button class="btn ok">{{ __('Mark paid') }}</button></form>@endrole
-            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.cancel', $invoice) }}">@csrf<button class="btn danger">{{ __('Cancel') }}</button></form>@endrole
+            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.mark-paid', $invoice) }}">@csrf<button class="btn ok" type="submit">{{ __('Mark paid') }}</button></form>@endrole
+            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.cancel', $invoice) }}">@csrf<button class="btn danger" type="submit">{{ __('Cancel') }}</button></form>@endrole
         @elseif($invoice->status === 'paid' && in_array($invoice->gateway, ['stripe', 'paypal'], true))
-            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.refund', $invoice) }}" data-confirm="{{ __('Refund the full amount via :gateway?', ['gateway' => ucfirst($invoice->gateway)]) }}">@csrf<button class="btn danger">{{ __('Refund via :gateway', ['gateway' => ucfirst($invoice->gateway)]) }}</button></form>@endrole
+            @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.refund', $invoice) }}" data-confirm="{{ __('Refund the full amount via :gateway?', ['gateway' => ucfirst($invoice->gateway)]) }}">@csrf<button class="btn danger" type="submit">{{ __('Refund via :gateway', ['gateway' => ucfirst($invoice->gateway)]) }}</button></form>@endrole
         @endif
     </div>
 </div>

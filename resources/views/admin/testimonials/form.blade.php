@@ -7,7 +7,7 @@
         <h1>{{ $testimonial->exists ? __('Edit testimonial') : __('New testimonial') }}</h1>
     </div>
     @if($testimonial->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.testimonials.destroy', $testimonial) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.testimonials.destroy', $testimonial) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">
@@ -56,7 +56,7 @@
         <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $testimonial->sort ?? 0) }}"></div>
         <div style="display:flex;align-items:flex-end"><label><input type="checkbox" name="active" value="1" @checked(old('active', $testimonial->active ?? true))> {{ __('Active') }}</label></div>
     </div>
-    <button class="btn">{{ __('Save') }}</button>
+    <button class="btn" type="submit">{{ __('Save') }}</button>
 </form>
 </div>
 <script>

@@ -9,7 +9,7 @@
     </div>
     <div class="actions">
         @if($product->exists)
-            <form class="inline" method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="{{ __('Delete this product?') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form>
+            <form class="inline" method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="{{ __('Delete this product?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form>
         @endif
     </div>
 </div>

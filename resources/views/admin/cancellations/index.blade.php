@@ -21,8 +21,8 @@
             <td>
                 @if($req->status === 'pending')
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
-                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.approve', $req) }}" data-confirm="{{ __('Terminate the service now?') }}">@csrf<button class="btn danger">{{ __('Approve') }}</button></form>@endrole
-                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.reject', $req) }}">@csrf<button class="btn secondary">{{ __('Reject') }}</button></form>@endrole
+                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.approve', $req) }}" data-confirm="{{ __('Terminate the service now?') }}">@csrf<button class="btn danger" type="submit">{{ __('Approve') }}</button></form>@endrole
+                        @role('admin|support')<form class="inline" method="POST" action="{{ route('admin.cancellations.reject', $req) }}">@csrf<button class="btn secondary" type="submit">{{ __('Reject') }}</button></form>@endrole
                     </div>
                 @endif
             </td>

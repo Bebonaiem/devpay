@@ -9,6 +9,7 @@ use App\Models\SavedPaymentMethod;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WalletController extends Controller
 {
@@ -38,7 +39,15 @@ class WalletController extends Controller
         $gateway = app(GatewayManager::class)->enabled()->first();
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
-        return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+        try {
+            return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['gateway' => __('Payment could not be started. Please try again.')]);
+        }
     }
 
     public function cards(Request $request)
@@ -123,7 +132,15 @@ class WalletController extends Controller
         $gateway = app(GatewayManager::class)->find('stripe', requireEnabled: true);
         abort_unless($gateway && $gateway->supportsBillingAgreements(), 422);
 
-        return redirect()->away($gateway->createBillingAgreement($request->user()));
+        try {
+            return redirect()->away($gateway->createBillingAgreement($request->user()));
+        } catch (HttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors(['card' => __('We could not verify the saved card. Please try again.')]);
+        }
     }
 
     public function autoRenew(Request $request, Invoice $invoice)

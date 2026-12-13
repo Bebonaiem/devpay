@@ -365,6 +365,10 @@
           .userchip span.uname { display: none; }
           .phead h1, h1 { font-size: 1.3rem; }
         }
+        @media (max-width: 640px) {
+          .topbar { gap: 8px; }
+          .envpill { display: none; }
+        }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation: none !important; transition: none !important; }
           main { animation: none; }
@@ -663,12 +667,12 @@
 </aside>
 <div class="maincol">
 <header class="topbar">
-    <button class="iconbtn navtoggle" id="navtoggle" aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button class="iconbtn navtoggle" id="navtoggle" aria-label="Menu" type="submit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <span class="envpill"><span class="dot"></span>{{ config('app.env') }}</span>
     <span class="sp"></span>
     <a class="topbtn" href="{{ route('home') }}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>{{ __('Storefront') }}</a>
     <span class="userchip"><span class="avatar">{{ mb_substr(auth()->user()->name ?? 'A', 0, 1) }}</span><span class="uname">{{ auth()->user()->name ?? '' }}</span></span>
-    <form class="inline" method="POST" action="{{ route('logout') }}">@csrf<button class="iconbtn" aria-label="Logout" title="Logout"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg></button></form>
+    <form class="inline" method="POST" action="{{ route('logout') }}">@csrf<button class="iconbtn" aria-label="Logout" title="Logout" type="submit"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg></button></form>
 </header>
 <main id="main" tabindex="-1">
     @if(session('status'))<div class="alert success">{{ session('status') }}</div>@endif

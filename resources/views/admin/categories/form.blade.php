@@ -7,7 +7,7 @@
         <h1>{{ $category->exists ? $category->name() : __('New category') }}</h1>
     </div>
     @if($category->exists)
-        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="{{ __('Delete? Products keep working, they just lose the category.') }}">@csrf @method('DELETE')<button class="btn danger">{{ __('Delete') }}</button></form></div>
+        <div class="actions"><form class="inline" method="POST" action="{{ route('admin.categories.destroy', $category) }}" data-confirm="{{ __('Delete? Products keep working, they just lose the category.') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></div>
     @endif
 </div>
 <div class="card" style="max-width:680px">
@@ -31,7 +31,7 @@
         <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $category->sort ?? 0) }}"></div>
         <div style="display:flex;align-items:flex-end"><label><input type="checkbox" name="active" value="1" @checked(old('active', $category->active ?? true))> {{ __('Active') }}</label></div>
     </div>
-    <button class="btn">{{ __('Save category') }}</button>
+    <button class="btn" type="submit">{{ __('Save category') }}</button>
 </form>
 </div>
 @endsection
