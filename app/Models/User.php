@@ -23,7 +23,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'first_name', 'last_name', 'email', 'password', 'lang', 'country',
-        'referral_code', 'referred_by',
+        'referral_code', 'referred_by', 'provider', 'provider_id', 'avatar',
     ];
 
     /**

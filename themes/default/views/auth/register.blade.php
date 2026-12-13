@@ -72,6 +72,13 @@
             @endif
             <button class="btn block lg" type="submit">{{ __('Register') }}</button>
         </form>
+        @if($socialProviders = app(\App\Services\SocialLoginService::class)->enabledProviders())
+            <div style="margin-top:16px;display:grid;gap:10px">
+                @foreach($socialProviders as $socialProvider)
+                    <a class="btn ghost block" href="{{ route('social.redirect', $socialProvider) }}">{{ __('Continue with :provider', ['provider' => ucfirst($socialProvider)]) }}</a>
+                @endforeach
+            </div>
+        @endif
         <p class="auth-alt">{{ __('Already have an account?') }} <a href="{{ route('login') }}">{{ __('Login') }}</a></p>
     </div>
 </div>

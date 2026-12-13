@@ -45,6 +45,13 @@
             <label class="check"><input type="checkbox" name="remember" value="1"> <span class="keep">{{ __('Remember me') }}</span></label>
             <button class="btn block lg" type="submit">{{ __('Login') }}</button>
         </form>
+        @if($socialProviders = app(\App\Services\SocialLoginService::class)->enabledProviders())
+            <div style="margin-top:16px;display:grid;gap:10px">
+                @foreach($socialProviders as $socialProvider)
+                    <a class="btn ghost block" href="{{ route('social.redirect', $socialProvider) }}">{{ __('Continue with :provider', ['provider' => ucfirst($socialProvider)]) }}</a>
+                @endforeach
+            </div>
+        @endif
         <p class="auth-alt">{{ __('No account?') }} <a href="{{ route('register') }}">{{ __('Register') }}</a></p>
     </div>
 </div>

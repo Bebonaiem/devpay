@@ -27,6 +27,8 @@ class SettingController extends Controller
             'security.require_staff_2fa',
             'notify.mail_enabled', 'notify.discord_webhook',
             'notify.telegram_bot_token', 'notify.telegram_chat_id',
+            'social.google_client_id', 'social.google_client_secret',
+            'social.discord_client_id', 'social.discord_client_secret',
             'mail.driver', 'mail.host', 'mail.port', 'mail.username',
             'mail.password', 'mail.encryption', 'mail.from_address', 'mail.from_name',
         ];
@@ -71,6 +73,10 @@ class SettingController extends Controller
             'notify.discord_webhook' => ['nullable', 'url', 'max:2000'],
             'notify.telegram_bot_token' => ['nullable', 'string', 'max:255'],
             'notify.telegram_chat_id' => ['nullable', 'string', 'max:255'],
+            'social.google_client_id' => ['nullable', 'string', 'max:255'],
+            'social.google_client_secret' => ['nullable', 'string', 'max:1000'],
+            'social.discord_client_id' => ['nullable', 'string', 'max:255'],
+            'social.discord_client_secret' => ['nullable', 'string', 'max:1000'],
             'mail.driver' => ['nullable', 'in:log,smtp'],
             'mail.host' => ['nullable', 'required_if:mail.driver,smtp', 'string', 'max:255'],
             'mail.port' => ['nullable', 'required_if:mail.driver,smtp', 'integer', 'min:1', 'max:65535'],
@@ -88,7 +94,7 @@ class SettingController extends Controller
             }
 
             // Keep the old secrets when password fields are left blank.
-            if (in_array($key, ['mail.password', 'site.turnstile_secret'], true) && empty($value)) {
+            if (in_array($key, ['mail.password', 'site.turnstile_secret', 'social.google_client_secret', 'social.discord_client_secret'], true) && empty($value)) {
                 continue;
             }
 

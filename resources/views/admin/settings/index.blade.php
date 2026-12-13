@@ -17,6 +17,7 @@
     <button type="button" role="tab" data-set-tab="languages" aria-selected="false" tabindex="-1">{{ __('Languages') }}</button>
     <button type="button" role="tab" data-set-tab="currencies" aria-selected="false" tabindex="-1">{{ __('Currencies') }}</button>
     <button type="button" role="tab" data-set-tab="taxes" aria-selected="false" tabindex="-1">{{ __('Tax rules') }}</button>
+    <button type="button" role="tab" data-set-tab="social" aria-selected="false" tabindex="-1">{{ __('Social login') }}</button>
 </div>
 <form method="POST" action="{{ route('admin.settings.update') }}" id="settings-form">
 @csrf @method('PUT')
@@ -160,6 +161,19 @@
                 <button class="btn" type="submit">{{ __('Add') }}</button>
             </div>
         </form>
+    </div>
+    <div class="card" data-tab-panel="social" hidden>
+        <h2>{{ __('Social login') }}</h2>
+        <p class="mut">{{ __('Empty = off. Buttons appear on login/register when both fields are set.') }}</p>
+        <label for="set-google-client-id">{{ __('Google client ID') }}</label><input id="set-google-client-id" name="social[google_client_id]" value="{{ old('social.google_client_id', $settings['social.google_client_id'] ?? '') }}">
+        <label for="set-google-client-secret">{{ __('Google client secret') }}</label><input id="set-google-client-secret" name="social[google_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+        <label for="set-discord-client-id">{{ __('Discord client ID') }}</label><input id="set-discord-client-id" name="social[discord_client_id]" value="{{ old('social.discord_client_id', $settings['social.discord_client_id'] ?? '') }}">
+        <label for="set-discord-client-secret">{{ __('Discord client secret') }}</label><input id="set-discord-client-secret" name="social[discord_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+        <p class="mut mono" style="font-size:.78rem">
+            {{ __('Redirect URI to register with the provider:') }}<br>
+            Google: <span dir="ltr">{{ route('social.callback', 'google') }}</span><br>
+            Discord: <span dir="ltr">{{ route('social.callback', 'discord') }}</span>
+        </p>
     </div>
     <div class="card flat" data-tab-panel="taxes" style="grid-column:1/-1" hidden>
         <h2>{{ __('Tax rules') }}</h2>
