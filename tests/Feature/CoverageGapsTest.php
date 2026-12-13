@@ -671,6 +671,59 @@ class CoverageGapsTest extends TestCase
         $this->assertTrue($this->client->fresh()->hasTwoFactor());
     }
 
+    public function test_stock_decrements_on_fulfillment_and_restores_on_terminate(): void
+    {
+        $this->product->update(['stock' => 2]);
+
+        $invoice = $this->makeInvoice($this->client);
+        app(BillingService::class)->markInvoicePaid($invoice, 'manual', 'txn-stock-1');
+
+        $this->assertEquals(1, $this->product->fresh()->stock);
+
+        $service = $this->client->services()->latest('id')->first();
+        $this->assertNotNull($service);
+
+        $this->assertTrue(app(ProvisioningService::class)->terminateServerNow($service));
+        $this->assertEquals(2, $this->product->fresh()->stock);
+    }
+
+    public function test_checkout_rejects_when_stock_insufficient(): void
+    {
+        $this->product->update(['stock' => 0]);
+
+        $this->actingAs($this->client)
+            ->post(route('cart.add', $this->product), ['cycle' => 'monthly'])
+            ->assertSessionHasErrors('stock');
+
+        $this->expectException(HttpException::class);
+        app(BillingService::class)->createOrder($this->client, [
+            ['product_id' => $this->product->id, 'cycle' => 'monthly'],
+        ]);
+    }
+
+    public function test_upgrade_moves_stock_between_products(): void
+    {
+        $this->product->update(['stock' => 1]);
+
+        $bigger = Product::query()->create([
+            'slug' => 'stock-big', 'name' => ['en' => 'Big', 'ar' => 'كبير'],
+            'server_type' => 'none', 'active' => true, 'stock' => 5, 'settings' => [],
+        ]);
+        $bigger->prices()->create(['cycle' => 'monthly', 'price' => 200]);
+
+        $invoice = $this->makeInvoice($this->client);
+        app(BillingService::class)->markInvoicePaid($invoice, 'manual', 'txn-stock-2');
+        $this->assertEquals(0, $this->product->fresh()->stock);
+
+        $service = $this->client->services()->latest('id')->first();
+        $this->assertNotNull($service);
+        $this->assertTrue(app(ProvisioningService::class)->upgradeServerNow($service, $bigger));
+
+        $this->assertEquals(1, $this->product->fresh()->stock);
+        $this->assertEquals(4, $bigger->fresh()->stock);
+        $this->assertEquals($bigger->id, $service->fresh()->product_id);
+    }
+
     public function test_paid_invoice_stores_snapshot_row(): void
     {
         TaxRule::query()->create([

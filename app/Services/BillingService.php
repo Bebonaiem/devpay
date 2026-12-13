@@ -215,6 +215,14 @@ class BillingService
             $ids = collect($lines)->pluck('product_id')->unique()->values()->all();
             $products = Product::with(['prices', 'configOptions'])->whereIn('id', $ids)->get()->keyBy('id');
 
+            foreach (collect($lines)->groupBy('product_id') as $pid => $group) {
+                $tracked = $products->get($pid);
+
+                if ($tracked && $tracked->stock !== null && $tracked->stock < $group->count()) {
+                    abort(422, __('Not enough stock for :product.', ['product' => $tracked->name()]));
+                }
+            }
+
             foreach ($lines as $line) {
                 $product = $products->get($line['product_id']);
                 abort_if(! $product, 404, 'Product not found.');
@@ -629,6 +637,13 @@ class BillingService
                     'expires_at' => now()->addDays(self::cycleDays($item->cycle)),
                 ]);
                 $newlyCreated = true;
+
+                if ($item->product->stock !== null) {
+                    $item->product->newQuery()
+                        ->whereKey($item->product->id)
+                        ->where('stock', '>', 0)
+                        ->decrement('stock');
+                }
             }
 
             if ($newlyCreated) {

@@ -55,6 +55,7 @@
             <div><label><input type="checkbox" name="active" value="1" @checked(old('active', $product->active ?? true))> {{ __('Active') }}</label></div>
             <div><label><input type="checkbox" name="featured" value="1" @checked(old('featured', $product->featured))> {{ __('Featured') }}</label></div>
             <div><label for="f-sort">{{ __('Sort') }}</label><input id="f-sort" name="sort" type="number" value="{{ old('sort', $product->sort ?? 0) }}"></div>
+            <div><label for="f-stock">{{ __('Stock') }} <small class="mut">({{ __('empty = unlimited') }})</small></label><input id="f-stock" name="stock" type="number" min="0" value="{{ old('stock', $product->stock) }}"></div>
         </div>
         <div><label for="f-category">{{ __('Category') }}</label>
             <select id="f-category" name="category_id">

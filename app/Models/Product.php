@@ -14,7 +14,7 @@ class Product extends Model
 {
     protected $fillable = [
         'slug', 'image', 'category_id', 'name', 'description',
-        'server_type', 'server_instance_id', 'settings', 'setup_fee', 'active', 'featured', 'sort',
+        'server_type', 'server_instance_id', 'settings', 'setup_fee', 'active', 'featured', 'sort', 'stock',
     ];
 
     protected $casts = [

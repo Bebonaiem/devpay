@@ -111,6 +111,14 @@ class CartController extends Controller
 
         abort_unless($product->active && $product->priceFor($data['cycle']), 422, 'Invalid billing cycle for product.');
 
+        if ($product->stock !== null) {
+            $inCart = collect(self::cart())->where('product_id', $product->id)->count();
+
+            if ($inCart >= $product->stock) {
+                return back()->withErrors(['stock' => __('Not enough stock for :product.', ['product' => $product->name()])]);
+            }
+        }
+
         $cart = self::cart();
         $cart[] = [
             'product_id' => $product->id,

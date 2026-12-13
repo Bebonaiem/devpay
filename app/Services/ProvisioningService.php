@@ -211,6 +211,8 @@ class ProvisioningService
 
     public function terminateServerNow(Service $service): bool
     {
+        $wasTerminated = $service->status === Service::STATUS_TERMINATED;
+
         if ($this->missingDriver($service)) {
             Log::error('Terminate failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
 
@@ -231,6 +233,15 @@ class ProvisioningService
         }
 
         $service->update(['status' => Service::STATUS_TERMINATED, 'terminated_at' => now()]);
+
+        if (! $wasTerminated) {
+            $service->loadMissing('product');
+
+            if ($service->product && $service->product->stock !== null) {
+                $service->product->increment('stock');
+            }
+        }
+
         $this->webhooks->dispatch('service.terminated', $this->eventPayload($service->fresh()), $service->user_id);
 
         return true;
@@ -324,11 +335,16 @@ class ProvisioningService
             return true;
         }
 
+        $service->loadMissing('product');
+        $oldProduct = $service->product;
+
         if (! $this->needsDriver($service)) {
             $service->update([
                 'product_id' => $newProduct->id,
                 'properties' => array_merge($service->properties ?? [], $newProduct->settings ?? []),
             ]);
+
+            $this->moveStock($oldProduct, $newProduct);
 
             return true;
         }
@@ -370,7 +386,20 @@ class ProvisioningService
             'properties' => $pendingProperties,
         ]);
 
+        $this->moveStock($oldProduct, $newProduct);
+
         return true;
+    }
+
+    protected function moveStock(?Product $old, ?Product $new): void
+    {
+        if ($old && $old->stock !== null) {
+            $old->increment('stock');
+        }
+
+        if ($new && $new->stock !== null) {
+            $new->newQuery()->whereKey($new->id)->whereNotNull('stock')->decrement('stock');
+        }
     }
 
     /**

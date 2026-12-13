@@ -251,6 +251,7 @@ class ProductController extends Controller
             'active' => ['nullable', 'boolean'],
             'featured' => ['nullable', 'boolean'],
             'sort' => ['nullable', 'integer'],
+            'stock' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:2048'],
         ]);
 
