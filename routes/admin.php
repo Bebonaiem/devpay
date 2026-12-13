@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\ThemeController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebhookDeliveryController;
+use App\Http\Controllers\Admin\WebhookEndpointController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff', 'throttle:admin'])->group(function () {
@@ -201,4 +202,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::post('failed-jobs/{id}/retry', [FailedJobController::class, 'retry'])->whereNumber('id')->name('failed-jobs.retry');
     Route::delete('failed-jobs/{id}', [FailedJobController::class, 'destroy'])->whereNumber('id')->name('failed-jobs.destroy');
     Route::get('webhook-deliveries', [WebhookDeliveryController::class, 'index'])->name('webhook-deliveries.index');
+    Route::get('webhooks', [WebhookEndpointController::class, 'index'])->name('webhooks.index');
+    Route::post('webhooks/{endpoint}/toggle', [WebhookEndpointController::class, 'toggle'])->name('webhooks.toggle');
+    Route::delete('webhooks/{endpoint}', [WebhookEndpointController::class, 'destroy'])->name('webhooks.destroy');
 });
