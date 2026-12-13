@@ -39,6 +39,7 @@
     "Select service :id": "تحديد الخدمة :id",
     "selected": "محدد",
     "Change email": "تغيير البريد",
+    "Email changed. Verification code sent to the new address.": "تم تغيير البريد. أُرسل رمز التحقق إلى العنوان الجديد.",
     "Changing your email signs you out everywhere and requires confirming the new address with a code.": "تغيير البريد يسجّل خروجك من كل مكان ويتطلب تأكيد العنوان الجديد برمز.",
     "Confirm with your password": "أكّد بكلمة المرور",
     "Current email": "البريد الحالي",

@@ -125,4 +125,49 @@ class AdminAccountRecoveryTest extends TestCase
             ->assertDontSee('Resend verification email')
             ->assertSee('Send password reset email');
     }
+
+    public function test_admin_can_change_user_email_and_forces_reverification(): void
+    {
+        Mail::fake();
+        $this->verified->createToken('probe');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.users.email', $this->verified), ['email' => 'corrected@test.com'])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $fresh = $this->verified->fresh();
+        $this->assertEquals('corrected@test.com', $fresh->email);
+        $this->assertNull($fresh->email_verified_at);
+        $this->assertEquals(0, $fresh->tokens()->count());
+
+        Mail::assertQueued(
+            DevliopayMail::class,
+            fn ($m) => $m->tag === 'VERIFY' && $m->hasTo('corrected@test.com')
+        );
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'user.email_changed',
+            'subject_id' => $this->verified->id,
+        ]);
+    }
+
+    public function test_change_email_rejects_duplicates_and_support_role(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.users.email', $this->verified), ['email' => 'unverified@test.com'])
+            ->assertSessionHasErrors('email');
+
+        $support = User::query()->create([
+            'name' => 'Support', 'email' => 'support2@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $support->assignRole('support');
+
+        $this->actingAs($support)
+            ->post(route('admin.users.email', $this->verified), ['email' => 'sneaky@test.com'])
+            ->assertForbidden();
+
+        $this->assertEquals('verified@test.com', $this->verified->fresh()->email);
+    }
 }

@@ -51,6 +51,12 @@
             @endunless
             <form class="inline" method="POST" action="{{ route('admin.users.password-reset', $user) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Send password reset email') }}</button></form>
         </div>
+        <form class="inline" method="POST" action="{{ route('admin.users.email', $user) }}" data-submit-loading style="margin-top:12px">@csrf
+            <div style="display:flex;gap:8px">
+                <input name="email" type="email" required placeholder="{{ __('New email') }}" style="margin:0" aria-label="{{ __('New email') }}">
+                <button class="btn secondary" type="submit">{{ __('Change email') }}</button>
+            </div>
+        </form>
     </div>
 <div class="grid2">
     <div class="card flat">

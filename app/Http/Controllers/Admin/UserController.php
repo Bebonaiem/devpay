@@ -11,6 +11,8 @@ use App\Services\NotificationService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -93,6 +95,41 @@ class UserController extends Controller
         ActivityLog::record('user.password_reset_sent', $user);
 
         return back()->with('status', __('Password reset email sent.'));
+    }
+
+    /**
+     * Correct a user's email (support action for registration typos):
+     * resets verification, revokes tokens and emails a fresh code to
+     * the new address so the user proves control of the inbox.
+     */
+    public function changeEmail(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $data = $request->validate([
+            'email' => [
+                'required', 'email', 'max:255',
+                Rule::unique('users', 'email')->ignore($user->id),
+                Rule::notIn([$user->email]),
+            ],
+        ]);
+
+        $old = $user->email;
+
+        $user->forceFill([
+            'email' => strtolower(trim($data['email'])),
+            'email_verified_at' => null,
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $user->tokens()->delete();
+
+        $code = $user->issueVerificationCode();
+        app(NotificationService::class)->send('user.verify', $user, ['code' => $code]);
+
+        ActivityLog::record('user.email_changed', $user, ['from' => $old, 'to' => $user->email]);
+
+        return back()->with('status', __('Email changed. Verification code sent to the new address.'));
     }
 
     public function setRole(Request $request, User $user)
