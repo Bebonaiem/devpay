@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\SecurityHeaders;
+use App\Models\ActivityLog;
 use App\Models\Coupon;
 use App\Models\Currency;
+use App\Models\EmailLog;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
@@ -359,6 +361,34 @@ class HardeningFixesTest extends TestCase
         } finally {
             @unlink($zipTmp);
         }
+    }
+
+    public function test_prune_logs_removes_only_old_rows(): void
+    {
+        $oldActivity = ActivityLog::query()->create(['action' => 'old.action']);
+        $oldActivity->forceFill(['created_at' => now()->subDays(100)])->save();
+        $newActivity = ActivityLog::query()->create(['action' => 'new.action']);
+
+        $oldEmail = EmailLog::query()->create([
+            'to_email' => 'old@test.com', 'subject' => 'Old', 'event' => 'invoice.paid', 'status' => 'sent',
+        ]);
+        $oldEmail->forceFill(['created_at' => now()->subDays(100)])->save();
+        $newEmail = EmailLog::query()->create([
+            'to_email' => 'new@test.com', 'subject' => 'New', 'event' => 'invoice.paid', 'status' => 'sent',
+        ]);
+
+        $this->artisan('billing:prune-logs')->assertExitCode(0);
+
+        $this->assertDatabaseMissing('activity_logs', ['id' => $oldActivity->id]);
+        $this->assertDatabaseHas('activity_logs', ['id' => $newActivity->id]);
+        $this->assertDatabaseMissing('email_logs', ['id' => $oldEmail->id]);
+        $this->assertDatabaseHas('email_logs', ['id' => $newEmail->id]);
+
+        $mid = ActivityLog::query()->create(['action' => 'mid.action']);
+        $mid->forceFill(['created_at' => now()->subDays(10)])->save();
+
+        $this->artisan('billing:prune-logs --days=7')->assertExitCode(0);
+        $this->assertDatabaseMissing('activity_logs', ['id' => $mid->id]);
     }
 
     public function test_support_cannot_mark_paid_and_does_not_see_the_button(): void

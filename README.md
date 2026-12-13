@@ -66,7 +66,8 @@ the service's original currency. Customers can also mint scoped **API clients**
 Jobs: suspend expired (every 5 min), renewal invoices + saved-card auto-charges
 (daily 03:10), terminate after grace (daily 03:30), panel sync (hourly),
 provisioning retries (hourly), abandoned-cart reminders (daily 04:00),
-database backup (weekly, Sunday 02:00).
+database backup with files (weekly, Sunday 02:00), activity/email log
+pruning (monthly, older than 90 days).
 
 ## Queue worker (production)
 

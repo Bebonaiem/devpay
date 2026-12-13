@@ -15,3 +15,4 @@ Schedule::command('billing:sync-panel')->hourly()->withoutOverlapping()->onOneSe
 Schedule::command('billing:abandoned-carts')->dailyAt('04:00')->withoutOverlapping()->onOneServer();
 Schedule::command('billing:retry-provisioning')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('billing:backup --files')->weeklyOn(0, '02:00')->withoutOverlapping()->onOneServer();
+Schedule::command('billing:prune-logs')->monthly()->withoutOverlapping()->onOneServer();
