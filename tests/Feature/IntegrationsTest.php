@@ -270,6 +270,29 @@ class IntegrationsTest extends TestCase
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
     }
 
+    public function test_staff_can_download_any_invoice_pdf_but_other_clients_cannot(): void
+    {
+        $billing = app(BillingService::class);
+        $order = $billing->createOrder($this->client, [
+            ['product_id' => $this->makeProduct()->id, 'cycle' => 'monthly'],
+        ]);
+        $invoice = $order->invoices()->latest()->firstOrFail();
+
+        $this->actingAs($this->admin)
+            ->get(route('invoices.pdf', $invoice))
+            ->assertOk();
+
+        $other = User::query()->create([
+            'name' => 'Other', 'email' => 'other@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $other->assignRole('client');
+
+        $this->actingAs($other)
+            ->get(route('invoices.pdf', $invoice))
+            ->assertForbidden();
+    }
+
     public function test_client_can_trigger_power_actions_on_active_server(): void
     {
         Setting::set('server.pterodactyl.url', 'https://panel.example.com');

@@ -1,4 +1,11 @@
 {
+    "Change email": "تغيير البريد",
+    "Changing your email signs you out everywhere and requires confirming the new address with a code.": "تغيير البريد يسجّل خروجك من كل مكان ويتطلب تأكيد العنوان الجديد برمز.",
+    "Confirm with your password": "أكّد بكلمة المرور",
+    "Current email": "البريد الحالي",
+    "Email address": "البريد الإلكتروني",
+    "Email changed. Enter the code we emailed you.": "تم تغيير البريد. أدخل الرمز المرسل إلى بريدك.",
+    "New email": "البريد الجديد",
     "Queue": "الطابور",
     "Exception": "الاستثناء",
     "Failed at": "فشلت في",

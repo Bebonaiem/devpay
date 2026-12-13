@@ -59,6 +59,32 @@
             </form>
         </div>
 
+        <div class="card" data-reveal>
+            <div class="card-head"><h2>{{ __('Email address') }}</h2></div>
+            <p class="mut small">{{ __('Changing your email signs you out everywhere and requires confirming the new address with a code.') }}</p>
+            <dl class="kvlist">
+                <div class="kv"><dt>{{ __('Current email') }}</dt><dd class="mono">{{ $user->email }}</dd></div>
+            </dl>
+            <form method="POST" action="{{ route('security.email.update') }}" data-submit-loading>
+                @csrf
+                <div class="field">
+                    <label class="lbl" for="sec-new-email">{{ __('New email') }}</label>
+                    <div class="in-wrap">
+                        @include('partials.icon', ['name' => 'mail'])
+                        <input id="sec-new-email" class="in" type="email" name="email" required autocomplete="email">
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="lbl" for="sec-email-pass">{{ __('Confirm with your password') }}</label>
+                    <div class="in-wrap has-action">
+                        <input id="sec-email-pass" class="in" type="password" name="current_password" required autocomplete="current-password">
+                        <button class="in-action" type="button" data-pw-toggle="sec-email-pass" aria-label="{{ __('Show password') }}">@include('partials.icon', ['name' => 'eye'])</button>
+                    </div>
+                </div>
+                <button class="btn" type="submit">{{ __('Change email') }}</button>
+            </form>
+        </div>
+
         <div class="card" data-reveal style="grid-column:1/-1">
             <div class="card-head">
                 <h3>{{ __('Recent logins') }}</h3>

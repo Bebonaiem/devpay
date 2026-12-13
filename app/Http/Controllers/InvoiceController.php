@@ -157,7 +157,8 @@ class InvoiceController extends Controller
 
     public function pdf(Invoice $invoice)
     {
-        abort_unless($invoice->user_id === auth()->id(), 403);
+        $actor = auth()->user();
+        abort_unless($invoice->user_id === $actor->id || $actor->hasRole(['admin', 'accountant']), 403);
 
         $pdf = app(InvoicePdfService::class);
 

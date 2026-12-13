@@ -8,6 +8,7 @@
         <p class="sub">{{ $invoice->user->name }} ({{ $invoice->user->email }}) · {{ __('Due') }} {{ $invoice->due_date?->format('Y-m-d') ?? '—' }} · {{ $invoice->gateway ?? '—' }}</p>
     </div>
     <div class="actions">
+        @role('admin|accountant')<a class="btn secondary" href="{{ route('invoices.pdf', $invoice) }}">{{ __('Download PDF') }}</a>@endrole
         @if($invoice->isPayable())
             @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.mark-paid', $invoice) }}">@csrf<button class="btn ok" type="submit">{{ __('Mark paid') }}</button></form>@endrole
             @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.cancel', $invoice) }}">@csrf<button class="btn danger" type="submit">{{ __('Cancel') }}</button></form>@endrole
