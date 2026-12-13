@@ -118,6 +118,7 @@ Route::middleware('auth')->group(function () {
 
     // Invoices
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('/invoices/export', [InvoiceController::class, 'export'])->name('invoices.export');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
     Route::post('/invoices/{invoice}/pay', [InvoiceController::class, 'pay'])->middleware('throttle:checkout')->name('invoices.pay');
     Route::post('/invoices/{invoice}/manual-claim', [InvoiceController::class, 'claimManualPayment'])->middleware('throttle:forms')->name('invoices.manual-claim');

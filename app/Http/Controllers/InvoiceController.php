@@ -155,6 +155,46 @@ class InvoiceController extends Controller
         return back()->with('status', __('Payment claim submitted. Our team will review it and approve your invoice shortly.'));
     }
 
+    /** Stream the signed-in user's own invoices as CSV (accounting export). */
+    public function export()
+    {
+        $rows = auth()->user()->invoices()->latest()->cursor();
+        $columns = ['number', 'type', 'status', 'subtotal', 'setup_fee', 'discount', 'tax', 'total', 'currency', 'due_date', 'paid_at', 'gateway', 'created_at'];
+
+        return response()->streamDownload(function () use ($rows, $columns) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, $columns);
+
+            foreach ($rows as $invoice) {
+                fputcsv($out, array_map($this->sanitizeCell(...), [
+                    $invoice->displayNumber(), $invoice->type, $invoice->status,
+                    $invoice->subtotal, $invoice->setup_fee, $invoice->discount, $invoice->tax,
+                    $invoice->total, $invoice->currency,
+                    $invoice->due_date?->format('Y-m-d'), $invoice->paid_at?->format('Y-m-d H:i'),
+                    $invoice->gateway, $invoice->created_at->format('Y-m-d H:i'),
+                ]));
+            }
+
+            fclose($out);
+        }, 'devliopay-my-invoices-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv']);
+    }
+
+    /** Neutralize spreadsheet formula injection (=, +, -, @, tab/CR prefixes). */
+    protected function sanitizeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        $first = ltrim($value);
+
+        if ($first !== '' && str_contains('=+-@', $first[0])) {
+            return "'".$value;
+        }
+
+        return $value;
+    }
+
     public function pdf(Invoice $invoice)
     {
         $actor = auth()->user();

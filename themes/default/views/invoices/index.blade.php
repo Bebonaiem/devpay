@@ -10,6 +10,9 @@
             <h1>{{ __('What you owe, what you paid.') }}</h1>
             <p class="sub">{{ __('Unpaid rows have a Pay button. Paid rows keep their receipt.') }}</p>
         </div>
+        <div class="ph-actions">
+            <a class="btn ghost" href="{{ route('invoices.export') }}">{{ __('Export CSV') }}</a>
+        </div>
     </div>
 
     <div class="stat-grid" style="margin-bottom:22px">
