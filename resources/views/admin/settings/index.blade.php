@@ -49,6 +49,24 @@
         <label for="set-turnstile-site-key">{{ __('Site key') }}</label><input id="set-turnstile-site-key" name="site[turnstile_site_key]" value="{{ old('site.turnstile_site_key', $settings['site.turnstile_site_key'] ?? '') }}">
         <label for="set-turnstile-secret">{{ __('Secret key') }}</label><input id="set-turnstile-secret" name="site[turnstile_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
     </div>
+    <div class="card" data-tab-panel="security" hidden>
+        <h2>{{ __('Maintenance mode') }}</h2>
+        @if(session('maintenance_secret'))
+            <div class="notice info" role="status" style="margin-bottom:14px">
+                <div>
+                    <strong>{{ __('Maintenance secret (shown once):') }}</strong>
+                    <code class="addr mono">{{ session('maintenance_secret') }}</code>
+                    <div class="small mut mt-8">{{ __('Open :url once to browse while down.', ['url' => url('/'.session('maintenance_secret'))]) }}</div>
+                </div>
+            </div>
+        @endif
+        <p class="mut">{{ app()->isDownForMaintenance() ? __('Currently down for maintenance.') : __('Currently online.') }}</p>
+        @if(app()->isDownForMaintenance())
+            <form class="inline" method="POST" action="{{ route('admin.settings.maintenance-up') }}" data-submit-loading>@csrf<button class="btn" type="submit">{{ __('Bring the site back up') }}</button></form>
+        @else
+            <form class="inline" method="POST" action="{{ route('admin.settings.maintenance-down') }}" data-confirm="{{ __('Take the site down now? Customers will see the maintenance page.') }}" data-submit-loading>@csrf<button class="btn danger" type="submit">{{ __('Take the site down') }}</button></form>
+        @endif
+    </div>
     <div class="card" data-tab-panel="company" style="grid-column:1/-1" hidden>
         <h2>{{ __('Company (shown on invoices)') }}</h2>
         <label for="set-company-name">{{ __('Company name') }}</label><input id="set-company-name" name="site[company_name]" value="{{ old('site.company_name', $settings['site.company_name'] ?? '') }}">

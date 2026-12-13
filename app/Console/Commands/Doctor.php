@@ -26,6 +26,7 @@ class Doctor extends Command
             $this->check(fn () => $this->scheduleCheck()),
             $this->check(fn () => $this->queueCheck()),
             $this->check(fn () => $this->debugCheck()),
+            $this->check(fn () => $this->maintenanceCheck()),
             $this->check(fn () => $this->mailCheck()),
             $this->check(fn () => $this->panelCheck()),
             $this->check(fn () => $this->stripeCheck()),
@@ -149,6 +150,13 @@ class Doctor extends Command
         }
 
         return $this->result('ok', 'APP_DEBUG', config('app.debug') ? 'on (non-production)' : 'off');
+    }
+
+    protected function maintenanceCheck(): array
+    {
+        return app()->isDownForMaintenance()
+            ? $this->result('warn', 'Maintenance mode', 'site is DOWN for maintenance')
+            : $this->result('ok', 'Maintenance mode', 'off');
     }
 
     protected function mailCheck(): array

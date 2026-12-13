@@ -187,6 +187,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::post('settings/test-mail', [SettingController::class, 'testMail'])->name('settings.test-mail');
+    Route::post('settings/maintenance/down', [SettingController::class, 'maintenanceDown'])->middleware('throttle:forms')->name('settings.maintenance-down');
+    Route::post('settings/maintenance/up', [SettingController::class, 'maintenanceUp'])->middleware('throttle:forms')->name('settings.maintenance-up');
     Route::post('settings/currencies', [SettingController::class, 'storeCurrency'])->name('settings.currencies.store');
     Route::post('settings/currencies/{currency}/toggle', [SettingController::class, 'toggleCurrency'])->name('settings.currencies.toggle');
     Route::post('settings/taxes', [SettingController::class, 'storeTax'])->name('settings.taxes.store');

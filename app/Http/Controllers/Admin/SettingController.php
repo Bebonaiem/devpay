@@ -12,8 +12,10 @@ use App\Services\MailConfigService;
 use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class SettingController extends Controller
 {
@@ -121,6 +123,32 @@ class SettingController extends Controller
         ActivityLog::record('settings.updated');
 
         return back()->with('status', __('Settings saved.'));
+    }
+
+    /** Take the whole storefront down (admins keep access via the secret path). */
+    public function maintenanceDown(Request $request)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $secret = Str::random(32);
+
+        Artisan::call('down', ['--secret' => $secret, '--retry' => 3600]);
+
+        ActivityLog::record('maintenance.down');
+
+        return back()->with('status', __('Site is now down for maintenance.'))
+            ->with('maintenance_secret', $secret);
+    }
+
+    public function maintenanceUp(Request $request)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        Artisan::call('up');
+
+        ActivityLog::record('maintenance.up');
+
+        return back()->with('status', __('Site is back online.'));
     }
 
     public function testMail(Request $request)
