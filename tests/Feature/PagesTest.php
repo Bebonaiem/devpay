@@ -168,9 +168,15 @@ class PagesTest extends TestCase
     {
         $html = $this->actingAs($this->admin)->get(route('admin.products.create'))->assertOk()->getContent();
 
-        foreach (['f-nest', 'f-egg', 'f-node', 'f-allocation'] as $id) {
+        foreach (['f-nest', 'f-egg', 'f-node'] as $id) {
             $this->assertStringContainsString('id="'.$id.'"', $html);
         }
+
+        // Docker/startup come from the panel egg and the allocation is
+        // auto-assigned by the node — none of them are form fields.
+        $this->assertStringNotContainsString('id="f-allocation"', $html);
+        $this->assertStringNotContainsString('settings[docker_image]', $html);
+        $this->assertStringNotContainsString('settings[startup]', $html);
     }
 
     public function test_panel_ajax_endpoints_fail_cleanly_without_panel(): void

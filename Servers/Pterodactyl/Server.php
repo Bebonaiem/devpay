@@ -152,10 +152,20 @@ class Server implements GameServer
                 $environment = json_decode($environment, true) ?: [];
             }
 
-            // Auto-populate default egg variables from panel (Paymenter pattern)
+            // The panel egg is the source of truth for docker image,
+            // startup and default variables. Fetch them live at
+            // provisioning time (this panel version requires docker
+            // image + startup in the create payload, so omitting them
+            // is a 422). Legacy product-setting values are only a
+            // fallback if the egg fetch fails.
+            $eggDocker = null;
+            $eggStartup = null;
+
             if (! empty($merged['nest_id']) && ! empty($merged['egg_id'])) {
                 try {
                     $eggData = $client->egg((int) $merged['nest_id'], (int) $merged['egg_id']);
+                    $eggDocker = $eggData['docker_image'] ?? $eggData['attributes']['docker_image'] ?? null;
+                    $eggStartup = $eggData['startup'] ?? $eggData['attributes']['startup'] ?? null;
                     $eggVars = $eggData['relationships']['variables']['data'] ?? $eggData['variables'] ?? [];
                     foreach ($eggVars as $item) {
                         $v = $item['attributes'] ?? $item;
@@ -173,8 +183,8 @@ class Server implements GameServer
                 'name' => substr((string) ($merged['server_name'] ?? 'Service-'.$service->id), 0, 191),
                 'user' => (int) $pteroUser['id'],
                 'egg' => (int) ($merged['egg_id'] ?? 0),
-                'docker_image' => $merged['docker_image'] ?? null,
-                'startup' => $merged['startup'] ?? null,
+                'docker_image' => $eggDocker ?? $merged['docker_image'] ?? null,
+                'startup' => $eggStartup ?? $merged['startup'] ?? null,
                 'environment' => $environment,
                 'external_id' => (string) $service->id,
                 'limits' => [

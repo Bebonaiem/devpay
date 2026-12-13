@@ -39,7 +39,7 @@ class PterodactylDriverTest extends TestCase
         $this->product = Product::query()->create([
             'slug' => 'mc', 'name' => ['ar' => 'ماين كرافت', 'en' => 'Minecraft'],
             'server_type' => 'pterodactyl', 'active' => true,
-            'settings' => ['egg_id' => 3, 'node_id' => 2, 'memory' => 1024, 'cpu' => 100, 'disk' => 5120],
+            'settings' => ['nest_id' => 1, 'egg_id' => 3, 'node_id' => 2, 'memory' => 1024, 'cpu' => 100, 'disk' => 5120],
         ]);
         $this->product->prices()->create(['cycle' => 'monthly', 'price' => 100]);
 
@@ -60,6 +60,13 @@ class PterodactylDriverTest extends TestCase
                 return Http::response(['data' => [
                     ['attributes' => ['id' => 9, 'assigned' => false]],
                 ]], 200);
+            }
+
+            if ($method === 'GET' && preg_match('#/nests/\d+/eggs/\d+$#', $path)) {
+                return Http::response(['data' => ['attributes' => [
+                    'id' => 3, 'name' => 'Paper',
+                    'docker_image' => 'ghcr.io/img', 'startup' => 'java -jar server.jar',
+                ]]], 200);
             }
 
             if ($method === 'GET' && str_contains($path, '/eggs')) {
@@ -132,6 +139,15 @@ class PterodactylDriverTest extends TestCase
         $this->assertEquals(42, $fresh->ptero_server_id);
         $this->assertEquals(5, $fresh->ptero_user_id);
 
+        // Docker image + startup come from the panel egg at create
+        // time (real panels reject the create call without them).
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/servers')
+                && ($request->data()['docker_image'] ?? null) === 'ghcr.io/img'
+                && ($request->data()['startup'] ?? null) === 'java -jar server.jar';
+        });
+
         $provisioning->suspendServer($fresh);
         $this->assertEquals(Service::STATUS_SUSPENDED, $fresh->fresh()->status);
 
@@ -154,7 +170,7 @@ class PterodactylDriverTest extends TestCase
         $bigger = Product::query()->create([
             'slug' => 'mc-big', 'name' => ['ar' => 'كبير', 'en' => 'Big'],
             'server_type' => 'pterodactyl', 'active' => true,
-            'settings' => ['egg_id' => 3, 'node_id' => 2, 'memory' => 4096, 'cpu' => 200, 'disk' => 10240],
+            'settings' => ['nest_id' => 1, 'egg_id' => 3, 'node_id' => 2, 'memory' => 4096, 'cpu' => 200, 'disk' => 10240],
         ]);
 
         $provisioning->upgradeServer($service, $bigger);

@@ -116,16 +116,8 @@
                         @endforeach
                     </select>
                 </div>
-                <div>
-                    <label for="f-allocation">{{ __('Allocation') }} <span class="mut">({{ __('free IP:port on the node') }})</span></label>
-                    <select name="settings[allocation_id]" id="f-allocation" data-saved="{{ $saved['allocation_id'] ?? '' }}">
-                        <option value="">— {{ __('Select node first') }} —</option>
-                        @if(! empty($saved['allocation_id']))
-                            <option value="{{ $saved['allocation_id'] }}" selected>{{ $saved['allocation_id'] }} ({{ __('saved') }})</option>
-                        @endif
-                    </select>
-                </div>
             </div>
+            <p class="mut small">{{ __('The node assigns a free IP:port automatically when a server is created.') }}</p>
             <div class="grid3">
                 <div><label for="f-memory">{{ __('Memory MB') }}</label><input id="f-memory" name="settings[memory]" value="{{ old('settings.memory', $product->settings['memory'] ?? 1024) }}"></div>
                 <div><label for="f-swap">{{ __('Swap MB') }}</label><input id="f-swap" name="settings[swap]" value="{{ old('settings.swap', $product->settings['swap'] ?? 0) }}"></div>
@@ -136,8 +128,7 @@
                 <div><label for="f-backups">{{ __('Backups') }}</label><input id="f-backups" name="settings[backups]" value="{{ old('settings.backups', $product->settings['backups'] ?? 0) }}"></div>
                 <div><label for="f-extra-ports">{{ __('Extra ports') }}</label><input id="f-extra-ports" name="settings[allocations]" value="{{ old('settings.allocations', $product->settings['allocations'] ?? 0) }}"></div>
             </div>
-            <label for="f-docker-image">{{ __('Docker image (override)') }}</label><input id="f-docker-image" name="settings[docker_image]" value="{{ old('settings.docker_image', $product->settings['docker_image'] ?? '') }}">
-            <label for="f-startup">{{ __('Startup (override)') }}</label><input id="f-startup" name="settings[startup]" value="{{ old('settings.startup', $product->settings['startup'] ?? '') }}">
+            <p class="mut small">{{ __('Docker image and startup command come from the egg on your panel.') }}</p>
         </div>
     </div>
 
@@ -145,7 +136,7 @@
 </div>
 <aside class="help">
     <h3>{{ __('Live panel dropdowns') }}</h3>
-    <p>{{ __('Nest, egg, node and allocation all come from your Pterodactyl panel as dropdowns. Picking an egg auto-fills docker image + startup. Picking a node lists its free allocations.') }}</p>
+    <p>{{ __('Nest, egg and node come from your Pterodactyl panel as dropdowns. The egg defines the docker image and startup command; the node assigns a free port automatically at creation.') }}</p>
     <h3>{{ __('Upgrades') }}</h3>
     <p>{{ __('Plans sharing a server_type become upgrade targets; customers pay only the prorated difference.') }}</p>
     <h3>{{ __('Cycles') }}</h3>
@@ -161,9 +152,6 @@ const statusEl = document.getElementById('panel-status');
 const nestSel = document.getElementById('f-nest');
 const eggSel = document.getElementById('f-egg');
 const nodeSel = document.getElementById('f-node');
-const allocSel = document.getElementById('f-allocation');
-const dockerInput = document.querySelector('input[name="settings[docker_image]"]');
-const startupInput = document.querySelector('input[name="settings[startup]"]');
 let eggCache = [];
 
 function fill(sel, items, textFn, saved) {
@@ -192,16 +180,6 @@ function loadEggs(nestId, keep) {
         }).catch(e => { statusEl.textContent = "{{ __('Eggs error:') }} " + e; });
 }
 
-function loadAllocations(nodeId, keep) {
-    allocSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
-    if (!nodeId) { allocSel.innerHTML = '<option value="">' + "{{ __('— Select node first —') }}" + '</option>'; return; }
-    fetch("{{ route('admin.products.allocations') }}?node_id=" + nodeId)
-        .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = "{{ __('Allocations error:') }} " + d.error; allocSel.innerHTML = '<option value="">' + "{{ __('— Error —') }}" + '</option>'; return; }
-            fill(allocSel, d, a => a.id + ': ' + a.label, keep || allocSel.dataset.saved);
-        }).catch(e => { statusEl.textContent = "{{ __('Allocations error:') }} " + e; });
-}
-
 function refreshPanel() {
     const t = typeSel.value;
     panelBox.style.display = (t === 'none') ? 'none' : 'block';
@@ -215,22 +193,13 @@ function refreshPanel() {
             fill(nodeSel, d.nodes, n => n.id + ': ' + n.name, keepNode);
             statusEl.textContent = d.nests.length + ' ' + "{{ __('nests') }}" + ' · ' + d.nodes.length + ' ' + "{{ __('nodes') }}" + ' · ' + "{{ __('live from panel ✓') }}";
             loadEggs(nestSel.value);
-            loadAllocations(nodeSel.value);
         }).catch(e => { statusEl.textContent = "{{ __('Panel error:') }} " + e; });
 }
 
 nestSel.addEventListener('change', () => loadEggs(nestSel.value, ''));
-nodeSel.addEventListener('change', () => loadAllocations(nodeSel.value, ''));
-eggSel.addEventListener('change', function () {
-    const egg = eggCache.find(e => String(e.id) === String(this.value));
-    if (!egg) return;
-    if (dockerInput && !dockerInput.value && egg.docker_image) dockerInput.value = egg.docker_image;
-    if (startupInput && !startupInput.value && egg.startup) startupInput.value = egg.startup;
-});
 typeSel.addEventListener('change', refreshPanel);
 refreshPanel();
 if (nestSel.value) loadEggs(nestSel.value);
-if (nodeSel.value) loadAllocations(nodeSel.value);
 
 // Image dropzone with instant preview.
 (function () {
