@@ -28,7 +28,7 @@ class RetryProvisioning extends Command
 
         foreach ($pending as $service) {
             $retried++;
-            if ($provisioning->createServer($service)) {
+            if ($provisioning->createServerNow($service)) {
                 $succeeded++;
             }
         }

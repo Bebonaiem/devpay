@@ -25,7 +25,7 @@ class TerminateExpiredServices extends Command
             ->cursor();
 
         foreach ($services as $service) {
-            if (! $provisioning->terminateServer($service)) {
+            if (! $provisioning->terminateServerNow($service)) {
                 continue;
             }
             $notifications->send('service.terminated', $service->user, ['service' => $service]);

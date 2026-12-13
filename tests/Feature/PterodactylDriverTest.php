@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\Server\CreateJob;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Setting;
@@ -10,6 +11,7 @@ use App\Services\ProvisioningService;
 use App\Services\ServerManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -219,6 +221,22 @@ class PterodactylDriverTest extends TestCase
                 && ($request->data()['memory'] ?? null) === 4096
                 && ($request->data()['allocation'] ?? null) === 7;
         });
+    }
+
+    public function test_create_server_dispatches_queued_job(): void
+    {
+        Queue::fake();
+
+        $provisioning = app(ProvisioningService::class);
+        $service = $this->makeService();
+
+        $this->assertTrue($provisioning->createServer($service));
+        Queue::assertPushed(CreateJob::class);
+        $this->assertEquals(Service::STATUS_PENDING, $service->fresh()->status);
+
+        (new CreateJob($service->fresh()))->handle();
+
+        $this->assertEquals(Service::STATUS_ACTIVE, $service->fresh()->status);
     }
 
     public function test_fetch_options_and_node_status(): void

@@ -16,6 +16,7 @@ use App\Models\Setting;
 use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\WalletTransaction;
+use App\Services\Invoice\CreateInvoiceSnapshotService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -546,6 +547,12 @@ class BillingService
         }
 
         $locked->loadMissing('order.items.product', 'service', 'user');
+
+        try {
+            app(CreateInvoiceSnapshotService::class)->handle($locked);
+        } catch (\Throwable $e) {
+            Log::error('Invoice snapshot creation failed', ['invoice' => $locked->id, 'error' => $e->getMessage()]);
+        }
 
         try {
             match ($locked->type) {

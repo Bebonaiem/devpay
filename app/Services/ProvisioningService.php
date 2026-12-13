@@ -3,6 +3,11 @@
 namespace App\Services;
 
 use App\Contracts\GameServer;
+use App\Jobs\Server\CreateJob;
+use App\Jobs\Server\SuspendJob;
+use App\Jobs\Server\TerminateJob;
+use App\Jobs\Server\UnsuspendJob;
+use App\Jobs\Server\UpgradeJob;
 use App\Models\Product;
 use App\Models\Service;
 use App\Services\Pterodactyl\PterodactylClient;
@@ -59,7 +64,27 @@ class ProvisioningService
         ];
     }
 
+    /**
+     * Queue the provisioning job (Paymenter-style). With the sync
+     * queue driver this executes inline; the *Now methods below hold
+     * the synchronous implementation used by jobs and cron commands.
+     */
     public function createServer(Service $service): bool
+    {
+        if (! $this->needsDriver($service)) {
+            return $this->createServerNow($service);
+        }
+
+        if ($this->missingDriver($service)) {
+            Log::error('Provisioning failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
+        return $this->dispatchJob(new CreateJob($service), 'Create provisioning');
+    }
+
+    public function createServerNow(Service $service): bool
     {
         if (! $this->needsDriver($service)) {
             $service->update(['status' => Service::STATUS_ACTIVE]);
@@ -99,6 +124,19 @@ class ProvisioningService
             return false;
         }
 
+        return $this->driver($service)
+            ? $this->dispatchJob(new SuspendJob($service), 'Suspend')
+            : $this->suspendServerNow($service);
+    }
+
+    public function suspendServerNow(Service $service): bool
+    {
+        if ($this->missingDriver($service)) {
+            Log::error('Suspend failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
         $driver = $this->driver($service);
 
         if ($driver) {
@@ -126,6 +164,19 @@ class ProvisioningService
             return false;
         }
 
+        return $this->driver($service)
+            ? $this->dispatchJob(new UnsuspendJob($service), 'Unsuspend')
+            : $this->unsuspendServerNow($service);
+    }
+
+    public function unsuspendServerNow(Service $service): bool
+    {
+        if ($this->missingDriver($service)) {
+            Log::error('Unsuspend failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
         $driver = $this->driver($service);
 
         if ($driver) {
@@ -146,6 +197,19 @@ class ProvisioningService
     }
 
     public function terminateServer(Service $service): bool
+    {
+        if ($this->missingDriver($service)) {
+            Log::error('Terminate failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
+        return $this->driver($service)
+            ? $this->dispatchJob(new TerminateJob($service), 'Terminate')
+            : $this->terminateServerNow($service);
+    }
+
+    public function terminateServerNow(Service $service): bool
     {
         if ($this->missingDriver($service)) {
             Log::error('Terminate failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
@@ -242,6 +306,25 @@ class ProvisioningService
     public function upgradeServer(Service $service, Product $newProduct): bool
     {
         if (! $this->needsDriver($service)) {
+            return $this->upgradeServerNow($service, $newProduct);
+        }
+
+        if ($this->missingDriver($service)) {
+            Log::error('Upgrade failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
+        return $this->dispatchJob(new UpgradeJob($service, $newProduct->id), 'Upgrade');
+    }
+
+    public function upgradeServerNow(Service $service, Product $newProduct): bool
+    {
+        if ((int) $service->product_id === $newProduct->id) {
+            return true;
+        }
+
+        if (! $this->needsDriver($service)) {
             $service->update([
                 'product_id' => $newProduct->id,
                 'properties' => array_merge($service->properties ?? [], $newProduct->settings ?? []),
@@ -288,5 +371,23 @@ class ProvisioningService
         ]);
 
         return true;
+    }
+
+    /**
+     * Dispatch a lifecycle job. Returns false when dispatch itself or
+     * (on the sync driver) the inline execution fails, preserving the
+     * boolean contract callers already rely on.
+     */
+    protected function dispatchJob(object $job, string $context): bool
+    {
+        try {
+            dispatch($job);
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::error($context.' dispatch failed', ['error' => $e->getMessage()]);
+
+            return false;
+        }
     }
 }

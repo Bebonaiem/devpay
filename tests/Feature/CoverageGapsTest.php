@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\TaxRule;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WalletTransaction;
@@ -668,6 +669,26 @@ class CoverageGapsTest extends TestCase
         $this->assertEquals('JBSWY3DPEHPK3PXP', $this->client->fresh()->two_factor_secret);
         $this->assertEquals(['code-one', 'code-two'], $this->client->fresh()->two_factor_recovery_codes);
         $this->assertTrue($this->client->fresh()->hasTwoFactor());
+    }
+
+    public function test_paid_invoice_stores_snapshot_row(): void
+    {
+        TaxRule::query()->create([
+            'country' => 'US', 'name' => 'VAT', 'rate' => 10, 'active' => true,
+        ]);
+
+        $invoice = $this->makeInvoice($this->client);
+
+        app(BillingService::class)->markInvoicePaid($invoice, 'manual', 'txn-snap-1');
+
+        $snapshot = $invoice->fresh()->snapshotRecord;
+        $this->assertNotNull($snapshot);
+        $this->assertEquals($this->client->name, $snapshot->name);
+        $this->assertEquals('VAT', $snapshot->tax_name);
+        $this->assertEquals('10.00', (string) $snapshot->tax_rate);
+        $this->assertEquals('US', $snapshot->tax_country);
+        $this->assertNotEmpty($snapshot->bill_to);
+        $this->assertEquals($this->client->email, $snapshot->properties['user']['email'] ?? null);
     }
 
     public function test_checkout_with_unconfigured_stripe_leaves_invoice_pending(): void

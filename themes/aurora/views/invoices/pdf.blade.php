@@ -193,13 +193,15 @@
 <body>
 
 @php
-    $companyName = \App\Models\Setting::get('site.company_name', config('app.name', 'Devliopay'));
-    $companyAddress = \App\Models\Setting::get('site.company_address');
-    $companyPhone = \App\Models\Setting::get('site.company_phone');
-    $companyTaxId = \App\Models\Setting::get('site.tax_id');
+    $snapRow = $invoice->snapshotRecord;
+    $snapProps = $snapRow->properties ?? [];
+    $companyName = $snapRow->bill_to ?? \App\Models\Setting::get('site.company_name', config('app.name', 'Devliopay'));
+    $companyAddress = $snapProps['company']['address'] ?? \App\Models\Setting::get('site.company_address');
+    $companyPhone = $snapProps['company']['phone'] ?? \App\Models\Setting::get('site.company_phone');
+    $companyTaxId = $snapProps['company']['tax_id'] ?? \App\Models\Setting::get('site.tax_id');
     $statusClass = 'status-' . strtolower($invoice->status);
     $snapshot = $invoice->snapshot();
-    $customerName = $snapshot['user']['name'] ?? $invoice->user->name;
+    $customerName = $snapRow->name ?? $snapshot['user']['name'] ?? $invoice->user->name;
     $customerEmail = $snapshot['user']['email'] ?? $invoice->user->email;
     $customerCountry = $snapshot['user']['country'] ?? $invoice->user->country;
 @endphp
