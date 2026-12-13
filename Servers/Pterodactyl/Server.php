@@ -797,6 +797,30 @@ class Server implements GameServer
         $this->client()->unsuspend($this->resolveServerId($service));
     }
 
+    public function renameServer(Service $service, string $name, array $settings, array $properties): void
+    {
+        if (! $service->ptero_server_id) {
+            return;
+        }
+
+        $client = $this->client();
+        $ownerId = (int) ($service->ptero_user_id ?? $service->user->ptero_user_id ?? 0);
+
+        if ($ownerId <= 0) {
+            $panelUser = $this->resolvePanelUserFor($client, $service->user);
+            $ownerId = (int) ($panelUser['id'] ?? 0);
+        }
+
+        if ($ownerId <= 0) {
+            throw new \RuntimeException('Could not resolve panel owner for server rename.');
+        }
+
+        $client->updateServerDetails((int) $service->ptero_server_id, [
+            'name' => Str::limit($name, 191, ''),
+            'user' => $ownerId,
+        ]);
+    }
+
     public function transferServer(Service $service, User $newOwner, array $settings, array $properties): void
     {
         if (! $service->ptero_server_id) {

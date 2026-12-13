@@ -122,6 +122,19 @@
                 @endif
             </div>
 
+            @if($service->status !== 'terminated')
+                <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Server name') }}</h2></div>
+                    <form method="POST" action="{{ route('services.rename', $service) }}" data-submit-loading>@csrf
+                        <div class="field">
+                            <label class="lbl" for="rename-name">{{ __('Name') }}</label>
+                            <input id="rename-name" class="in" type="text" name="name" maxlength="100" required value="{{ old('name', $service->properties['server_name'] ?? '') }}" placeholder="{{ $service->properties['server_name'] ?? $service->product->name() }}">
+                        </div>
+                        <button class="btn secondary" type="submit">{{ __('Save name') }}</button>
+                    </form>
+                </div>
+            @endif
+
             @if(in_array($service->status, ['active', 'suspended'], true))
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Transfer this service') }}</h2></div>

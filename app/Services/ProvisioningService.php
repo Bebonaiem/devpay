@@ -379,6 +379,39 @@ class ProvisioningService
         return true;
     }
 
+    /** Rename the service (panel first when provisioned, then local properties). */
+    public function renameServer(Service $service, string $name): bool
+    {
+        $name = trim($name);
+
+        if ($name === ($service->properties['server_name'] ?? null)) {
+            return true;
+        }
+
+        if ($this->missingDriver($service)) {
+            Log::error('Rename failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
+        $driver = $this->driver($service);
+
+        if ($driver) {
+            try {
+                ['settings' => $settings, 'properties' => $properties] = $this->context($service);
+                $driver->renameServer($service, $name, $settings, $properties);
+            } catch (\Throwable $e) {
+                Log::error('Panel server rename failed', ['service' => $service->id, 'error' => $e->getMessage()]);
+
+                return false;
+            }
+        }
+
+        $service->update(['properties' => array_merge($service->properties ?? [], ['server_name' => $name])]);
+
+        return true;
+    }
+
     public function upgradeServerNow(Service $service, Product $newProduct): bool
     {
         if ((int) $service->product_id === $newProduct->id) {

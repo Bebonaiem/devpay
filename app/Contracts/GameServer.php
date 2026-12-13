@@ -46,6 +46,9 @@ interface GameServer
     /** Hand panel ownership of the server to a new site user (service transfer). */
     public function transferServer(Service $service, User $newOwner, array $settings, array $properties): void;
 
+    /** Rename the panel server (details endpoint requires name + current owner). */
+    public function renameServer(Service $service, string $name, array $settings, array $properties): void;
+
     /**
      * Direct login URL for the customer (SSO) if the panel supports it.
      */

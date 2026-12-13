@@ -54,6 +54,28 @@ class ServiceController extends Controller
         return view('services.show', compact('service', 'panelUrl', 'serviceActions'));
     }
 
+    /** Rename the service (panel first when provisioned, then local properties). */
+    public function rename(Request $request, Service $service, ProvisioningService $provisioning)
+    {
+        abort_unless($service->user_id === auth()->id(), 403);
+
+        if ($service->status === Service::STATUS_TERMINATED) {
+            return back()->withErrors(['rename' => __('This service cannot be renamed right now.')]);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+        ]);
+
+        if (! $provisioning->renameServer($service, $data['name'])) {
+            return back()->withErrors(['rename' => __('Rename failed on the panel. Please contact support.')]);
+        }
+
+        ActivityLog::record('service.renamed', $service, ['name' => trim($data['name'])]);
+
+        return back()->with('status', __('Server renamed.'));
+    }
+
     /** Offer this service to another verified account (acceptance link expires in 72h). */
     public function requestTransfer(Request $request, Service $service)
     {
