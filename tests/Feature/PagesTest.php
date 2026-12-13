@@ -212,6 +212,20 @@ class PagesTest extends TestCase
         $this->assertStringNotContainsString('settings[startup]', $html);
     }
 
+    public function test_page_titles_prefix_meta_title(): void
+    {
+        Setting::set('site.meta_title', 'My Brand');
+
+        $this->actingAs($this->client)
+            ->get(route('shop.index'))
+            ->assertOk()
+            ->assertSee('<title>My Brand - Shop</title>', false);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('<title>My Brand - Home</title>', false);
+    }
+
     public function test_panel_ajax_endpoints_fail_cleanly_without_panel(): void
     {
         $this->actingAs($this->admin);
