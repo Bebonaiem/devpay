@@ -59,7 +59,7 @@
                     </div>
 
                     <div class="bill-amount">
-                        <span class="mono">{{ \App\Services\BillingService::money((float) $invoice->total) }}</span>
+                        <span class="mono">{{ \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency) }}</span>
                     </div>
 
                     <div class="bill-status">

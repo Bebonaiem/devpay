@@ -31,7 +31,7 @@
                         <div class="lr-title" style="font-size:.92rem">{{ $item->product?->name() ?? '—' }}</div>
                         <div class="lr-sub">{{ \App\Services\BillingService::cycleLabel($item->cycle) }}</div>
                     </div>
-                    <span class="mono">{{ \App\Services\BillingService::money((float) $item->price) }}</span>
+                    <span class="mono">{{ \App\Services\BillingService::moneyIn((float) $item->price, (string) $order->currency) }}</span>
                 </div>
             @endforeach
         </div>
@@ -39,14 +39,14 @@
         <div class="card" data-reveal>
             <div class="card-head"><h2>{{ __('Summary') }}</h2></div>
             <dl class="kvlist">
-            <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->subtotal) }}</dd></div>
-            @if($order->setup_fee > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->setup_fee) }}</dd></div>@endif
-            @if($order->discount > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $order->discount) }}</dd></div>@endif
-            @if($order->tax > 0)<div class="kv"><dt>{{ __('Tax') }}</dt><dd>{{ \App\Services\BillingService::money((float) $order->tax) }}</dd></div>@endif
+            <div class="kv"><dt>{{ __('Subtotal') }}</dt><dd>{{ \App\Services\BillingService::moneyIn((float) $order->subtotal, (string) $order->currency) }}</dd></div>
+            @if($order->setup_fee > 0)<div class="kv"><dt>{{ __('Setup fee') }}</dt><dd>{{ \App\Services\BillingService::moneyIn((float) $order->setup_fee, (string) $order->currency) }}</dd></div>@endif
+            @if($order->discount > 0)<div class="kv"><dt>{{ __('Discount') }}</dt><dd style="color:var(--ok)">−{{ \App\Services\BillingService::moneyIn((float) $order->discount, (string) $order->currency) }}</dd></div>@endif
+            @if($order->tax > 0)<div class="kv"><dt>{{ __('Tax') }}</dt><dd>{{ \App\Services\BillingService::moneyIn((float) $order->tax, (string) $order->currency) }}</dd></div>@endif
             </dl>
             <div class="total-row" style="border-top:1px solid var(--line2)">
                 <span class="t-label">{{ __('Total') }}</span>
-                <span class="t-value">{{ \App\Services\BillingService::money((float) $order->total) }}</span>
+                <span class="t-value">{{ \App\Services\BillingService::moneyIn((float) $order->total, (string) $order->currency) }}</span>
             </div>
 
             @if($order->invoices->count())

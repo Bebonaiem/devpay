@@ -8,6 +8,7 @@ use App\Models\Referral;
 use App\Models\SavedPaymentMethod;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -18,23 +19,25 @@ class WalletController extends Controller
         $user = auth()->user();
         $transactions = $user->walletTransactions()->paginate(20);
         $referralsCount = Referral::query()->where('referrer_id', $user->id)->count();
-        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')->sum('reward');
+        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')
+            ->get(['reward', 'currency'])
+            ->sum(fn (Referral $r) => Currency::convertToBase((float) $r->reward, (string) ($r->currency ?: Currency::baseCode())));
+        $balances = app(WalletService::class)->balances($user);
 
-        return view('wallet.index', compact('user', 'transactions', 'referralsCount', 'referralsEarned'));
+        return view('wallet.index', compact('user', 'transactions', 'referralsCount', 'referralsEarned', 'balances'));
     }
 
     public function topup(Request $request, BillingService $billing)
     {
         $data = $request->validate(['amount' => ['required', 'numeric', 'min:1', 'max:1000000']]);
 
-        // The visitor types the amount in their display currency; storage
-        // and charging stay in base, so convert before invoicing.
+        // The visitor types the amount in their display currency and the
+        // top-up invoice + wallet credit stay in that same currency.
         $display = Currency::resolveDisplayCode();
-        $baseAmount = Currency::convertToBase((float) $data['amount'], $display);
 
-        abort_if($baseAmount <= 0, 422, __('Invalid top-up amount.'));
+        abort_if((float) $data['amount'] <= 0, 422, __('Invalid top-up amount.'));
 
-        $invoice = $billing->createWalletTopupInvoice($request->user(), $baseAmount);
+        $invoice = $billing->createWalletTopupInvoice($request->user(), (float) $data['amount'], $display);
 
         $manager = app(GatewayManager::class);
         $first = $manager->enabledEntries()->first();

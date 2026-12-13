@@ -1,4 +1,5 @@
 {
+    "Equivalent in :code: :amount": "المعادل بـ :code: :amount",
     "Service is not active.": "الخدمة غير مفعّلة.",
     "Server identifier not found.": "معرّف السيرفر غير موجود.",
     "Power actions not supported for this service.": "أوامر التشغيل غير مدعومة لهذه الخدمة.",

@@ -53,7 +53,7 @@
                         <div class="dd-head">
                             <strong>{{ auth()->user()->name }}</strong>
                             <small class="mut">{{ auth()->user()->email }}</small>
-                            <small class="mono">{{ __('Wallet') }}: {{ \App\Services\BillingService::money((float) auth()->user()->balance) }}</small>
+                            <small class="mono">{{ __('Wallet') }}: {{ \App\Services\BillingService::moneyIn((float) auth()->user()->walletBalanceIn(\App\Models\Currency::resolveDisplayCode()), \App\Models\Currency::resolveDisplayCode()) }}</small>
                         </div>
                         <a role="menuitem" href="{{ route('dashboard') }}">@include('partials.icon', ['name' => 'home']) {{ __('Dashboard') }}</a>
                         <a role="menuitem" href="{{ route('services.index') }}">@include('partials.icon', ['name' => 'server']) {{ __('My Services') }}</a>

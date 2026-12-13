@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\WalletService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -43,7 +45,9 @@ class CheckoutController extends Controller
             return ['line' => $line, 'product' => $product, 'options' => $opts['details'], 'optionsPrice' => $opts['price']];
         })->filter()->values();
 
-        return view('checkout.index', compact('quote', 'cart', 'gateways', 'items'));
+        $walletBalance = app(WalletService::class)->balance($user = auth()->user(), Currency::resolveDisplayCode());
+
+        return view('checkout.index', compact('quote', 'cart', 'gateways', 'items', 'walletBalance'));
     }
 
     public function store(Request $request, BillingService $billing)
@@ -73,7 +77,7 @@ class CheckoutController extends Controller
         // Partial wallet credit first
         $user->refresh();
 
-        if ($request->boolean('use_wallet') && (float) $user->balance > 0) {
+        if ($request->boolean('use_wallet') && app(WalletService::class)->balance($user, (string) $invoice->currency) > 0) {
             $invoice = $billing->applyPartialWallet($user, $invoice);
         }
 

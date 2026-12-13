@@ -9,6 +9,7 @@ use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\NotificationService;
 use App\Services\OutgoingWebhookService;
+use App\Services\WalletService;
 use App\Support\Locales;
 use ArPHP\I18N\Arabic;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,9 +23,12 @@ class InvoiceController extends Controller
         $filter = (string) $request->query('status', 'all');
         $query = auth()->user()->invoices();
 
+        // Cross-currency aggregates are summed in base equivalents.
         $stats = [
-            'open' => (float) (clone $query)->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])->sum('total'),
-            'paid' => (float) (clone $query)->where('status', Invoice::STATUS_PAID)->sum('total'),
+            'open' => (float) (clone $query)->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
+                ->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
+            'paid' => (float) (clone $query)->where('status', Invoice::STATUS_PAID)
+                ->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
             'all' => (clone $query)->count(),
             'unpaid' => (clone $query)->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])->count(),
             'paid_count' => (clone $query)->where('status', Invoice::STATUS_PAID)->count(),
@@ -45,8 +49,9 @@ class InvoiceController extends Controller
         abort_unless($invoice->user_id === auth()->id(), 403);
         $invoice->load('payments');
         $gateways = app(GatewayManager::class)->enabledEntries();
+        $walletBalance = app(WalletService::class)->balance(auth()->user(), (string) $invoice->currency);
 
-        return view('invoices.show', compact('invoice', 'gateways'));
+        return view('invoices.show', compact('invoice', 'gateways', 'walletBalance'));
     }
 
     public function pay(Request $request, Invoice $invoice, BillingService $billing)
@@ -68,7 +73,7 @@ class InvoiceController extends Controller
         // gateway charges only the remainder.
         $user->refresh();
 
-        if ($request->boolean('use_wallet') && (float) $user->balance > 0) {
+        if ($request->boolean('use_wallet') && app(WalletService::class)->balance($user, (string) $invoice->currency) > 0) {
             $invoice = $billing->applyPartialWallet($user, $invoice);
         }
 

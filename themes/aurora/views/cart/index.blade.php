@@ -80,9 +80,6 @@
                             <span class="t-label">{{ __('Total') }}</span>
                             <span class="t-value">{{ \App\Services\BillingService::dual((float) $quote['total'])['display'] }}</span>
                         </div>
-                        @unless(\App\Services\BillingService::dual((float) $quote['total'])['same'])
-                            <p class="exact-note">{{ __('Charged exactly :amount', ['amount' => \App\Services\BillingService::dual((float) $quote['total'])['exact']]) }}</p>
-                        @endunless
                     </div>
                 @endif
 

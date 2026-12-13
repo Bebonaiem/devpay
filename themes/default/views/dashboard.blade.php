@@ -31,7 +31,7 @@
     @endif
 
     <div class="stat-grid" style="margin-top:18px">
-        @php($walletDual = \App\Services\BillingService::dual((float) $user->balance))
+        @php($displayCode = \App\Models\Currency::resolveDisplayCode())
         <a class="stat accent" href="{{ route('services.index') }}" style="color:inherit;text-decoration:none">
             <div class="s-label">{{ __('Services') }}</div>
             <div class="s-value">{{ $services->count() }}</div>
@@ -39,8 +39,8 @@
         </a>
         <a class="stat" href="{{ route('wallet.index') }}" style="color:inherit;text-decoration:none">
             <div class="s-label">{{ __('Wallet') }}</div>
-            <div class="s-value">{{ $walletDual['display'] }}</div>
-            <div class="s-sub">{{ $walletDual['same'] ? __('available') : $walletDual['exact'] }}</div>
+            <div class="s-value">{{ \App\Services\BillingService::moneyIn((float) $user->walletBalanceIn($displayCode), $displayCode) }}</div>
+            <div class="s-sub">{{ __('available') }}</div>
         </a>
         <a class="stat {{ $openTickets ? 'bad' : '' }}" href="{{ route('tickets.index') }}" style="color:inherit;text-decoration:none">
             <div class="s-label">{{ __('Support') }}</div>

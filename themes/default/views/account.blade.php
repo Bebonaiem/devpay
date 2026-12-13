@@ -12,7 +12,7 @@
                 <small class="mut">{{ auth()->user()->email }}</small>
                 <a class="wallet-pill" href="{{ route('wallet.index') }}" style="text-decoration:none">
                     @include('partials.icon', ['name' => 'wallet'])
-                    <span class="mono">{{ \App\Services\BillingService::money((float) auth()->user()->balance) }}</span>
+                    <span class="mono">{{ \App\Services\BillingService::moneyIn((float) auth()->user()->walletBalanceIn(\App\Models\Currency::resolveDisplayCode()), \App\Models\Currency::resolveDisplayCode()) }}</span>
                 </a>
             </div>
         </div>

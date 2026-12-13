@@ -10,7 +10,8 @@
 @php($pmAlreadyManual = ($pmInvoice ?? null) && ($pmInvoice->gateway ?? null) === 'manual')
 @php($pmSelectedKey = ($pmInvoice ?? null) && ($pmInvoice->gateway ?? null) ? ($pmInvoice->gateway.($pmInvoice->gateway_instance_id ? ':'.$pmInvoice->gateway_instance_id : '')) : null)
 @php($pmManualKey = $pmAlreadyManual ? $pmSelectedKey : 'manual')
-<div class="pm-modal" id="payModal" data-pm-total="{{ $pmTotal }}" data-pm-balance="{{ $pmBalance }}" data-pm-currency="{{ \App\Models\Currency::resolveDisplayCode() }}" data-pm-already-manual="{{ $pmAlreadyManual ? '1' : '0' }}" hidden>
+@php($pmCurrency = strtoupper((string) ($pmCurrency ?? (($pmInvoice ?? null) ? $pmInvoice->currency : \App\Models\Currency::resolveDisplayCode()))))
+<div class="pm-modal" id="payModal" data-pm-total="{{ $pmTotal }}" data-pm-balance="{{ $pmBalance }}" data-pm-currency="{{ $pmCurrency }}" data-pm-already-manual="{{ $pmAlreadyManual ? '1' : '0' }}" hidden>
     <div class="pm-backdrop" data-pm-close></div>
     <div class="pm-panel" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
         <div class="pm-head">
@@ -45,7 +46,7 @@
                         <strong>{{ __('Wallet balance') }}</strong>
                         <div class="small mut">{{ $pmBalance >= $pmTotal ? __('Covers the full total') : __('Can be applied as partial credit') }}</div>
                     </div>
-                    <span class="wb-balance">{{ \App\Services\BillingService::money((float) $pmBalance) }}</span>
+                    <span class="wb-balance">{{ \App\Services\BillingService::moneyIn((float) $pmBalance, $pmCurrency) }}</span>
                 </div>
                 <label class="switch" style="padding-bottom:0">
                     <input type="checkbox" name="use_wallet" value="1" @checked($pmBalance > 0)>
@@ -97,7 +98,7 @@
 
             <button class="btn block lg" type="submit" data-pm-submit style="margin-top:16px">
                 @include('partials.icon', ['name' => 'lock'])
-                {{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $pmTotal)]) }}
+                {{ __('Pay :amount', ['amount' => \App\Services\BillingService::moneyIn((float) $pmTotal, $pmCurrency)]) }}
             </button>
         </form>
 
@@ -124,7 +125,7 @@
             <form method="POST" action="{{ route('invoices.auto-renew', $pmInvoice) }}" data-submit-loading style="margin-top:10px">
                 @csrf
                 <button class="btn ghost block" type="button" data-confirm-charge data-confirm-title="{{ __('Confirm charge') }}"
-                    data-confirm-message="{{ $pmDefaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::money((float) $pmTotal), 'card' => $pmDefaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::money((float) $pmTotal)]) }}"
+                    data-confirm-message="{{ $pmDefaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::moneyIn((float) $pmTotal, $pmCurrency), 'card' => $pmDefaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::moneyIn((float) $pmTotal, $pmCurrency)]) }}"
                     data-confirm-action="{{ __('Charge now') }}">{{ __('Charge saved card') }}</button>
             </form>
         @endif

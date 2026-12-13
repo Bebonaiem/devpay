@@ -12,7 +12,7 @@
     </div>
 </div>
 <dl class="def">
-    <div><dt>{{ __('Wallet balance') }}</dt><dd class="mono">{{ $user->balance }} {{ \App\Models\Currency::baseCode() }}</dd></div>
+    <div><dt>{{ __('Wallet balance') }}</dt><dd class="mono">{{ collect(app(\App\Services\WalletService::class)->balances($user))->map(fn ($amt, $code) => rtrim(rtrim(number_format($amt, 2), '0'), '.').' '.$code)->implode(' · ') }}</dd></div>
     <div><dt>{{ __('Country') }}</dt><dd class="mono">{{ $user->country ?? '—' }}</dd></div>
     <div><dt>{{ __('Language') }}</dt><dd class="mono">{{ $user->lang }}</dd></div>
     <div><dt>{{ __('Referral code') }}</dt><dd class="mono">{{ $user->referral_code ?? '—' }}</dd></div>
@@ -20,10 +20,13 @@
 </dl>
 <div class="grid2">
     <div class="card">
-        <h2>{{ __('Adjust balance') }} <small class="mut">({{ \App\Models\Currency::baseCode() }})</small></h2>
+        <h2>{{ __('Adjust balance') }}</h2>
         <form class="inline" method="POST" action="{{ route('admin.users.balance', $user) }}">@csrf
             <div style="display:flex;gap:8px">
-                <input name="amount" type="number" step="0.01" placeholder="+50 / −20" style="margin:0" aria-label="{{ __('Amount in :code', ['code' => \App\Models\Currency::baseCode()]) }}">
+                <input name="amount" type="number" step="0.01" placeholder="+50 / −20" style="margin:0" aria-label="{{ __('Amount') }}">
+                <select name="currency" style="margin:0" aria-label="{{ __('Currency') }}">
+                    @foreach(\App\Models\Currency::cachedActive() as $cur)<option value="{{ $cur->code }}" @selected($cur->code === \App\Models\Currency::baseCode())>{{ $cur->code }}</option>@endforeach
+                </select>
                 <button class="btn" type="submit">{{ __('Apply') }}</button>
             </div>
         </form>

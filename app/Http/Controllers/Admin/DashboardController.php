@@ -15,7 +15,8 @@ class DashboardController extends Controller
     public function index()
     {
         $stats = Cache::remember('admin.kpis', 60, fn () => [
-            'revenue' => Invoice::query()->where('status', Invoice::STATUS_PAID)->sum('total'),
+            'revenue' => (float) Invoice::query()->where('status', Invoice::STATUS_PAID)
+                ->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
             'pending_invoices' => Invoice::query()->where('status', Invoice::STATUS_PENDING)->count(),
             'overdue' => Invoice::query()->where('status', Invoice::STATUS_OVERDUE)->count(),
             'services_active' => Service::query()->where('status', Service::STATUS_ACTIVE)->count(),
@@ -32,9 +33,9 @@ class DashboardController extends Controller
         $paidByMonth = Invoice::query()
             ->where('status', Invoice::STATUS_PAID)
             ->where('paid_at', '>=', $start)
-            ->get(['total', 'paid_at'])
+            ->get(['total', 'currency', 'meta', 'paid_at'])
             ->groupBy(fn ($inv) => $inv->paid_at->format('Y-m'))
-            ->map(fn ($group) => round((float) $group->sum('total'), 2));
+            ->map(fn ($group) => round((float) $group->sum(fn (Invoice $i) => $i->baseTotal()), 2));
 
         $monthlyRevenue = [];
         for ($i = 5; $i >= 0; $i--) {

@@ -429,7 +429,7 @@ class NotificationService
             'wallet.credited' => new DevliopayMail(
                 subjectLine: $this->t(':amount added to your wallet', ['amount' => $context['amount']], $user),
                 title: $this->t('Wallet topped up', [], $user),
-                lines: [$this->t(':amount was credited. New balance: :balance.', ['amount' => $context['amount'], 'balance' => $user->fresh()->balance], $user)],
+                lines: [$this->t(':amount was credited. New balance: :balance.', ['amount' => $context['amount'], 'balance' => $context['balance'] ?? $user->fresh()->balance], $user)],
                 actionUrl: route('wallet.index'),
                 actionLabel: $this->t('Open wallet', [], $user),
                 tag: 'WALLET',

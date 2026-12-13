@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Currency;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\NotificationService;
@@ -34,23 +35,28 @@ class UserController extends Controller
     {
         abort_unless($request->user()->hasRole('admin'), 403);
 
-        $data = $request->validate(['amount' => ['required', 'numeric', 'min:-100000', 'max:100000']]);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:-100000', 'max:100000'],
+            'currency' => ['nullable', 'string', 'max:8', 'exists:currencies,code,active,1'],
+        ]);
 
         $amount = (float) $data['amount'];
+        $code = strtoupper((string) ($data['currency'] ?? Currency::baseCode()));
 
         if ($amount > 0) {
-            $wallet->credit($user, $amount, WalletTransaction::REASON_ADJUST);
+            $wallet->credit($user, $amount, WalletTransaction::REASON_ADJUST, null, $code);
         } elseif ($amount < 0) {
-            $wallet->debit($user, -$amount, WalletTransaction::REASON_ADJUST);
+            $wallet->debit($user, -$amount, WalletTransaction::REASON_ADJUST, null, $code);
         }
 
         if ($amount !== 0.0) {
             app(NotificationService::class)->send('wallet.credited', $user->fresh(), [
-                'amount' => ($amount > 0 ? '+' : '').$amount.' '.config('devliopay.base_currency'),
+                'amount' => ($amount > 0 ? '+' : '').$amount.' '.$code,
+                'balance' => $wallet->balance($user->fresh(), $code).' '.$code,
             ]);
         }
 
-        ActivityLog::record('user.balance_adjusted', $user, ['amount' => $amount]);
+        ActivityLog::record('user.balance_adjusted', $user, ['amount' => $amount, 'currency' => $code]);
 
         return back()->with('status', __('Balance updated.'));
     }

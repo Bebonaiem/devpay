@@ -22,9 +22,9 @@ class ReportController extends Controller
             ->where('status', Invoice::STATUS_PAID)
             ->where('paid_at', '>=', now()->subMonths(12))
             ->orderBy('paid_at')
-            ->get(['paid_at', 'total'])
+            ->get(['paid_at', 'total', 'currency', 'meta'])
             ->groupBy(fn (Invoice $i) => $i->paid_at->format('Y-m'))
-            ->map(fn ($group) => (float) $group->sum('total'));
+            ->map(fn ($group) => (float) $group->sum(fn (Invoice $i) => $i->baseTotal()));
 
         $months = [];
         for ($i = 11; $i >= 0; $i--) {
@@ -43,9 +43,9 @@ class ReportController extends Controller
         $topProducts = Product::query()->withCount(['services as active_services_count' => fn ($q) => $q->where('status', Service::STATUS_ACTIVE)])->orderByDesc('active_services_count')->take(5)->get();
 
         $totals = [
-            'revenue' => (float) Invoice::query()->where('status', Invoice::STATUS_PAID)->sum('total'),
-            'revenue_month' => (float) Invoice::query()->where('status', Invoice::STATUS_PAID)->where('paid_at', '>=', now()->startOfMonth())->sum('total'),
-            'pending' => (float) Invoice::query()->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])->sum('total'),
+            'revenue' => (float) Invoice::query()->where('status', Invoice::STATUS_PAID)->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
+            'revenue_month' => (float) Invoice::query()->where('status', Invoice::STATUS_PAID)->where('paid_at', '>=', now()->startOfMonth())->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
+            'pending' => (float) Invoice::query()->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])->get(['total', 'currency', 'meta'])->sum(fn (Invoice $i) => $i->baseTotal()),
             'clients' => User::query()->role('client')->count(),
         ];
 

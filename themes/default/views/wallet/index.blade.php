@@ -3,7 +3,6 @@
 @section('title', __('Wallet'))
 
 @section('acc')
-@php($balanceDual = \App\Services\BillingService::dual((float) $user->balance))
 @php($display = \App\Models\Currency::resolveDisplayCode())
 @php($base = \App\Models\Currency::baseCode())
 <section class="section" style="padding-top:26px">
@@ -21,10 +20,10 @@
     <div class="wallet-hero" data-reveal>
         <div class="wh-main">
             <span class="faint tiny" style="letter-spacing:.12em;text-transform:uppercase;font-weight:700">{{ __('Available balance') }}</span>
-            <div class="wh-amount">{{ $balanceDual['display'] }}</div>
-            @unless($balanceDual['same'])
-                <div class="faint tiny mono">{{ $balanceDual['exact'] }}</div>
-            @endunless
+            <div class="wh-amount">{{ \App\Services\BillingService::moneyIn((float) $user->walletBalanceIn($display), $display) }}</div>
+            @if(collect($balances ?? [])->except($display)->isNotEmpty())
+                <div class="faint tiny mono">{{ collect($balances)->except($display)->map(fn ($amt, $code) => \App\Services\BillingService::moneyIn((float) $amt, (string) $code))->implode(' · ') }}</div>
+            @endif
             <div class="wh-actions">
                 <span class="status-line" style="margin:0"><span class="led ok"></span>{{ __('Ready to use at checkout') }}</span>
             </div>
@@ -44,11 +43,7 @@
                         <button class="btn" type="submit">{{ __('Top up') }}</button>
                     </div>
                     <p class="faint tiny" style="margin:8px 0 0">
-                        @if($display === $base)
-                            {{ __('Charged in :code. The balance is ready the moment payment clears.', ['code' => $base]) }}
-                        @else
-                            {{ __('Type the amount in :code — it converts to :base on payment.', ['code' => $display, 'base' => $base]) }}
-                        @endif
+                        {{ __('Charged in :code. The balance is ready the moment payment clears.', ['code' => $display]) }}
                     </p>
                 </form>
             </div>
@@ -92,7 +87,7 @@
                     @foreach($transactions as $tx)
                         <tr>
                             <td data-th="{{ __('Amount') }}" class="mono" style="color:{{ $tx->amount >= 0 ? 'var(--ok)' : 'var(--txt)' }};font-weight:600">
-                                {{ (float) $tx->amount > 0 ? '+' : ((float) $tx->amount < 0 ? '−' : '') }}{{ \App\Services\BillingService::money(abs((float) $tx->amount)) }}
+                                {{ (float) $tx->amount > 0 ? '+' : ((float) $tx->amount < 0 ? '−' : '') }}{{ \App\Services\BillingService::moneyIn(abs((float) $tx->amount), (string) ($tx->currency ?: $base)) }}
                             </td>
                             <td data-th="{{ __('Reason') }}"><span class="pill">{{ $tx->reason }}</span></td>
                             <td data-th="{{ __('Date') }}" class="mono faint">{{ $tx->created_at->format('Y-m-d H:i') }}</td>

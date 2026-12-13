@@ -31,6 +31,8 @@
                 @php($cyclePrice = $plan->priceFor($service->cycle)?->price)
                 @php($newPrice = (float) ($cyclePrice ?? 0))
                 @php($diff = max(0, round(($newPrice - $oldPrice) * $ratio, 2)))
+                @php($svcCode = strtoupper((string) ($service->currency ?: \App\Models\Currency::baseCode())))
+                @php($diffInService = round($diff * (\App\Models\Currency::rateFor($svcCode) ?? 1), \App\Models\Currency::exponent($svcCode)))
                 <div class="card plan-card {{ $newPrice > $oldPrice ? 'lift' : '' }}" data-reveal>
                     <div class="kicker">{{ \App\Services\BillingService::cycleLabel($service->cycle) }}</div>
                     <h2 style="font-size:1.2rem;margin:0">{{ $plan->name() }}</h2>
@@ -45,7 +47,7 @@
                         <small>{{ \App\Models\Currency::resolveDisplayCode() }} / {{ \App\Services\BillingService::cycleLabel($service->cycle) }}</small>
                     </div>
                     @if($newPrice > $oldPrice)
-                        <p class="faint tiny" style="margin:0 0 12px">{{ __('Pay today (prorated):') }} <span class="mono" style="color:var(--amb)">{{ \App\Services\BillingService::money($diff) }}</span></p>
+                        <p class="faint tiny" style="margin:0 0 12px">{{ __('Pay today (prorated):') }} <span class="mono" style="color:var(--amb)">{{ \App\Services\BillingService::moneyIn($diffInService, $svcCode) }}</span></p>
                         <form method="POST" action="{{ route('services.upgrade.store', $service) }}" data-submit-loading>
                             @csrf
                             <input type="hidden" name="product_id" value="{{ $plan->id }}">

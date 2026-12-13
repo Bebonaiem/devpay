@@ -25,7 +25,13 @@ use Illuminate\Support\Str;
 
 /**
  * Pricing, orders, invoices and payment fulfillment.
- * All money is stored in the base currency (config/devliopay.php).
+ *
+ * Prices are defined in the base currency (config/devliopay.php), but
+ * every invoice is FROZEN in its own currency at creation time: amounts
+ * are converted at the current rate, stored on the invoice in that
+ * currency, and the base amounts + rate are kept in meta['fx'] for
+ * audit/reporting. From then on the invoice, the wallet debit, the
+ * gateway charge and the PDF all speak the invoice currency only.
  */
 class BillingService
 {
@@ -39,6 +45,75 @@ class BillingService
     public static function cycleDays(string $cycle): int
     {
         return (int) (config('devliopay.cycles.'.$cycle) ?? 30);
+    }
+
+    /**
+     * Convert base-denominated amounts into $code at today's rate and
+     * freeze them for an invoice. An unknown code (or the base itself)
+     * yields identity amounts in the base currency, so callers can
+     * always trust the returned 'currency'. The rate lookup honors
+     * deactivated currency rows: an existing service keeps billing in
+     * its currency at that row's rate.
+     *
+     * @param  array{subtotal: float, setup_fee: float, discount: float, tax: float}  $baseAmounts
+     * @return array{subtotal: float, setup_fee: float, discount: float, tax: float, total: float, currency: string, fx: array{rate: float, base_currency: string, base: array<string, float>}}
+     */
+    protected function freezeAmounts(array $baseAmounts, string $code): array
+    {
+        $code = strtoupper(trim($code));
+        $baseCode = Currency::baseCode();
+        $rate = Currency::rateFor($code);
+
+        if (($code === '' || $code === $baseCode || $rate === null || $rate <= 0)) {
+            $code = $baseCode;
+            $rate = 1.0;
+        }
+
+        $exp = Currency::exponent($code);
+        $convert = fn (float $v) => round($v * $rate, $exp);
+
+        $base = [
+            'subtotal' => round((float) $baseAmounts['subtotal'], 2),
+            'setup_fee' => round((float) $baseAmounts['setup_fee'], 2),
+            'discount' => round((float) $baseAmounts['discount'], 2),
+            'tax' => round((float) $baseAmounts['tax'], 2),
+        ];
+
+        $frozen = [
+            'subtotal' => $convert($base['subtotal']),
+            'setup_fee' => $convert($base['setup_fee']),
+            'discount' => $convert($base['discount']),
+            'tax' => $convert($base['tax']),
+        ];
+        $frozen['total'] = round(max(0.0, $frozen['subtotal'] + $frozen['setup_fee'] - $frozen['discount'] + $frozen['tax']), $exp);
+        $frozen['currency'] = $code;
+        $frozen['fx'] = [
+            'rate' => $rate,
+            'base_currency' => $baseCode,
+            'base' => $base + ['total' => round($base['subtotal'] + $base['setup_fee'] - $base['discount'] + $base['tax'], 2)],
+        ];
+
+        return $frozen;
+    }
+
+    /** Currency for a NEW customer invoice: an active explicit code, else the resolved display code. */
+    protected function newInvoiceCurrency(string $code = ''): string
+    {
+        $code = strtoupper(trim($code));
+
+        if ($code !== '' && $code !== Currency::baseCode() && ! Currency::cachedActive()->has($code)) {
+            $code = '';
+        }
+
+        return $code !== '' ? $code : Currency::resolveDisplayCode();
+    }
+
+    /** Currency an existing service keeps billing in. */
+    protected function serviceCurrency(Service $service): string
+    {
+        $code = strtoupper(trim((string) ($service->currency ?? '')));
+
+        return $code !== '' ? $code : Currency::baseCode();
     }
 
     public static function cycleLabel(string $cycle, ?string $locale = null): string
@@ -178,37 +253,34 @@ class BillingService
     }
 
     /**
-     * All amounts are quoted in the base currency, so orders and invoices
-     * are always stored/charged in base too. The $currency parameter is
-     * kept for backwards compatibility and ignored when it isn't base —
-     * a display-currency label on base-denominated amounts would mischarge.
+     * The quote is computed in base currency, then frozen into the
+     * invoice currency (explicit $currency when active, otherwise the
+     * visitor's resolved display currency) at today's rate. Order and
+     * invoice amounts are stored in that currency from the start.
      *
      * @param  array<int, array{product_id: int, cycle: string, meta?: array}>  $lines
      */
     public function createOrder(User $user, array $lines, ?string $couponCode = null, string $currency = ''): Order
     {
-        $currency = strtoupper(trim($currency));
-        $base = Currency::baseCode();
-
-        if ($currency === '' || $currency !== $base) {
-            $currency = $base;
-        }
+        $currency = $this->newInvoiceCurrency($currency);
 
         $quote = $this->quote($lines, $couponCode, $user->country);
+        $frozen = $this->freezeAmounts($quote, $currency);
+        $currency = $frozen['currency'];
 
         if ($quote['coupon'] && $quote['coupon']->hasExceededMaxUsesPerUser($user->id)) {
             abort(422, 'This coupon has reached its usage limit for your account.');
         }
 
-        return DB::transaction(function () use ($user, $lines, $quote, $currency) {
+        return DB::transaction(function () use ($user, $lines, $quote, $frozen, $currency) {
             $order = Order::query()->create([
                 'user_id' => $user->id,
                 'status' => Order::STATUS_PENDING,
-                'subtotal' => $quote['subtotal'],
-                'setup_fee' => $quote['setup_fee'],
-                'discount' => $quote['discount'],
-                'tax' => $quote['tax'],
-                'total' => $quote['total'],
+                'subtotal' => $frozen['subtotal'],
+                'setup_fee' => $frozen['setup_fee'],
+                'discount' => $frozen['discount'],
+                'tax' => $frozen['tax'],
+                'total' => $frozen['total'],
                 'currency' => $currency,
                 'coupon_id' => $quote['coupon']?->id,
             ]);
@@ -231,12 +303,15 @@ class BillingService
                 abort_if(! $basePrice, 422, 'Invalid billing cycle for product.');
                 $opts = $this->priceOptions($product, $line['options'] ?? [], true);
 
+                $itemExp = Currency::exponent($currency);
+                $itemRate = $frozen['fx']['rate'];
+
                 OrderItem::query()->create([
                     'order_id' => $order->id,
                     'product_id' => $product->id,
                     'cycle' => $line['cycle'],
-                    'price' => round((float) $basePrice->price + $opts['price'], 2),
-                    'setup_fee' => round((float) $product->setup_fee + $opts['setup'], 2),
+                    'price' => round(((float) $basePrice->price + $opts['price']) * $itemRate, $itemExp),
+                    'setup_fee' => round(((float) $product->setup_fee + $opts['setup']) * $itemRate, $itemExp),
                     'meta' => array_merge($line['meta'] ?? [], $opts['details'] ? ['options' => $opts['details']] : []),
                 ]);
             }
@@ -244,14 +319,15 @@ class BillingService
             $this->createInvoice($user, [
                 'order_id' => $order->id,
                 'type' => Invoice::TYPE_ORDER,
-                'subtotal' => $order->subtotal,
-                'setup_fee' => $order->setup_fee,
-                'discount' => $order->discount,
-                'tax' => $order->tax,
-                'total' => $order->total,
+                'subtotal' => $frozen['subtotal'],
+                'setup_fee' => $frozen['setup_fee'],
+                'discount' => $frozen['discount'],
+                'tax' => $frozen['tax'],
+                'total' => $frozen['total'],
                 'currency' => $currency,
                 'coupon_id' => $order->coupon_id,
                 'due_date' => now()->addDay(),
+                'meta' => ['fx' => $frozen['fx']],
             ]);
 
             return $order;
@@ -332,9 +408,16 @@ class BillingService
             }
         }
 
+        $frozen = $this->freezeAmounts([
+            'subtotal' => $subtotal,
+            'setup_fee' => 0,
+            'discount' => $discount,
+            'tax' => $tax,
+        ], $this->serviceCurrency($service));
+
         // Serialize renewal creation per service so concurrent cron runs
         // cannot both pass the "no open renewal" check and double-invoice.
-        return DB::transaction(function () use ($service, $subtotal, $discount, $tax, $couponId) {
+        return DB::transaction(function () use ($service, $frozen, $couponId) {
             Service::query()->whereKey($service->id)->lockForUpdate()->first();
 
             $existing = Invoice::query()
@@ -350,13 +433,15 @@ class BillingService
             return $this->createInvoice($service->user, [
                 'service_id' => $service->id,
                 'type' => Invoice::TYPE_RENEWAL,
-                'subtotal' => round($subtotal, 2),
-                'setup_fee' => 0,
-                'discount' => $discount,
-                'tax' => $tax,
-                'total' => round($subtotal - $discount + $tax, 2),
+                'subtotal' => $frozen['subtotal'],
+                'setup_fee' => $frozen['setup_fee'],
+                'discount' => $frozen['discount'],
+                'tax' => $frozen['tax'],
+                'total' => $frozen['total'],
+                'currency' => $frozen['currency'],
                 'coupon_id' => $couponId,
                 'due_date' => $service->expires_at,
+                'meta' => ['fx' => $frozen['fx']],
             ]);
         });
     }
@@ -390,27 +475,57 @@ class BillingService
         // unused remainder, matching Paymenter's plan-change flow).
         $diff = $newPrice < $oldPrice ? 0.0 : round(($newPrice - $oldPrice) * $ratio, 2);
 
+        $frozen = $this->freezeAmounts([
+            'subtotal' => $diff,
+            'setup_fee' => 0,
+            'discount' => 0,
+            'tax' => 0,
+        ], $this->serviceCurrency($service));
+
         $invoice = $this->createInvoice($service->user, [
             'service_id' => $service->id,
             'type' => Invoice::TYPE_UPGRADE,
-            'subtotal' => $diff,
-            'total' => $diff,
+            'subtotal' => $frozen['subtotal'],
+            'setup_fee' => 0,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => $frozen['total'],
+            'currency' => $frozen['currency'],
             'due_date' => now()->addDay(),
-            'meta' => ['upgrade_to_product_id' => $newProduct->id],
+            'meta' => ['upgrade_to_product_id' => $newProduct->id, 'fx' => $frozen['fx']],
         ]);
 
         return $invoice->fresh();
     }
 
-    public function createWalletTopupInvoice(User $user, float $amount): Invoice
+    /**
+     * Top-up invoice denominated in $currency (default: the visitor's
+     * resolved display currency). $amount is already in that currency —
+     * the credit lands 1:1 in the matching wallet balance.
+     */
+    public function createWalletTopupInvoice(User $user, float $amount, string $currency = ''): Invoice
     {
         abort_if($amount <= 0, 422, 'Invalid top-up amount.');
 
+        $code = $this->newInvoiceCurrency($currency);
+        $exp = Currency::exponent($code);
+        $amount = round($amount, $exp);
+        $rate = Currency::rateFor($code) ?? 1.0;
+
         return $this->createInvoice($user, [
             'type' => Invoice::TYPE_WALLET,
-            'subtotal' => round($amount, 2),
-            'total' => round($amount, 2),
+            'subtotal' => $amount,
+            'setup_fee' => 0,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => $amount,
+            'currency' => $code,
             'due_date' => now()->addDay(),
+            'meta' => ['fx' => [
+                'rate' => $rate,
+                'base_currency' => Currency::baseCode(),
+                'base' => ['subtotal' => $amount, 'setup_fee' => 0, 'discount' => 0, 'tax' => 0, 'total' => round($rate > 0 ? $amount / $rate : $amount, 2)],
+            ]],
         ]);
     }
 
@@ -425,13 +540,13 @@ class BillingService
 
         $user->refresh();
 
-        if ((float) $user->balance < (float) $invoice->total) {
+        if ($this->wallet->balance($user, (string) $invoice->currency) < (float) $invoice->total) {
             return false;
         }
 
         return DB::transaction(function () use ($user, $invoice) {
             if ((float) $invoice->total > 0) {
-                $this->wallet->debit($user, (float) $invoice->total, WalletTransaction::REASON_PURCHASE, $invoice);
+                $this->wallet->debit($user, (float) $invoice->total, WalletTransaction::REASON_PURCHASE, $invoice, (string) $invoice->currency);
             }
 
             $this->markInvoicePaid($invoice->fresh(), 'wallet', 'wallet-'.Str::random(10), []);
@@ -453,13 +568,13 @@ class BillingService
             abort_unless($locked->user_id === $user->id && $locked->isPayable(), 403);
 
             $freshUser = $user->fresh();
-            $credit = min((float) $freshUser->balance, (float) $locked->total);
+            $credit = min($this->wallet->balance($freshUser, (string) $locked->currency), (float) $locked->total);
 
             if ($credit <= 0) {
                 return $locked;
             }
 
-            $this->wallet->debit($freshUser, $credit, WalletTransaction::REASON_PURCHASE, $locked);
+            $this->wallet->debit($freshUser, $credit, WalletTransaction::REASON_PURCHASE, $locked, (string) $locked->currency);
 
             Payment::query()->create([
                 'invoice_id' => $locked->id,
@@ -637,6 +752,7 @@ class BillingService
                     'order_item_id' => $item->id,
                     'coupon_id' => $order->coupon?->recurring ? $order->coupon_id : null,
                     'cycle' => $item->cycle,
+                    'currency' => $invoice->currency,
                     'status' => Service::STATUS_PENDING,
                     'server_type' => $item->product->server_type,
                     'server_instance_id' => $item->product->server_instance_id,
@@ -731,11 +847,12 @@ class BillingService
         }
 
         $this->wallet->credit(
-            $invoice->user, (float) $invoice->total, WalletTransaction::REASON_TOPUP, $invoice
+            $invoice->user, (float) $invoice->total, WalletTransaction::REASON_TOPUP, $invoice, (string) $invoice->currency
         );
 
         $this->notifications->send('wallet.credited', $invoice->user, [
             'amount' => $invoice->total.' '.$invoice->currency,
+            'balance' => $this->wallet->balance($invoice->user->fresh(), (string) $invoice->currency).' '.$invoice->currency,
         ]);
     }
 
@@ -855,9 +972,9 @@ class BillingService
             }
 
             if ($locked->type === Invoice::TYPE_WALLET && $locked->user) {
-                $clawback = min((float) $locked->user->fresh()->balance, (float) $locked->total);
+                $clawback = min($this->wallet->balance($locked->user->fresh(), (string) $locked->currency), (float) $locked->total);
                 if ($clawback > 0) {
-                    $this->wallet->debit($locked->user, round($clawback, 2), WalletTransaction::REASON_REFUND, $locked);
+                    $this->wallet->debit($locked->user, round($clawback, Currency::exponent((string) $locked->currency)), WalletTransaction::REASON_REFUND, $locked, (string) $locked->currency);
                 }
             }
 
@@ -873,9 +990,10 @@ class BillingService
                     $referral = Referral::query()->where('referred_id', $locked->user_id)->lockForUpdate()->first();
 
                     if ($referral && $referral->status === 'credited' && $referral->referrer) {
-                        $clawback = min((float) $referral->referrer->fresh()->balance, (float) $referral->reward);
+                        $rewardCurrency = strtoupper((string) ($referral->currency ?: Currency::baseCode()));
+                        $clawback = min($this->wallet->balance($referral->referrer->fresh(), $rewardCurrency), (float) $referral->reward);
                         if ($clawback > 0) {
-                            $this->wallet->debit($referral->referrer, round($clawback, 2), WalletTransaction::REASON_REFUND, $referral);
+                            $this->wallet->debit($referral->referrer, round($clawback, Currency::exponent($rewardCurrency)), WalletTransaction::REASON_REFUND, $referral, $rewardCurrency);
                         }
                         $referral->update(['status' => 'revoked']);
                     }
@@ -943,14 +1061,14 @@ class BillingService
             }
 
             $percent = (float) Setting::get('referral.percent', (string) config('devliopay.referral_percent', 10));
-            $reward = round((float) $invoice->total * $percent / 100, 2);
+            $reward = round((float) $invoice->total * $percent / 100, Currency::exponent((string) $invoice->currency));
 
             if ($reward <= 0) {
                 return null;
             }
 
-            $referral->update(['reward' => $reward, 'status' => 'credited', 'credited_at' => now()]);
-            $this->wallet->credit($referral->referrer, $reward, WalletTransaction::REASON_REFERRAL, $referral);
+            $referral->update(['reward' => $reward, 'currency' => $invoice->currency, 'status' => 'credited', 'credited_at' => now()]);
+            $this->wallet->credit($referral->referrer, $reward, WalletTransaction::REASON_REFERRAL, $referral, (string) $invoice->currency);
 
             return [$referral, $reward];
         });
@@ -958,7 +1076,7 @@ class BillingService
         if ($credited) {
             [$referral, $reward] = $credited;
             $this->notifications->send('referral.earned', $referral->referrer, [
-                'amount' => $reward.' '.config('devliopay.base_currency'),
+                'amount' => $reward.' '.$referral->currency,
             ]);
         }
     }
@@ -994,9 +1112,42 @@ class BillingService
     }
 
     /**
+     * Format an amount ALREADY denominated in $code (invoice, order and
+     * wallet amounts) — no conversion, just rounding + the code suffix.
+     */
+    public static function moneyIn(float $amount, string $code, bool $withCode = true): string
+    {
+        $code = strtoupper($code);
+        $exp = Currency::exponent($code);
+
+        return number_format(round($amount, $exp), $exp).($withCode ? ' '.$code : '');
+    }
+
+    /**
+     * Dual display for an invoice-currency amount: primary is the exact
+     * amount in the invoice currency; 'exact' converts it into the
+     * visitor's display currency for reference (same flag when equal).
+     *
+     * @return array{display: string, exact: string, same: bool}
+     */
+    public static function dualIn(float $amount, string $code): array
+    {
+        $code = strtoupper($code);
+        $display = Currency::resolveDisplayCode();
+        $rate = Currency::rateFor($code);
+        $baseAmount = ($rate !== null && $rate > 0) ? $amount / $rate : $amount;
+
+        return [
+            'display' => static::moneyIn($amount, $code),
+            'exact' => static::money($baseAmount),
+            'same' => $code === $display,
+        ];
+    }
+
+    /**
      * Format a base-currency amount in the visitor's display currency.
-     * Display only — storage and charging always happen in base.
-     * Resolution: session choice → admin default → base.
+     * Used for catalog prices and pre-invoice quotes (defined in base);
+     * resolution: session choice → admin default → base.
      */
     public static function money(float $baseAmount, bool $withCode = true): string
     {
@@ -1007,9 +1158,10 @@ class BillingService
     }
 
     /**
-     * Dual display for customer pages: the amount in the visitor's display
-     * currency (primary) plus the exact base amount that will be charged or
-     * stored (secondary). When both codes match, only one is shown.
+     * Dual display for BASE-denominated amounts (catalog prices, quotes,
+     * cross-currency aggregates): the amount in the visitor's display
+     * currency (primary) plus the exact base amount (secondary). When
+     * both codes match, only one is shown.
      *
      * @return array{display: string, exact: string, same: bool}
      */

@@ -19,7 +19,7 @@
         <div class="ph-actions">
             <a class="btn ghost" href="{{ route('invoices.pdf', $invoice) }}">@include('partials.icon', ['name' => 'download']) {{ __('Download PDF') }}</a>
             @if($invoice->isPayable())
-                <button class="btn" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Pay :amount', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}</button>
+                <button class="btn" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Pay :amount', ['amount' => \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency)]) }}</button>
             @endif
         </div>
     </div>
@@ -64,32 +64,32 @@
                 </div>
             </div>
 
-            @php($invDual = \App\Services\BillingService::dual((float) $invoice->total))
+            @php($invDual = \App\Services\BillingService::dualIn((float) $invoice->total, (string) $invoice->currency))
             @php($lineLabel = $invoice->type === 'wallet' ? __('Wallet top-up') : ($invoice->service?->product?->name() ?? (__('Order').($invoice->order_id ? ' #'.$invoice->order_id : ''))))
             <div class="doc-lines">
                 <div class="dl-row dl-head"><span>{{ __('Description') }}</span><span>{{ __('Amount') }}</span></div>
-                <div class="dl-row"><span>{{ $lineLabel }}</span><span class="mono">{{ \App\Services\BillingService::money((float) $invoice->subtotal) }}</span></div>
+                <div class="dl-row"><span>{{ $lineLabel }}</span><span class="mono">{{ \App\Services\BillingService::moneyIn((float) $invoice->subtotal, (string) $invoice->currency) }}</span></div>
                 @if($invoice->setup_fee > 0)
-                    <div class="dl-row"><span>{{ __('Setup fee') }}</span><span class="mono">{{ \App\Services\BillingService::money((float) $invoice->setup_fee) }}</span></div>
+                    <div class="dl-row"><span>{{ __('Setup fee') }}</span><span class="mono">{{ \App\Services\BillingService::moneyIn((float) $invoice->setup_fee, (string) $invoice->currency) }}</span></div>
                 @endif
                 @if($invoice->discount > 0)
-                    <div class="dl-row"><span>{{ __('Discount') }}@if($invoice->coupon) <span class="faint tiny mono">{{ $invoice->coupon->code }}</span>@endif</span><span class="mono" style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $invoice->discount) }}</span></div>
+                    <div class="dl-row"><span>{{ __('Discount') }}@if($invoice->coupon) <span class="faint tiny mono">{{ $invoice->coupon->code }}</span>@endif</span><span class="mono" style="color:var(--ok)">−{{ \App\Services\BillingService::moneyIn((float) $invoice->discount, (string) $invoice->currency) }}</span></div>
                 @endif
                 @if($invoice->tax > 0)
-                    <div class="dl-row"><span>{{ __('Tax') }}</span><span class="mono">{{ \App\Services\BillingService::money((float) $invoice->tax) }}</span></div>
+                    <div class="dl-row"><span>{{ __('Tax') }}</span><span class="mono">{{ \App\Services\BillingService::moneyIn((float) $invoice->tax, (string) $invoice->currency) }}</span></div>
                 @endif
                 @if(! empty($invoice->meta['wallet_paid']))
-                    <div class="dl-row"><span>{{ __('Wallet credit') }}</span><span class="mono" style="color:var(--ok)">−{{ \App\Services\BillingService::money((float) $invoice->meta['wallet_paid']) }}</span></div>
+                    <div class="dl-row"><span>{{ __('Wallet credit') }}</span><span class="mono" style="color:var(--ok)">−{{ \App\Services\BillingService::moneyIn((float) $invoice->meta['wallet_paid'], (string) $invoice->currency) }}</span></div>
                 @endif
                 <div class="dl-row dl-total"><span>{{ __('Total') }}</span><span class="mono">{{ $invDual['display'] }}</span></div>
                 @unless($invDual['same'])
-                    <div class="dl-note">{{ __('You pay exactly :amount', ['amount' => $invDual['exact']]) }}</div>
+                    <div class="dl-note">{{ __('Equivalent in :code: :amount', ['code' => \App\Models\Currency::resolveDisplayCode(), 'amount' => $invDual['exact']]) }}</div>
                 @endunless
             </div>
 
             <div class="doc-foot">
                 <span class="faint tiny">{{ __('Thank you for your business.') }}</span>
-                <span class="faint tiny mono">{{ strtoupper(app()->getLocale()) }} · {{ \App\Models\Currency::resolveDisplayCode() }}</span>
+                <span class="faint tiny mono">{{ strtoupper(app()->getLocale()) }} · {{ $invoice->currency }}</span>
             </div>
         </div>
 
@@ -99,12 +99,12 @@
                     <div class="card-head"><h2>{{ __('Pay now') }}</h2><span class="pill warn">{{ __($invoice->status) }}</span></div>
                     <p class="mut small">{{ __('Pick a payment method to continue securely.') }}</p>
                     <button class="btn block lg" type="button" data-open-pay>@include('partials.icon', ['name' => 'card']) {{ __('Choose payment method') }}</button>
-                    <p class="faint tiny" style="margin:10px 0 0;text-align:center">{{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::money((float) auth()->user()->balance) }}</span></p>
+                    <p class="faint tiny" style="margin:10px 0 0;text-align:center">{{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::moneyIn((float) ($walletBalance ?? 0), (string) $invoice->currency) }}</span></p>
                     @if(auth()->user()->defaultSavedPaymentMethod() || auth()->user()->stripe_pm_id)
                         @php($defaultCard = auth()->user()->defaultSavedPaymentMethod())
                         <form method="POST" action="{{ route('invoices.auto-renew', $invoice) }}" style="margin-top:8px">@csrf
                             <button class="btn ghost block" type="button" data-confirm-charge data-confirm-title="{{ __('Confirm charge') }}"
-                                data-confirm-message="{{ $defaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total), 'card' => $defaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::money((float) $invoice->total)]) }}"
+                                data-confirm-message="{{ $defaultCard ? __('Charge :amount to :card?', ['amount' => \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency), 'card' => $defaultCard->brandLabel()]) : __('Charge :amount to your saved card?', ['amount' => \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency)]) }}"
                                 data-confirm-action="{{ __('Charge now') }}">{{ __('Charge saved card') }}</button>
                         </form>
                     @endif
@@ -114,7 +114,7 @@
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Receipt') }}</h2><span class="pill {{ $invoice->status === 'paid' ? 'ok' : '' }}">{{ __($invoice->status) }}</span></div>
                     <dl class="kvlist">
-                    <div class="kv"><dt>{{ __('Total') }}</dt><dd>{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
+                    <div class="kv"><dt>{{ __('Total') }}</dt><dd>{{ \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency) }}</dd></div>
                     <div class="kv"><dt>{{ __('Paid at') }}</dt><dd>{{ $invoice->paid_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
                     <div class="kv"><dt>{{ __('Gateway') }}</dt><dd>{{ $invoice->gateway ?? '—' }}</dd></div>
                     </dl>
@@ -145,7 +145,8 @@
         @include('partials.payment-modal', [
             'pmAction' => route('invoices.pay', $invoice),
             'pmTotal' => (float) $invoice->total,
-            'pmBalance' => (float) auth()->user()->balance,
+            'pmBalance' => (float) ($walletBalance ?? 0),
+            'pmCurrency' => (string) $invoice->currency,
             'pmGateways' => $gateways,
             'pmInvoice' => $invoice,
         ])

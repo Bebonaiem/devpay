@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Currency;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WalletTransaction;
 use App\Services\BillingService;
+use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -57,25 +59,42 @@ class CurrencySystemTest extends TestCase
         return $admin;
     }
 
-    public function test_orders_and_invoices_are_always_base_currency(): void
+    public function test_orders_and_invoices_freeze_checkout_currency(): void
     {
         $user = $this->makeClient();
         $product = $this->makeProduct();
         $base = Currency::baseCode();
 
+        // No currency chosen: the default display currency (base here).
         $order = app(BillingService::class)->createOrder($user, [
             ['product_id' => $product->id, 'cycle' => 'monthly'],
         ]);
 
         $this->assertEquals($base, $order->currency);
-        $this->assertEquals($base, $order->invoices()->latest()->firstOrFail()->currency);
+        $invoice = $order->invoices()->latest()->firstOrFail();
+        $this->assertEquals($base, $invoice->currency);
+        $this->assertEquals(100.0, (float) $invoice->total);
 
-        // Even a display code passed explicitly must not mislabel base amounts.
+        // Explicit active currency: amounts freeze in that currency at
+        // today's rate (100 USD base → 4,800 EGP at 48), with the base
+        // amounts kept in meta for reporting.
         $order2 = app(BillingService::class)->createOrder($user, [
             ['product_id' => $product->id, 'cycle' => 'monthly'],
         ], null, 'EGP');
 
-        $this->assertEquals($base, $order2->currency);
+        $invoice2 = $order2->invoices()->latest()->firstOrFail();
+        $this->assertEquals('EGP', $order2->currency);
+        $this->assertEquals('EGP', $invoice2->currency);
+        $this->assertEquals(4800.0, (float) $invoice2->total);
+        $this->assertEquals(100.0, (float) $invoice2->meta['fx']['base']['total']);
+        $this->assertEquals(48.0, (float) $invoice2->meta['fx']['rate']);
+
+        // Unknown codes fall back to the resolved display currency.
+        $order3 = app(BillingService::class)->createOrder($user, [
+            ['product_id' => $product->id, 'cycle' => 'monthly'],
+        ], null, 'XXX');
+
+        $this->assertEquals($base, $order3->currency);
     }
 
     public function test_money_falls_back_when_session_currency_is_stale(): void
@@ -146,50 +165,55 @@ class CurrencySystemTest extends TestCase
         $this->assertEquals(4800.0, Currency::convertFromBase(100, 'EGP'));
     }
 
-    public function test_wallet_topup_converts_display_to_base(): void
+    public function test_wallet_topup_invoices_in_display_currency(): void
     {
         $user = $this->makeClient();
 
-        // 4,800 EGP typed by the visitor → 100 base invoiced.
+        // 4,800 EGP typed by the visitor → an EGP invoice for exactly
+        // that amount (the credit lands in the EGP wallet 1:1).
         $this->actingAs($user)->withSession(['currency' => 'EGP'])
             ->post(route('wallet.topup'), ['amount' => 4800])
             ->assertStatus(422); // no gateway configured in tests — invoice still created
 
         $invoice = $user->invoices()->latest()->firstOrFail();
-        $this->assertEquals(100.0, (float) $invoice->total);
-        $this->assertEquals(Currency::baseCode(), $invoice->currency);
+        $this->assertEquals(4800.0, (float) $invoice->total);
+        $this->assertEquals('EGP', $invoice->currency);
     }
 
     public function test_customer_pages_show_display_currency(): void
     {
         $user = $this->makeClient();
         $user->forceFill(['balance' => 100])->save();
+        app(WalletService::class)->credit($user, 4800, WalletTransaction::REASON_TOPUP, null, 'EGP');
         $product = $this->makeProduct();
 
         $order = app(BillingService::class)->createOrder($user, [
             ['product_id' => $product->id, 'cycle' => 'monthly'],
         ]);
         $invoice = $order->invoices()->latest()->firstOrFail();
+        $this->assertEquals('USD', $invoice->currency);
 
         $session = ['currency' => 'EGP'];
         $client = $this->actingAs($user)->withSession($session);
 
-        // Dashboard: due + wallet in EGP with exact base alongside.
+        // Dashboard: due total (base-equivalent shown in EGP) + the EGP
+        // wallet balance that the visitor would actually spend.
         $client->get(route('dashboard'))->assertOk()
-            ->assertSee('4,800.00 EGP', false)
-            ->assertSee('100.00 USD', false);
-
-        // Wallet: balance in EGP.
-        $client->get(route('wallet.index'))->assertOk()
             ->assertSee('4,800.00 EGP', false);
 
-        // Invoice page: display total + exact charge.
-        $client->get(route('invoices.show', $invoice))->assertOk()
+        // Wallet: EGP balance primary, USD balance listed alongside.
+        $client->get(route('wallet.index'))->assertOk()
             ->assertSee('4,800.00 EGP', false)
             ->assertSee('100.00 USD', false);
+
+        // Invoice page: exact invoice-currency amount primary, with
+        // the display-currency equivalent as a secondary note.
+        $client->get(route('invoices.show', $invoice))->assertOk()
+            ->assertSee('100.00 USD', false)
+            ->assertSee('4,800.00 EGP', false);
     }
 
-    public function test_checkout_shows_display_with_exact_charge(): void
+    public function test_checkout_shows_amount_that_will_be_charged(): void
     {
         $user = $this->makeClient();
         $product = $this->makeProduct();
@@ -198,10 +222,12 @@ class CurrencySystemTest extends TestCase
             ->post(route('cart.add', $product), ['cycle' => 'monthly'])
             ->assertRedirect(route('cart.index'));
 
+        // The checkout total IS the charged amount now (the invoice
+        // freezes in EGP), so no separate base "exact" figure appears.
         $this->actingAs($user)->withSession(['currency' => 'EGP'])
             ->get(route('checkout.index'))->assertOk()
             ->assertSee('4,800.00 EGP', false)
-            ->assertSee('100.00 USD', false);
+            ->assertDontSee('100.00 USD', false);
     }
 
     public function test_dual_helper(): void

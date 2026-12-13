@@ -20,7 +20,8 @@
         <span class="st"><span class="n">3</span><span>{{ __('Pay') }}</span></span>
     </div>
 
-    @php($balance = (float) auth()->user()->balance)
+    @php($displayCode = \App\Models\Currency::resolveDisplayCode())
+@php($balance = (float) ($walletBalance ?? auth()->user()->walletBalanceIn($displayCode)))
     @php($total = (float) $quote['total'])
     <form method="POST" action="{{ route('checkout.store') }}" data-submit-loading>
         @csrf
@@ -61,8 +62,8 @@
                         @include('partials.icon', ['name' => 'card']) {{ __('Choose payment method') }}
                     </button>
                     <p class="faint tiny" style="margin:12px 0 0">
-                        @include('partials.icon', ['name' => 'wallet']) {{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::money($balance) }}</span>
-                        @if($balance >= $total) · {{ __('Covers the full total') }}@endif
+                        @include('partials.icon', ['name' => 'wallet']) {{ __('Wallet balance') }}: <span class="mono">{{ \App\Services\BillingService::moneyIn($balance, $displayCode) }}</span>
+                        @if($balance >= \App\Models\Currency::convertFromBase($total, $displayCode)) · {{ __('Covers the full total') }}@endif
                     </p>
                 </section>
 
@@ -91,9 +92,7 @@
                         <span class="t-label">{{ __('Total') }}</span>
                         <span class="t-value">{{ $dual['display'] }}</span>
                     </div>
-                    @unless($dual['same'])
-                        <p class="exact-note">{{ __('Charged exactly :amount', ['amount' => $dual['exact']]) }}</p>
-                    @endunless
+                    
                 </div>
 
                 <button class="btn block lg" type="button" data-open-pay>
@@ -115,8 +114,9 @@
 
         @include('partials.payment-modal', [
             'pmAction' => route('checkout.store'),
-            'pmTotal' => $total,
+            'pmTotal' => \App\Models\Currency::convertFromBase($total, $displayCode),
             'pmBalance' => $balance,
+            'pmCurrency' => $displayCode,
             'pmGateways' => $gateways,
             'pmInvoice' => null,
         ])

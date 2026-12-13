@@ -93,7 +93,7 @@ class InvoiceController extends Controller
             $walletPaid = (float) ($locked->meta['wallet_paid'] ?? 0);
 
             if ($walletPaid > 0 && $locked->user) {
-                $wallet->credit($locked->user, $walletPaid, WalletTransaction::REASON_REFUND, $locked);
+                $wallet->credit($locked->user, $walletPaid, WalletTransaction::REASON_REFUND, $locked, (string) $locked->currency);
                 $locked->payments()->where('gateway', 'wallet')->where('status', 'succeeded')->update(['status' => 'refunded']);
             }
 

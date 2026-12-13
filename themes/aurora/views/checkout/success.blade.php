@@ -14,7 +14,7 @@
             <div class="result-card">
                 <dl class="kvlist">
                 <div class="kv"><dt>{{ __('Invoice') }}</dt><dd>{{ $invoice->displayNumber() }}</dd></div>
-                <div class="kv"><dt>{{ __('Amount') }}</dt><dd>{{ \App\Services\BillingService::money((float) $invoice->total) }}</dd></div>
+                <div class="kv"><dt>{{ __('Amount') }}</dt><dd>{{ \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency) }}</dd></div>
                 <div class="kv"><dt>{{ __('Status') }}</dt><dd><span class="pill ok">{{ __($invoice->status) }}</span></dd></div>
                 </dl>
             </div>
@@ -35,7 +35,7 @@
             <div class="eico-xl warn">@include('partials.icon', ['name' => 'clock'])</div>
             <div class="kicker" style="justify-content:center">{{ __('Payment result') }}</div>
             <h1>{{ __('Waiting for confirmation') }}</h1>
-            <p class="mut">{{ __('Invoice') }} <span class="mono">{{ $invoice->displayNumber() }}</span> — {{ \App\Services\BillingService::money((float) $invoice->total) }} — <span class="pill warn">{{ __($invoice->status) }}</span></p>
+            <p class="mut">{{ __('Invoice') }} <span class="mono">{{ $invoice->displayNumber() }}</span> — {{ \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency) }} — <span class="pill warn">{{ __($invoice->status) }}</span></p>
 
             @if(! empty($verified) && ! $verified['ok'])
                 <div class="notice warning" style="text-align:start">

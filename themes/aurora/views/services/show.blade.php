@@ -106,7 +106,7 @@
                                 <tr>
                                     <td data-th="#" class="mono">{{ $invoice->displayNumber() }}</td>
                                     <td data-th="{{ __('Type') }}">{{ ucfirst($invoice->type) }}</td>
-                                    <td data-th="{{ __('Total') }}" class="mono">{{ \App\Services\BillingService::money((float) $invoice->total) }}</td>
+                                    <td data-th="{{ __('Total') }}" class="mono">{{ \App\Services\BillingService::moneyIn((float) $invoice->total, (string) $invoice->currency) }}</td>
                                     <td data-th="{{ __('Status') }}"><span class="pill {{ $invoice->status === 'paid' ? 'ok' : ($invoice->isPayable() ? ($invoice->status === 'overdue' ? 'bad' : 'warn') : '') }}">{{ __($invoice->status) }}</span></td>
                                     <td data-th="{{ __('Due Date') }}" class="mono faint">{{ $invoice->due_date?->format('Y-m-d') ?? '—' }}</td>
                                     <td class="no-th">

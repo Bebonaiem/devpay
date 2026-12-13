@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Referral;
 use App\Models\Service;
@@ -16,7 +17,7 @@ class DashboardController extends Controller
             ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE]);
 
         $due = (clone $dueQuery)->orderBy('due_date')->get();
-        $dueTotal = (float) (clone $dueQuery)->sum('total');
+        $dueTotal = (float) $due->sum(fn (Invoice $i) => $i->baseTotal());
 
         $services = $user->services()->with('product')->latest()->take(6)->get();
 
@@ -29,7 +30,9 @@ class DashboardController extends Controller
         $openTickets = $user->tickets()->whereIn('status', ['open', 'client-reply'])->count();
 
         $referralsCount = Referral::query()->where('referrer_id', $user->id)->count();
-        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')->sum('reward');
+        $referralsEarned = (float) Referral::query()->where('referrer_id', $user->id)->where('status', 'credited')
+            ->get(['reward', 'currency'])
+            ->sum(fn (Referral $r) => Currency::convertToBase((float) $r->reward, (string) ($r->currency ?: Currency::baseCode())));
 
         return view('dashboard', compact(
             'user', 'due', 'dueTotal', 'services', 'expiring', 'tickets', 'openTickets', 'referralsCount', 'referralsEarned'

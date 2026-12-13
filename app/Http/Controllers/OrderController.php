@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Currency;
 use App\Models\Order;
 use Illuminate\Http\Request;
 
@@ -14,7 +15,9 @@ class OrderController extends Controller
 
         $stats = [
             'all' => (clone $query)->count(),
-            'paid' => (float) (clone $query)->where('status', Order::STATUS_PAID)->sum('total'),
+            'paid' => (float) (clone $query)->where('status', Order::STATUS_PAID)
+                ->get(['total', 'currency'])
+                ->sum(fn (Order $o) => Currency::convertToBase((float) $o->total, (string) $o->currency)),
             'open' => (clone $query)->where('status', Order::STATUS_PENDING)->count(),
             'paid_count' => (clone $query)->where('status', Order::STATUS_PAID)->count(),
             'cancelled_count' => (clone $query)->where('status', Order::STATUS_CANCELLED)->count(),

@@ -116,6 +116,23 @@ class Invoice extends Model
     }
 
     /**
+     * This invoice's total expressed in the base currency: the frozen
+     * base amount from creation time when recorded, otherwise converted
+     * at the currency's current rate. For cross-currency aggregates
+     * (stats, revenue) — charging always uses total + currency as-is.
+     */
+    public function baseTotal(): float
+    {
+        $frozenBase = $this->meta['fx']['base']['total'] ?? null;
+
+        if (is_numeric($frozenBase)) {
+            return (float) $frozenBase;
+        }
+
+        return Currency::convertToBase((float) $this->total, (string) $this->currency);
+    }
+
+    /**
      * Human-friendly sequential number (INV-2026-0001), falling back to #id.
      */
     public function displayNumber(): string
