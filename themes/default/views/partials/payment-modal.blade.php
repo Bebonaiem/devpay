@@ -8,6 +8,8 @@
 --}}
 @php($pmManualConfigured = \Gateways\Manual\Gateway::instructions() !== '' || \Gateways\Manual\Gateway::accountDetails() !== '')
 @php($pmAlreadyManual = ($pmInvoice ?? null) && ($pmInvoice->gateway ?? null) === 'manual')
+@php($pmSelectedKey = ($pmInvoice ?? null) && ($pmInvoice->gateway ?? null) ? ($pmInvoice->gateway.($pmInvoice->gateway_instance_id ? ':'.$pmInvoice->gateway_instance_id : '')) : null)
+@php($pmManualKey = $pmAlreadyManual ? $pmSelectedKey : 'manual')
 <div class="pm-modal" id="payModal" data-pm-total="{{ $pmTotal }}" data-pm-balance="{{ $pmBalance }}" data-pm-currency="{{ \App\Models\Currency::resolveDisplayCode() }}" data-pm-already-manual="{{ $pmAlreadyManual ? '1' : '0' }}" hidden>
     <div class="pm-backdrop" data-pm-close></div>
     <div class="pm-panel" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
@@ -21,7 +23,7 @@
             <div class="pm-methods" role="radiogroup" aria-label="{{ __('Payment method') }}">
                 @forelse($pmGateways as $gw)
                     <label class="pay-opt">
-                        <input type="radio" name="gateway" value="{{ $gw['slug'] }}" @checked($pmAlreadyManual ? $gw['slug'] === 'manual' : $loop->first)>
+                        <input type="radio" name="gateway" value="{{ $gw['key'] ?? $gw['slug'] }}" @checked($pmSelectedKey ? ($gw['key'] ?? $gw['slug']) === $pmSelectedKey : $loop->first)>
                         <span class="po-main">
                             <span class="po-name">{{ $gw['name'] }}</span>
                             <span class="po-sub">{{ $gw['slug'] === 'manual' ? __('Transfer off-site, then submit your claim for approval.') : __('You will be redirected to :gateway to complete payment.', ['gateway' => $gw['name']]) }}</span>
@@ -61,20 +63,21 @@
 
             @foreach($pmGateways as $gw)
                 @if($gw['slug'] === 'manual')
-                    <section class="pm-section" data-method-panel="manual" hidden>
-                        @if($pmManualConfigured)
-                            <p style="white-space:pre-line;margin-top:0">{{ \Gateways\Manual\Gateway::instructions() }}</p>
+                    @php($manual = $gw['manual'] ?? ['instructions' => \Gateways\Manual\Gateway::instructions(), 'account' => \Gateways\Manual\Gateway::accountDetails(), 'contact' => \Gateways\Manual\Gateway::contact()])
+                    <section class="pm-section" data-method-panel="{{ $gw['key'] ?? $gw['slug'] }}" hidden>
+                        @if($manual['instructions'] !== '' || $manual['account'] !== '')
+                            <p style="white-space:pre-line;margin-top:0">{{ $manual['instructions'] }}</p>
                             <dl class="spec" style="margin:0 0 12px">
-                                <div><dt>{{ __('Send to') }}</dt><dd style="font-family:var(--sans)"><span id="pm-manual-account" dir="ltr">{{ \Gateways\Manual\Gateway::accountDetails() }}</span></dd></div>
-                                @if(\Gateways\Manual\Gateway::contact())
-                                    <div><dt>{{ __('Confirm via') }}</dt><dd style="font-family:var(--sans)">{{ \Gateways\Manual\Gateway::contact() }}</dd></div>
+                                <div><dt>{{ __('Send to') }}</dt><dd style="font-family:var(--sans)"><span id="pm-manual-account-{{ $loop->index }}" dir="ltr">{{ $manual['account'] }}</span></dd></div>
+                                @if($manual['contact'] !== '')
+                                    <div><dt>{{ __('Confirm via') }}</dt><dd style="font-family:var(--sans)">{{ $manual['contact'] }}</dd></div>
                                 @endif
                                 <div><dt>{{ __('Amount to send') }}</dt><dd class="mono" data-pm-due></dd></div>
-                                <div><dt>{{ __('Reference') }}</dt><dd class="mono" id="pm-manual-reference">{{ $pmInvoice ? $pmInvoice->displayNumber() : __('Invoice number') }}</dd></div>
+                                <div><dt>{{ __('Reference') }}</dt><dd class="mono" id="pm-manual-reference-{{ $loop->index }}">{{ $pmInvoice ? $pmInvoice->displayNumber() : __('Invoice number') }}</dd></div>
                             </dl>
                             <div class="row-flex">
-                                <button class="btn dark sm" type="button" data-copy-target="#pm-manual-account" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy account') }}</span></button>
-                                <button class="btn dark sm" type="button" data-copy-target="#pm-manual-reference" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy reference') }}</span></button>
+                                <button class="btn dark sm" type="button" data-copy-target="#pm-manual-account-{{ $loop->index }}" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy account') }}</span></button>
+                                <button class="btn dark sm" type="button" data-copy-target="#pm-manual-reference-{{ $loop->index }}" data-copied-text="{{ __('Copied!') }}">@include('partials.icon', ['name' => 'copy']) <span data-copy-label>{{ __('Copy reference') }}</span></button>
                             </div>
                             @if($pmAlreadyManual)
                                 <p class="mut small" style="margin:12px 0 0">{{ __('After you pay, submit the claim form below so our team can approve your invoice right away.') }}</p>
@@ -86,7 +89,7 @@
                         @endif
                     </section>
                 @else
-                    <section class="pm-section" data-method-panel="{{ $gw['slug'] }}" hidden>
+                    <section class="pm-section" data-method-panel="{{ $gw['key'] ?? $gw['slug'] }}" hidden>
                         <p class="mut small" style="margin:0">{{ __('You will be redirected to :gateway to complete payment.', ['gateway' => $gw['name']]) }}</p>
                     </section>
                 @endif
@@ -99,7 +102,7 @@
         </form>
 
         @if(($pmInvoice ?? null) && $pmAlreadyManual)
-            <form method="POST" action="{{ route('invoices.manual-claim', $pmInvoice) }}" enctype="multipart/form-data" data-submit-loading data-method-panel="manual" hidden>
+            <form method="POST" action="{{ route('invoices.manual-claim', $pmInvoice) }}" enctype="multipart/form-data" data-submit-loading data-method-panel="{{ $pmManualKey }}" hidden>
                 @csrf
                 <div class="pm-section" style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
                     <div class="field">

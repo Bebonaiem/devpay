@@ -21,7 +21,7 @@ class CheckoutController extends Controller
         }
 
         $quote = $billing->quote($cart, session('coupon'), auth()->user()->country);
-        $gateways = app(GatewayManager::class)->enabled();
+        $gateways = app(GatewayManager::class)->enabledEntries();
 
         $products = Product::with(['prices', 'configOptions'])
             ->whereIn('id', collect($cart)->pluck('product_id')->unique()->values()->all())
@@ -81,17 +81,20 @@ class CheckoutController extends Controller
             return redirect()->route('invoices.show', $invoice);
         }
 
-        $requestedSlug = (string) ($data['gateway'] ?? '');
+        $requested = (string) ($data['gateway'] ?? '');
+        $manager = app(GatewayManager::class);
 
-        if ($requestedSlug !== '') {
-            $gateway = app(GatewayManager::class)->find($requestedSlug, requireEnabled: true);
+        if ($requested !== '') {
+            $gateway = $manager->resolveSelection($requested, true);
             abort_if(! $gateway, 422, 'Invalid payment gateway.');
         } else {
-            $first = app(GatewayManager::class)->enabled()->first();
-            $gateway = $first ? app(GatewayManager::class)->find($first['slug'], requireEnabled: true) : null;
+            $first = $manager->enabledEntries()->first();
+            $gateway = $first ? $manager->resolveSelection($first['key'], true) : null;
         }
 
         abort_if(! $gateway, 422, 'No payment gateway available.');
+
+        $invoice->update(['gateway_instance_id' => $gateway->instanceId()]);
 
         try {
             return redirect()->away($gateway->pay($invoice));
@@ -123,7 +126,10 @@ class CheckoutController extends Controller
 
         if ($invoice->isPayable() && $verificationId !== '') {
             try {
-                $gateway = app(GatewayManager::class)->find($invoice->gateway ?? 'stripe');
+                $manager = app(GatewayManager::class);
+                $gateway = $invoice->gateway_instance_id
+                    ? $manager->findByInstanceId((int) $invoice->gateway_instance_id)
+                    : $manager->find($invoice->gateway ?? 'stripe');
 
                 if ($gateway && method_exists($gateway, 'verifyCheckoutSession')) {
                     $verified = $gateway->verifyCheckoutSession($verificationId, (int) $invoice->id);

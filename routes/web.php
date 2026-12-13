@@ -78,7 +78,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/two-factor', [TwoFactorController::class, 'verifyChallenge'])->middleware('throttle:verify')->name('two-factor.verify');
 });
 
-Route::post('/webhooks/{gateway}', [WebhookController::class, 'handle'])
+Route::post('/webhooks/{gateway}/{instance?}', [WebhookController::class, 'handle'])
+    ->where('instance', '[0-9]+')
     ->withoutMiddleware([VerifyCsrfToken::class])
     ->middleware('throttle:30,1')
     ->name('webhooks.handle');

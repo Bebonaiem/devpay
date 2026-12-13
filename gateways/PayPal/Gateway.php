@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Traits\InstanceConfigurable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,10 @@ use Illuminate\Support\Facades\Log;
  */
 class Gateway implements PaymentGateway
 {
+    use InstanceConfigurable;
+
+    protected string $cfgKind = 'gateway';
+
     public function slug(): string
     {
         return 'paypal';
@@ -27,17 +32,17 @@ class Gateway implements PaymentGateway
 
     protected function clientId(): ?string
     {
-        return GatewayManager::config('paypal', 'client_id');
+        return $this->cfg('client_id');
     }
 
     protected function clientSecret(): ?string
     {
-        return GatewayManager::config('paypal', 'client_secret');
+        return $this->cfg('client_secret');
     }
 
     protected function isLive(): bool
     {
-        return GatewayManager::config('paypal', 'mode', 'sandbox') === 'live';
+        return $this->cfg('mode', 'sandbox') === 'live';
     }
 
     protected function baseUrl(): string
@@ -133,7 +138,7 @@ class Gateway implements PaymentGateway
 
     protected function webhookId(): ?string
     {
-        return GatewayManager::config('paypal', 'webhook_id');
+        return $this->cfg('webhook_id');
     }
 
     /**

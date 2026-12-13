@@ -46,7 +46,7 @@ class ProvisioningService
             return null;
         }
 
-        return $this->servers->find($service->server_type, requireEnabled: true);
+        return $this->servers->findForService($service);
     }
 
     protected function missingDriver(Service $service): bool

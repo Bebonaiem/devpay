@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\NotificationService;
+use App\Traits\InstanceConfigurable;
 use Illuminate\Http\Request;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
@@ -24,13 +25,17 @@ use Stripe\Webhook;
  */
 class Gateway implements PaymentGateway
 {
+    use InstanceConfigurable;
+
+    protected string $cfgKind = 'gateway';
+
     /**
      * Restricted key (rk_...) — per Stripe docs, restricted keys are
      * drop-in replacements for secret keys, so only rk_ is accepted.
      */
     protected function apiKey(): ?string
     {
-        return GatewayManager::config('stripe', 'restricted_key');
+        return $this->cfg('restricted_key');
     }
 
     protected function client(): StripeClient
@@ -42,9 +47,9 @@ class Gateway implements PaymentGateway
         return new StripeClient($key);
     }
 
-    public static function webhookUrl(): string
+    public static function webhookUrl(?int $instanceId = null): string
     {
-        return route('webhooks.handle', 'stripe');
+        return route('webhooks.handle', ['gateway' => 'stripe', ...($instanceId ? ['instance' => $instanceId] : [])]);
     }
 
     /** @var array<int, string> */
@@ -93,7 +98,7 @@ class Gateway implements PaymentGateway
             return ['ok' => false, 'message' => 'Save a restricted key first.'];
         }
 
-        $url = self::webhookUrl();
+        $url = self::webhookUrl($this->instanceId);
         $host = (string) parse_url($url, PHP_URL_HOST);
 
         if (in_array($host, ['localhost', '127.0.0.1', '[::1]'], true) || ! str_starts_with($url, 'https://')) {
@@ -118,8 +123,8 @@ class Gateway implements PaymentGateway
                 'description' => config('app.name').' billing webhooks (auto-created)',
             ]);
 
-            GatewayManager::setConfig('stripe', 'webhook_endpoint_id', $endpoint->id);
-            GatewayManager::setConfig('stripe', 'webhook_secret', $endpoint->secret);
+            $this->setCfg('webhook_endpoint_id', $endpoint->id);
+            $this->setCfg('webhook_secret', $endpoint->secret);
             Setting::flushCache();
 
             return ['ok' => true, 'message' => 'Webhook created ('.$endpoint->id.') and secret stored automatically.'];
@@ -132,8 +137,8 @@ class Gateway implements PaymentGateway
     public function webhookStatus(): array
     {
         return [
-            'endpoint_id' => GatewayManager::config('stripe', 'webhook_endpoint_id'),
-            'secret_set' => (bool) GatewayManager::config('stripe', 'webhook_secret'),
+            'endpoint_id' => $this->cfg('webhook_endpoint_id'),
+            'secret_set' => (bool) $this->cfg('webhook_secret'),
         ];
     }
 
@@ -344,7 +349,7 @@ class Gateway implements PaymentGateway
 
     public function handleWebhook(Request $request): bool
     {
-        $secret = GatewayManager::config('stripe', 'webhook_secret');
+        $secret = $this->cfg('webhook_secret');
 
         abort_if(! $secret, 400, 'Invalid signature.');
 

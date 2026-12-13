@@ -71,6 +71,16 @@ interface GameServer
     public function allocationsForNode(int $nodeId): array;
 
     /**
+     * Bind this driver instance to a configured instance row
+     * (multi-instance support; null = the default/global config).
+     *
+     * @param  array<string, mixed>|null  $settings
+     */
+    public function setInstanceConfig(?array $settings, ?int $instanceId = null): void;
+
+    public function instanceId(): ?int;
+
+    /**
      * Product-form field definitions (Paymenter-style getProductConfig).
      * The admin product form renders whatever the driver returns, so a
      * new driver needs no core form changes. Each field is an array with

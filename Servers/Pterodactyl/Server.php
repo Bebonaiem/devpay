@@ -5,7 +5,7 @@ namespace Servers\Pterodactyl;
 use App\Contracts\GameServer;
 use App\Models\Service;
 use App\Services\Pterodactyl\PterodactylClient;
-use App\Services\Pterodactyl\ServerManagerConfig;
+use App\Traits\InstanceConfigurable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -20,9 +20,13 @@ use Illuminate\Support\Str;
  */
 class Server implements GameServer
 {
+    use InstanceConfigurable;
+
+    protected string $cfgKind = 'server';
+
     protected function client(): PterodactylClient
     {
-        return new PterodactylClient;
+        return new PterodactylClient($this->cfg('url'), $this->cfg('key'), $this->cfg('client_key'));
     }
 
     public function slug(): string
@@ -665,7 +669,7 @@ class Server implements GameServer
         }
 
         try {
-            $node = (new PterodactylClient)->node((int) $merged['node_id']);
+            $node = $this->client()->node((int) $merged['node_id']);
         } catch (\Throwable) {
             return; // Panel unreachable — creation will surface its own error.
         }
@@ -694,7 +698,7 @@ class Server implements GameServer
     /** @return array{id: int, port: int}|null */
     protected function freeAllocationOnNodeFull(int $nodeId): ?array
     {
-        foreach ((new PterodactylClient)->nodeAllocations($nodeId) as $item) {
+        foreach ($this->client()->nodeAllocations($nodeId) as $item) {
             $a = $item['attributes'] ?? $item;
 
             if (empty($a['assigned'])) {
@@ -895,7 +899,7 @@ class Server implements GameServer
 
     public function loginUrl(Service $service, array $settings, array $properties): ?string
     {
-        $url = ServerManagerConfig::get('url');
+        $url = $this->cfg('url');
 
         if (! $url) {
             return null;
@@ -956,7 +960,7 @@ class Server implements GameServer
 
             $message = "Connected: {$nests} nest(s), {$nodes} node(s) found.";
 
-            if ((string) ServerManagerConfig::get('client_key') === '') {
+            if ((string) $this->cfg('client_key') === '') {
                 $message .= ' Note: power controls need a Client API key (optional field).';
             }
 

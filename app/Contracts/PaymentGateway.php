@@ -68,4 +68,14 @@ interface PaymentGateway
      * Charge a saved card off-session for a renewal invoice.
      */
     public function charge(Invoice $invoice, User $user): bool;
+
+    /**
+     * Bind this driver instance to a configured instance row
+     * (multi-instance support; null = the default/global config).
+     *
+     * @param  array<string, mixed>|null  $settings
+     */
+    public function setInstanceConfig(?array $settings, ?int $instanceId = null): void;
+
+    public function instanceId(): ?int;
 }

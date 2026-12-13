@@ -44,7 +44,7 @@ class InvoiceController extends Controller
     {
         abort_unless($invoice->user_id === auth()->id(), 403);
         $invoice->load('payments');
-        $gateways = app(GatewayManager::class)->enabled();
+        $gateways = app(GatewayManager::class)->enabledEntries();
 
         return view('invoices.show', compact('invoice', 'gateways'));
     }
@@ -76,9 +76,11 @@ class InvoiceController extends Controller
             return redirect()->route('invoices.show', $invoice)->with('status', __('Paid from wallet.'));
         }
 
-        $gateway = app(GatewayManager::class)->find((string) ($data['gateway'] ?? ''), requireEnabled: true);
+        $gateway = app(GatewayManager::class)->resolveSelection((string) ($data['gateway'] ?? ''), true);
 
         abort_if(! $gateway, 422, 'Gateway not available.');
+
+        $invoice->update(['gateway_instance_id' => $gateway->instanceId()]);
 
         try {
             return redirect()->away($gateway->pay($invoice));

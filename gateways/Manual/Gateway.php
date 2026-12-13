@@ -5,7 +5,7 @@ namespace Gateways\Manual;
 use App\Contracts\PaymentGateway;
 use App\Models\Invoice;
 use App\Models\User;
-use App\Services\GatewayManager;
+use App\Traits\InstanceConfigurable;
 use Illuminate\Http\Request;
 
 /**
@@ -15,6 +15,10 @@ use Illuminate\Http\Request;
  */
 class Gateway implements PaymentGateway
 {
+    use InstanceConfigurable;
+
+    protected string $cfgKind = 'gateway';
+
     public function slug(): string
     {
         return 'manual';
@@ -22,17 +26,32 @@ class Gateway implements PaymentGateway
 
     public static function instructions(): string
     {
-        return (string) GatewayManager::config('manual', 'instructions', '');
+        return (new self)->instructionsText();
     }
 
     public static function accountDetails(): string
     {
-        return (string) GatewayManager::config('manual', 'account_details', '');
+        return (new self)->accountDetailsText();
     }
 
     public static function contact(): string
     {
-        return (string) GatewayManager::config('manual', 'contact', '');
+        return (new self)->contactText();
+    }
+
+    public function instructionsText(): string
+    {
+        return (string) $this->cfg('instructions', '');
+    }
+
+    public function accountDetailsText(): string
+    {
+        return (string) $this->cfg('account_details', '');
+    }
+
+    public function contactText(): string
+    {
+        return (string) $this->cfg('contact', '');
     }
 
     public function pay(Invoice $invoice): string
@@ -40,7 +59,7 @@ class Gateway implements PaymentGateway
         // Refuse to send customers to a dead end: instructions and
         // account details must be configured first (Admin → Gateways).
         abort_if(
-            trim(self::instructions()) === '' && trim(self::accountDetails()) === '',
+            trim($this->instructionsText()) === '' && trim($this->accountDetailsText()) === '',
             422,
             __('Manual payments are not configured yet. Please choose another payment method or contact support.')
         );

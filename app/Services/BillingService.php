@@ -602,7 +602,7 @@ class BillingService
 
         // Customer-supplied meta must never override the product's panel
         // settings (nest/egg/memory/...): strip provisioning-sensitive keys.
-        $sensitive = ['nest_id', 'egg_id', 'node_id', 'allocation_id', 'location_ids', 'memory', 'swap', 'disk', 'cpu', 'io', 'databases', 'backups', 'allocations', 'docker_image', 'startup', 'environment', 'limits', 'feature_limits'];
+        $sensitive = ['nest_id', 'egg_id', 'node_id', 'allocation_id', 'location_ids', 'memory', 'swap', 'disk', 'cpu', 'io', 'cpu_pinning', 'databases', 'backups', 'allocations', 'port_array', 'port_range', 'dedicated_ip', 'skip_scripts', 'start_on_completion', 'oom_killer', 'docker_image', 'startup', 'environment', 'limits', 'feature_limits'];
 
         $shouldNotify = false;
 
@@ -621,6 +621,7 @@ class BillingService
                     'cycle' => $item->cycle,
                     'status' => Service::STATUS_PENDING,
                     'server_type' => $item->product->server_type,
+                    'server_instance_id' => $item->product->server_instance_id,
                     'properties' => array_merge(
                         $item->product->settings ?? [],
                         $safeMeta
@@ -760,7 +761,17 @@ class BillingService
                     }
 
                     try {
-                        if ($gateway->charge($invoice, $user)) {
+                        $driver = $gateway;
+
+                        if ($invoice->gateway_instance_id) {
+                            $candidate = app(GatewayManager::class)->findByInstanceId((int) $invoice->gateway_instance_id, true);
+
+                            if ($candidate && $candidate->slug() === 'stripe') {
+                                $driver = $candidate;
+                            }
+                        }
+
+                        if ($driver->charge($invoice, $user)) {
                             $result['charged']++;
                         } else {
                             $result['failed']++;

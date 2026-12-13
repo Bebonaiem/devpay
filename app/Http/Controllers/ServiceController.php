@@ -90,11 +90,15 @@ class ServiceController extends Controller
             return redirect()->route('services.show', $service)->with('status', __('Upgraded.'));
         }
 
-        $gateway = app(GatewayManager::class)->enabled()->first();
+        $manager = app(GatewayManager::class);
+        $first = $manager->enabledEntries()->first();
+        $gateway = $first ? $manager->resolveSelection($first['key'], true) : null;
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
+        $invoice->update(['gateway_instance_id' => $gateway->instanceId()]);
+
         try {
-            return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+            return redirect()->away($gateway->pay($invoice));
         } catch (HttpException $e) {
             throw $e;
         } catch (\Throwable $e) {

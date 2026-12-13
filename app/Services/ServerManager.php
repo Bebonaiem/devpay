@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Contracts\GameServer;
+use App\Models\ServerInstance;
+use App\Models\Service;
 use App\Models\Setting;
 use Illuminate\Support\Collection;
 
@@ -55,13 +57,29 @@ class ServerManager
         return $out->sortBy('name')->values();
     }
 
-    public function find(string $slug, bool $requireEnabled = false): ?GameServer
+    public function find(string $slug, bool $requireEnabled = false, ?int $instanceId = null): ?GameServer
     {
         $slug = strtolower($slug);
 
+        $instanceSettings = null;
+
+        if ($instanceId) {
+            $row = ServerInstance::query()->find($instanceId);
+
+            if (! $row || $row->extension !== $slug) {
+                return null;
+            }
+
+            if ($requireEnabled && ! $row->enabled) {
+                return null;
+            }
+
+            $instanceSettings = $row->settings ?? [];
+        }
+
         foreach ($this->all() as $meta) {
             if ($meta['slug'] === $slug) {
-                if ($requireEnabled && ! $meta['enabled']) {
+                if (! $instanceId && $requireEnabled && ! $meta['enabled']) {
                     return null;
                 }
                 $class = $meta['class'];
@@ -74,13 +92,42 @@ class ServerManager
                     return null;
                 }
 
-                $instance = app($class);
+                $driver = app($class);
 
-                return $instance instanceof GameServer ? $instance : null;
+                if (! $driver instanceof GameServer) {
+                    return null;
+                }
+
+                $driver->setInstanceConfig($instanceSettings, $instanceId);
+
+                return $driver;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Resolve the driver for a service, honoring the instance captured
+     * at purchase time (falling back to the product's current instance,
+     * then the default/global configuration).
+     */
+    public function findForService(Service $service, bool $requireEnabled = true): ?GameServer
+    {
+        $service->loadMissing('product');
+
+        $instanceId = $service->server_instance_id ?? $service->product?->server_instance_id;
+
+        return $this->find((string) $service->server_type, $requireEnabled, $instanceId ? (int) $instanceId : null);
+    }
+
+    /** @return Collection<int, ServerInstance> */
+    public function instancesFor(string $slug): Collection
+    {
+        return ServerInstance::query()
+            ->where('extension', strtolower($slug))
+            ->orderBy('name')
+            ->get();
     }
 
     public static function config(string $slug, string $field, ?string $default = null): ?string
@@ -88,8 +135,20 @@ class ServerManager
         return Setting::get('server.'.strtolower($slug).'.'.$field, $default);
     }
 
-    public static function setConfig(string $slug, string $field, ?string $value): void
+    public static function setConfig(string $slug, string $field, ?string $value, ?int $instanceId = null): void
     {
+        if ($instanceId) {
+            $row = ServerInstance::query()->find($instanceId);
+
+            if ($row) {
+                $settings = $row->settings ?? [];
+                $settings[$field] = $value;
+                $row->update(['settings' => $settings]);
+            }
+
+            return;
+        }
+
         Setting::set('server.'.strtolower($slug).'.'.$field, $value);
     }
 }

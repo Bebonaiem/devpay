@@ -15,10 +15,13 @@ class PterodactylClient
 
     protected string $key;
 
-    public function __construct(?string $base = null, ?string $key = null)
+    protected ?string $clientKey;
+
+    public function __construct(?string $base = null, ?string $key = null, ?string $clientKey = null)
     {
         $this->base = rtrim($base ?? (string) ServerManagerConfig::get('url'), '/');
         $this->key = $key ?? (string) ServerManagerConfig::get('key');
+        $this->clientKey = $clientKey;
 
         abort_if($this->base === '' || $this->key === '', 422, 'Pterodactyl is not configured.');
     }
@@ -322,7 +325,7 @@ class PterodactylClient
      */
     public function power(string $serverIdentifier, string $signal): bool
     {
-        $clientKey = (string) ServerManagerConfig::get('client_key');
+        $clientKey = (string) ($this->clientKey ?? ServerManagerConfig::get('client_key'));
 
         if ($clientKey === '') {
             throw new \RuntimeException('Power controls require the panel Client API key. Add it under Servers → Pterodactyl → Client API Key.');

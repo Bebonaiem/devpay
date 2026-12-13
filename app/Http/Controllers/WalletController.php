@@ -36,11 +36,15 @@ class WalletController extends Controller
 
         $invoice = $billing->createWalletTopupInvoice($request->user(), $baseAmount);
 
-        $gateway = app(GatewayManager::class)->enabled()->first();
+        $manager = app(GatewayManager::class);
+        $first = $manager->enabledEntries()->first();
+        $gateway = $first ? $manager->resolveSelection($first['key'], true) : null;
         abort_if(! $gateway, 422, 'No payment gateway available.');
 
+        $invoice->update(['gateway_instance_id' => $gateway->instanceId()]);
+
         try {
-            return redirect()->away(app(GatewayManager::class)->find($gateway['slug'], requireEnabled: true)->pay($invoice));
+            return redirect()->away($gateway->pay($invoice));
         } catch (HttpException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -151,8 +155,21 @@ class WalletController extends Controller
 
         // Saved cards are a Stripe capability regardless of which
         // gateway the invoice was opened with (a manual invoice must
-        // still be chargeable to the saved card).
-        $gateway = app(GatewayManager::class)->find('stripe', true);
+        // still be chargeable to the saved card). When the invoice
+        // belongs to a Stripe instance, charge through that instance
+        // (its account holds the saved payment methods).
+        $manager = app(GatewayManager::class);
+        $gateway = null;
+
+        if ($invoice->gateway_instance_id) {
+            $candidate = $manager->findByInstanceId((int) $invoice->gateway_instance_id, true);
+
+            if ($candidate && $candidate->slug() === 'stripe') {
+                $gateway = $candidate;
+            }
+        }
+
+        $gateway ??= $manager->find('stripe', true);
 
         if ($gateway && $gateway->supportsBillingAgreements() && $gateway->charge($invoice, $user)) {
             return redirect()->route('invoices.show', $invoice)->with('status', __('Charged to saved card.'));
