@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CustomFieldController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ExtensionController;
+use App\Http\Controllers\Admin\FailedJobController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GatewayController;
 use App\Http\Controllers\Admin\HealthController;
@@ -190,4 +191,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
 
     // Audit
     Route::get('logs', [ActivityLogController::class, 'index'])->name('logs.index');
+
+    // Failed jobs (admin-only; enforced in controller)
+    Route::get('failed-jobs', [FailedJobController::class, 'index'])->name('failed-jobs.index');
+    Route::post('failed-jobs/{id}/retry', [FailedJobController::class, 'retry'])->whereNumber('id')->name('failed-jobs.retry');
+    Route::delete('failed-jobs/{id}', [FailedJobController::class, 'destroy'])->whereNumber('id')->name('failed-jobs.destroy');
 });

@@ -11,6 +11,7 @@ use App\Services\MailConfigService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -52,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
         // view.paths) would freeze the finder on the default paths only.
         $this->app->booted(function () {
             View::composer('admin.layout', function ($view) {
-                $badges = ['tickets' => 0, 'cancellations' => 0, 'invoices' => 0, 'services' => 0];
+                $badges = ['tickets' => 0, 'cancellations' => 0, 'invoices' => 0, 'services' => 0, 'failed_jobs' => 0];
 
                 try {
                     $badges['tickets'] = Ticket::open()->count();
@@ -62,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
                         ->whereNotNull('meta->manual_claim')
                         ->count();
                     $badges['services'] = Service::query()->where('status', Service::STATUS_PENDING)->count();
+                    $badges['failed_jobs'] = DB::table('failed_jobs')->count();
                 } catch (\Throwable) {
                     // Database not migrated yet (fresh install) — no badges.
                 }
