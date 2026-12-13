@@ -5,12 +5,13 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use ZipArchive;
 
 class BackupDatabase extends Command
 {
-    protected $signature = 'billing:backup {--keep=7 : Number of backups to retain}';
+    protected $signature = 'billing:backup {--keep=7 : Number of backups to retain} {--files : Also zip uploaded files (public disk + private proofs/attachments)}';
 
-    protected $description = 'Back up the database to storage/app/backups and prune old backups';
+    protected $description = 'Back up the database (optionally with uploaded files) to storage/app/private/backups and prune old backups';
 
     public function handle(): int
     {
@@ -48,6 +49,13 @@ class BackupDatabase extends Command
             }
 
             $this->info("Backup written to {$path}.");
+
+            if ($this->option('files') && ! $this->backupFiles($disk, $stamp)) {
+                $this->prune($disk, $keep);
+
+                return self::FAILURE;
+            }
+
             $this->prune($disk, $keep);
 
             return self::SUCCESS;
@@ -55,6 +63,77 @@ class BackupDatabase extends Command
             $this->error('Backup failed: '.$e->getMessage());
 
             return self::FAILURE;
+        }
+    }
+
+    /**
+     * Zip the uploaded files that live outside the database: product
+     * images (public disk) plus the private invoice proofs and ticket
+     * attachments. The backups directory itself is never included
+     * because the zip is built on a temp file outside storage.
+     */
+    private function backupFiles($disk, string $stamp): bool
+    {
+        if (! class_exists(ZipArchive::class)) {
+            $this->error('The zip extension is required for --files backups.');
+
+            return false;
+        }
+
+        $roots = [
+            [Storage::disk('public')->path(''), 'public'],
+            [Storage::disk('local')->path('invoice-proofs'), 'private/invoice-proofs'],
+            [Storage::disk('local')->path('ticket-attachments'), 'private/ticket-attachments'],
+        ];
+
+        $zip = new ZipArchive;
+        $tmp = tempnam(sys_get_temp_dir(), 'devliopay-files-');
+        $count = 0;
+
+        try {
+            if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
+                $this->error('Could not create the files backup archive.');
+
+                return false;
+            }
+
+            foreach ($roots as [$root, $prefix]) {
+                if (! is_dir($root)) {
+                    continue;
+                }
+
+                $root = rtrim($root, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR;
+                $iterator = new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS),
+                    \RecursiveIteratorIterator::LEAVES_ONLY
+                );
+
+                foreach ($iterator as $file) {
+                    if (! $file->isFile()) {
+                        continue;
+                    }
+
+                    $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($root)));
+                    $zip->addFile($file->getPathname(), $prefix.'/'.$relative);
+                    $count++;
+                }
+            }
+
+            $zip->close();
+
+            if ($count === 0) {
+                $this->info('No uploaded files to back up.');
+
+                return true;
+            }
+
+            $path = "backups/files-{$stamp}.zip";
+            $disk->put($path, file_get_contents($tmp));
+            $this->info("Files backup written to {$path} ({$count} files).");
+
+            return true;
+        } finally {
+            @unlink($tmp);
         }
     }
 
@@ -91,16 +170,20 @@ class BackupDatabase extends Command
 
     private function prune($disk, int $keep): void
     {
-        $files = collect($disk->files('backups'))
-            ->filter(fn ($f) => str_starts_with(basename($f), 'database-'))
-            ->sort()
-            ->values();
+        $all = $disk->files('backups');
 
-        $excess = $files->count() - $keep;
+        foreach (['database-', 'files-'] as $prefix) {
+            $files = collect($all)
+                ->filter(fn ($f) => str_starts_with(basename($f), $prefix))
+                ->sort()
+                ->values();
 
-        if ($excess > 0) {
-            foreach ($files->take($excess) as $old) {
-                $disk->delete($old);
+            $excess = $files->count() - $keep;
+
+            if ($excess > 0) {
+                foreach ($files->take($excess) as $old) {
+                    $disk->delete($old);
+                }
             }
         }
     }

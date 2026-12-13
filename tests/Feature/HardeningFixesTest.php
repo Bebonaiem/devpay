@@ -324,6 +324,43 @@ class HardeningFixesTest extends TestCase
         $this->assertEquals('fake-sqlite-content', Storage::disk('local')->get($files[0]));
     }
 
+    public function test_backup_command_files_option_zips_uploads(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        Storage::disk('public')->put('products/plan.webp', 'IMG');
+        Storage::disk('local')->put('invoice-proofs/proof.png', 'PROOF');
+        Storage::disk('local')->put('ticket-attachments/note.txt', 'NOTE');
+
+        $tmp = tempnam(sys_get_temp_dir(), 'devliopay-db-');
+        file_put_contents($tmp, 'fake-sqlite-content');
+        config(['database.connections.sqlite.database' => $tmp]);
+
+        try {
+            $this->artisan('billing:backup --files')->assertExitCode(0);
+        } finally {
+            @unlink($tmp);
+        }
+
+        $backups = Storage::disk('local')->files('backups');
+        $zipRelative = collect($backups)->first(fn ($f) => str_starts_with(basename($f), 'files-'));
+        $this->assertNotNull($zipRelative, 'A files-*.zip backup should exist alongside the database dump.');
+
+        $zipTmp = tempnam(sys_get_temp_dir(), 'devliopay-zip-');
+        file_put_contents($zipTmp, Storage::disk('local')->get($zipRelative));
+
+        try {
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($zipTmp) === true);
+            $this->assertEquals('IMG', $zip->getFromName('public/products/plan.webp'));
+            $this->assertEquals('PROOF', $zip->getFromName('private/invoice-proofs/proof.png'));
+            $this->assertEquals('NOTE', $zip->getFromName('private/ticket-attachments/note.txt'));
+            $zip->close();
+        } finally {
+            @unlink($zipTmp);
+        }
+    }
+
     public function test_support_cannot_mark_paid_and_does_not_see_the_button(): void
     {
         Role::findOrCreate('support');

@@ -14,4 +14,4 @@ Schedule::command('billing:terminate-expired')->dailyAt('03:30')->withoutOverlap
 Schedule::command('billing:sync-panel')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('billing:abandoned-carts')->dailyAt('04:00')->withoutOverlapping()->onOneServer();
 Schedule::command('billing:retry-provisioning')->hourly()->withoutOverlapping()->onOneServer();
-Schedule::command('billing:backup')->weeklyOn(0, '02:00')->withoutOverlapping()->onOneServer();
+Schedule::command('billing:backup --files')->weeklyOn(0, '02:00')->withoutOverlapping()->onOneServer();

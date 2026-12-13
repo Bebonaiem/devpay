@@ -84,12 +84,13 @@ Restart the worker after changing settings (it caches config in memory).
 `php artisan billing:backup` writes a timestamped database dump to
 `storage/app/private/backups/` (SQLite file copy, or `mysqldump` for
 MySQL/MariaDB) and prunes all but the newest `--keep` (default 7).
-It runs weekly via the scheduler — back up `storage/app/public`
-(product images) alongside it, e.g.:
+Add `--files` to also zip the uploaded files (public product images plus
+the private invoice proofs and ticket attachments) as `files-{stamp}.zip`
+in the same folder — the weekly scheduled run already includes them:
 
 ```bash
 php artisan db:show # sanity check
-php artisan billing:backup
+php artisan billing:backup --files
 ```
 
 ## Production checklist
