@@ -6,6 +6,9 @@
         <div class="crumbs"><a href="{{ route('admin.servers.index') }}">{{ __('Servers') }}</a> / {{ $meta['name'] }}</div>
         <h1>{{ $meta['name'] }} <small class="mut mono">v{{ $meta['version'] }}</small></h1>
     </div>
+    <div class="actions">
+        <form class="inline" method="POST" action="{{ route('admin.servers.test', $slug) }}">@csrf<button class="btn secondary" type="submit">{{ __('Test connection') }}</button></form>
+    </div>
 </div>
 <div class="split">
 <div class="card">

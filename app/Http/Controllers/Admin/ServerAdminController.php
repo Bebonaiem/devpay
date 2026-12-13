@@ -29,14 +29,8 @@ class ServerAdminController extends Controller
             $values[$field['name']] = Setting::get("server.{$slug}.".$field['name']);
         }
 
-        $test = null;
-
-        try {
-            $result = $servers->find($slug)?->testConnection();
-            $test = $result ? ($result['ok'] ? $result['message'] : 'Error: '.$result['message']) : null;
-        } catch (\Throwable $e) {
-            $test = 'Error: '.$e->getMessage();
-        }
+        $result = $this->runConnectionTest($servers, $slug);
+        $test = $result ? ($result['ok'] ? $result['message'] : 'Error: '.$result['message']) : null;
 
         return view('admin.servers.edit', [
             'meta' => $meta,
@@ -79,6 +73,49 @@ class ServerAdminController extends Controller
         Setting::flushCache();
         ActivityLog::record('server.updated', null, ['server' => $slug]);
 
-        return redirect()->route('admin.servers.index')->with('status', __('Server saved.'));
+        // "Save & test": stay on the configure page and surface the
+        // connection result right away (the Live check aside shows the
+        // same message on load).
+        $response = redirect()->route('admin.servers.edit', $slug)->with('status', __('Server saved.'));
+
+        $result = $this->runConnectionTest($servers, $slug);
+
+        if ($result && ! $result['ok']) {
+            $response->with('gateway_error', $result['message']);
+        }
+
+        ActivityLog::record('server.tested', null, ['server' => $slug, 'ok' => $result['ok'] ?? false]);
+
+        return $response;
+    }
+
+    /**
+     * Test the saved connection without changing any settings —
+     * the same affordance gateways have (admin.gateways.test).
+     */
+    public function test(ServerManager $servers, string $slug)
+    {
+        $result = $this->runConnectionTest($servers, $slug);
+        abort_if(! $result, 404);
+
+        ActivityLog::record('server.tested', null, ['server' => $slug, 'ok' => $result['ok']]);
+
+        return back()->with($result['ok'] ? 'status' : 'gateway_error', $result['message']);
+    }
+
+    /** @return array{ok: bool, message: string}|null */
+    protected function runConnectionTest(ServerManager $servers, string $slug): ?array
+    {
+        $driver = $servers->find($slug);
+
+        if (! $driver || ! method_exists($driver, 'testConnection')) {
+            return null;
+        }
+
+        try {
+            return $driver->testConnection();
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
     }
 }

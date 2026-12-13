@@ -153,6 +153,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::get('servers', [ServerAdminController::class, 'index'])->name('servers.index');
     Route::get('servers/{slug}', [ServerAdminController::class, 'edit'])->name('servers.edit');
     Route::put('servers/{slug}', [ServerAdminController::class, 'update'])->name('servers.update');
+    Route::post('servers/{slug}/test', [ServerAdminController::class, 'test'])->name('servers.test');
     Route::post('themes/{slug}/activate', [ThemeController::class, 'activate'])->name('themes.activate');
 
     // Settings (SMTP, Telegram, Turnstile secrets)

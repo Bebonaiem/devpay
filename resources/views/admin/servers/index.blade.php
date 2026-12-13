@@ -17,6 +17,7 @@
                 <small>{{ __('by :author', ['author' => $srv['author'] ?: '—']) }} · <code>{{ $srv['slug'] }}</code></small>
             </div>
             <span class="badge {{ $srv['enabled'] ? 'active' : 'closed' }}">{{ $srv['enabled'] ? __('enabled') : __('disabled') }}</span>
+            <form class="inline" method="POST" action="{{ route('admin.servers.test', $srv['slug']) }}">@csrf<button class="btn secondary" type="submit">{{ __('Test connection') }}</button></form>
             <a class="btn secondary" href="{{ route('admin.servers.edit', $srv['slug']) }}">{{ __('Configure') }}</a>
         </div>
     @endforeach
