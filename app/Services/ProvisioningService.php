@@ -6,6 +6,7 @@ use App\Contracts\GameServer;
 use App\Events\ServiceCreated;
 use App\Events\ServiceSuspended;
 use App\Events\ServiceTerminated;
+use App\Events\ServiceTransferred;
 use App\Events\ServiceUnsuspended;
 use App\Jobs\Server\CreateJob;
 use App\Jobs\Server\SuspendJob;
@@ -14,6 +15,7 @@ use App\Jobs\Server\UnsuspendJob;
 use App\Jobs\Server\UpgradeJob;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\User;
 use App\Services\Pterodactyl\PterodactylClient;
 use Illuminate\Support\Facades\Log;
 
@@ -336,6 +338,45 @@ class ProvisioningService
         }
 
         return $this->dispatchJob(new UpgradeJob($service, $newProduct->id), 'Upgrade');
+    }
+
+    /**
+     * Move service ownership to another site user. The panel owner is
+     * updated first (when the service has a panel server); if that
+     * fails the database ownership is left untouched.
+     */
+    public function transferOwnership(Service $service, User $newOwner): bool
+    {
+        if ($this->missingDriver($service)) {
+            Log::error('Transfer failed: server driver missing or disabled', ['service' => $service->id, 'server_type' => $service->server_type]);
+
+            return false;
+        }
+
+        $fromUserId = (int) $service->user_id;
+        $driver = $this->driver($service);
+
+        if ($driver) {
+            try {
+                ['settings' => $settings, 'properties' => $properties] = $this->context($service);
+                $driver->transferServer($service, $newOwner, $settings, $properties);
+            } catch (\Throwable $e) {
+                Log::error('Panel ownership transfer failed', ['service' => $service->id, 'new_owner_id' => $newOwner->id, 'error' => $e->getMessage()]);
+
+                return false;
+            }
+        }
+
+        $service->update(['user_id' => $newOwner->id]);
+
+        $this->webhooks->dispatch('service.transferred', array_merge($this->eventPayload($service->fresh()), [
+            'from_user_id' => $fromUserId,
+            'to_user_id' => $newOwner->id,
+        ]), $newOwner->id);
+
+        event(new ServiceTransferred($service->fresh()));
+
+        return true;
     }
 
     public function upgradeServerNow(Service $service, Product $newProduct): bool

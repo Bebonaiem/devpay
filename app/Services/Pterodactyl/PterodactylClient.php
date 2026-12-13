@@ -291,6 +291,12 @@ class PterodactylClient
         $this->patch("/servers/{$id}/startup", $startup);
     }
 
+    /** @param array<string, mixed> $details e.g. ['owner_id' => 42] */
+    public function updateServerDetails(int $id, array $details): void
+    {
+        $this->patch("/servers/{$id}/details", $details);
+    }
+
     /**
      * Nodes that can fit the given resources, with their allocations.
      *

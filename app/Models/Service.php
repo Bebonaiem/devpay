@@ -59,6 +59,11 @@ class Service extends Model
         return $this->hasMany(Invoice::class);
     }
 
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(ServiceTransfer::class)->latest();
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;

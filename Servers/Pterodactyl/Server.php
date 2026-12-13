@@ -4,6 +4,7 @@ namespace Servers\Pterodactyl;
 
 use App\Contracts\GameServer;
 use App\Models\Service;
+use App\Models\User;
 use App\Services\Pterodactyl\PterodactylClient;
 use App\Traits\InstanceConfigurable;
 use Illuminate\Support\Facades\DB;
@@ -396,6 +397,54 @@ class Server implements GameServer
      *
      * @return array<string, mixed>|null
      */
+    /**
+     * Find (or create) the panel user for an arbitrary site user,
+     * mirroring the provisioning-time resolution for service owners.
+     *
+     * @return array<string, mixed>
+     */
+    protected function resolvePanelUserFor(PterodactylClient $client, User $user): array
+    {
+        $storedId = (int) ($user->ptero_user_id ?? 0);
+
+        if ($storedId > 0) {
+            try {
+                $found = $client->user($storedId);
+            } catch (\Throwable) {
+                $found = null;
+            }
+
+            if (isset($found['id']) && ($found['email'] ?? null) === $user->email) {
+                return $found;
+            }
+        }
+
+        $found = $client->findUserByEmail($user->email);
+
+        if ($found && isset($found['id'])) {
+            if ($storedId !== (int) $found['id']) {
+                $user->forceFill(['ptero_user_id' => (int) $found['id']])->save();
+            }
+
+            return $found;
+        }
+
+        $suffix = (string) $user->id;
+        $base = Str::slug(strtok($user->email, '@') ?: 'user') ?: 'user';
+        $username = substr($base, 0, max(1, 32 - strlen($suffix))).$suffix;
+
+        $created = $client->createUser([
+            'email' => $user->email,
+            'username' => $username,
+            'first_name' => substr($user->first_name ?: $user->name, 0, 32),
+            'last_name' => substr($user->last_name ?: 'Client', 0, 32),
+        ]);
+
+        $user->forceFill(['ptero_user_id' => (int) $created['id']])->save();
+
+        return $created;
+    }
+
     protected function resolvePanelUser(PterodactylClient $client, Service $service): ?array
     {
         $siteUser = $service->user;
@@ -746,6 +795,23 @@ class Server implements GameServer
     public function unsuspendServer(Service $service, array $settings, array $properties): void
     {
         $this->client()->unsuspend($this->resolveServerId($service));
+    }
+
+    public function transferServer(Service $service, User $newOwner, array $settings, array $properties): void
+    {
+        if (! $service->ptero_server_id) {
+            return;
+        }
+
+        $client = $this->client();
+        $panelUser = $this->resolvePanelUserFor($client, $newOwner);
+
+        if (! isset($panelUser['id'])) {
+            throw new \RuntimeException('Could not resolve panel user for '.$newOwner->email.'.');
+        }
+
+        $client->updateServerDetails((int) $service->ptero_server_id, ['owner_id' => (int) $panelUser['id']]);
+        $service->update(['ptero_user_id' => (int) $panelUser['id']]);
     }
 
     public function terminateServer(Service $service, array $settings, array $properties): void

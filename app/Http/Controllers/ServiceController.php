@@ -2,17 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\CancellationRequest;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\ServiceTransfer;
+use App\Models\User;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\NotificationService;
+use App\Services\ProvisioningService;
 use App\Services\Pterodactyl\PterodactylClient;
 use App\Services\ServerManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ServiceController extends Controller
@@ -47,6 +52,122 @@ class ServiceController extends Controller
         }
 
         return view('services.show', compact('service', 'panelUrl', 'serviceActions'));
+    }
+
+    /** Offer this service to another verified account (acceptance link expires in 72h). */
+    public function requestTransfer(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === auth()->id(), 403);
+
+        if (! in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true)) {
+            return back()->withErrors(['transfer' => __('This service cannot be transferred right now.')]);
+        }
+
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+
+        $recipient = User::query()->where('email', strtolower(trim($data['email'])))->first();
+
+        if (! $recipient || $recipient->id === $service->user_id || ! $recipient->email_verified_at) {
+            return back()->withErrors(['transfer' => __('The recipient must be an existing verified account (and not you).')]);
+        }
+
+        $pending = $service->transfers()
+            ->whereNull('accepted_at')
+            ->where('expires_at', '>', now())
+            ->exists();
+
+        if ($pending) {
+            return back()->withErrors(['transfer' => __('A transfer is already pending for this service.')]);
+        }
+
+        $token = Str::random(48);
+
+        $transfer = $service->transfers()->create([
+            'from_user_id' => auth()->id(),
+            'to_user_id' => $recipient->id,
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addDays(3),
+        ]);
+
+        app(NotificationService::class)->send('service.transfer_requested', $recipient, [
+            'service' => $service,
+            'from_name' => auth()->user()->name,
+            'accept_url' => route('services.transfer.accept', $token),
+            'expires' => $transfer->expires_at->format('Y-m-d'),
+        ]);
+
+        return back()->with('status', __('Transfer offer sent to :email.', ['email' => $recipient->email]));
+    }
+
+    public function showTransferAccept(string $token)
+    {
+        $transfer = $this->findUsableTransfer($token);
+
+        if (! $transfer || $transfer->to_user_id !== auth()->id()) {
+            if ($transfer && $transfer->to_user_id !== auth()->id()) {
+                abort(403);
+            }
+
+            return redirect()->route('dashboard')
+                ->withErrors(['transfer' => __('This transfer link is invalid or has expired.')]);
+        }
+
+        $transfer->load('service.product', 'fromUser');
+
+        return view('services.transfer-accept', ['transfer' => $transfer]);
+    }
+
+    public function acceptTransfer(string $token, ProvisioningService $provisioning)
+    {
+        $transfer = $this->findUsableTransfer($token);
+
+        if (! $transfer) {
+            return redirect()->route('dashboard')
+                ->withErrors(['transfer' => __('This transfer link is invalid or has expired.')]);
+        }
+
+        abort_unless($transfer->to_user_id === auth()->id(), 403);
+
+        $service = $transfer->service()->firstOrFail();
+        $fromUser = $transfer->fromUser;
+
+        if (! $provisioning->transferOwnership($service, auth()->user())) {
+            return back()->withErrors(['transfer' => __('Transfer failed on the panel. Please contact support.')]);
+        }
+
+        $transfer->update(['accepted_at' => now()]);
+
+        ActivityLog::record('service.transferred', $service, [
+            'from_user_id' => $fromUser->id,
+            'to_user_id' => auth()->id(),
+        ]);
+
+        $notifications = app(NotificationService::class);
+        $notifications->send('service.transfer_completed', auth()->user(), [
+            'service' => $service->fresh(),
+            'from_name' => $fromUser->name,
+            'to_name' => auth()->user()->name,
+        ]);
+        $notifications->send('service.transfer_completed', $fromUser, [
+            'service' => $service->fresh(),
+            'from_name' => $fromUser->name,
+            'to_name' => auth()->user()->name,
+        ]);
+
+        return redirect()->route('services.show', $service)
+            ->with('status', __('Service transferred to you.'));
+    }
+
+    protected function findUsableTransfer(string $token): ?ServiceTransfer
+    {
+        $transfer = ServiceTransfer::query()
+            ->where('token_hash', hash('sha256', $token))
+            ->with('service')
+            ->first();
+
+        return ($transfer && $transfer->isUsable()) ? $transfer : null;
     }
 
     public function renew(Service $service, BillingService $billing)

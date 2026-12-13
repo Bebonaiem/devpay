@@ -3,6 +3,7 @@
 namespace App\Contracts;
 
 use App\Models\Service;
+use App\Models\User;
 
 /**
  * Contract every server-integration folder must implement.
@@ -41,6 +42,9 @@ interface GameServer
      * Change resources (memory/cpu/disk...) without deleting the server.
      */
     public function upgradeServer(Service $service, array $settings, array $properties): void;
+
+    /** Hand panel ownership of the server to a new site user (service transfer). */
+    public function transferServer(Service $service, User $newOwner, array $settings, array $properties): void;
 
     /**
      * Direct login URL for the customer (SSO) if the panel supports it.

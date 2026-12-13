@@ -122,6 +122,20 @@
                 @endif
             </div>
 
+            @if(in_array($service->status, ['active', 'suspended'], true))
+                <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Transfer this service') }}</h2></div>
+                    <p class="mut small">{{ __('Hand this service to another verified account. The recipient gets an acceptance link valid for 3 days; billing history stays with you.') }}</p>
+                    <form method="POST" action="{{ route('services.transfer.request', $service) }}" data-submit-loading>@csrf
+                        <div class="field">
+                            <label class="lbl" for="tf-email">{{ __('Recipient email') }}</label>
+                            <div class="in-wrap">@include('partials.icon', ['name' => 'mail'])<input id="tf-email" class="in" type="email" name="email" required autocomplete="email"></div>
+                        </div>
+                        <button class="btn secondary" type="submit">{{ __('Send transfer offer') }}</button>
+                    </form>
+                </div>
+            @endif
+
             @if(! in_array($service->status, ['terminated', 'pending'], true))
                 <div class="card danger-zone" data-reveal>
                     <div class="grow">

@@ -15,6 +15,7 @@ class WebhookEndpoint extends Model
         'service.suspended',
         'service.unsuspended',
         'service.terminated',
+        'service.transferred',
         'ticket.created',
         'ticket.reply',
     ];

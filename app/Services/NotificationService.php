@@ -208,6 +208,9 @@ class NotificationService
             'count' => $context['count'] ?? '',
             'code' => $context['code'] ?? '',
             'amount' => $context['amount'] ?? '',
+            'from_name' => $context['from_name'] ?? '',
+            'to_name' => $context['to_name'] ?? '',
+            'expires' => $context['expires'] ?? '',
         ];
 
         return match ($event) {
@@ -219,6 +222,8 @@ class NotificationService
             'service.suspended' => $this->t('Hello :name, service #:service_id was suspended (invoice unpaid).', $r, $user),
             'service.expiring' => $this->t('Hello :name, service #:service_id expires on :date. Renew now!', $r, $user),
             'service.terminated' => $this->t('Hello :name, service #:service_id was terminated after the grace period.', $r, $user),
+            'service.transfer_requested' => $this->t('Hello :name, :from_name offered you service #:service_id. Accept before :expires.', $r, $user),
+            'service.transfer_completed' => $this->t('Hello :name, service #:service_id ownership changed from :from_name to :to_name.', $r, $user),
             'order.provisioned' => $this->t('Hello :name, your order #:order_id is provisioned and active.', $r, $user),
             'ticket.created' => $this->t('Hello :name, we received your ticket #:ticket_id and will reply soon.', $r, $user),
             'ticket.reply' => $this->t('Hello :name, support replied to your ticket #:ticket_id.', $r, $user),
@@ -336,6 +341,30 @@ class NotificationService
                 actionUrl: route('shop.index'),
                 actionLabel: $this->t('Browse plans', [], $user),
                 tag: 'TERMINATED',
+                greeting: $hello,
+                mailLocale: $locale,
+                outro: $outro,
+            ),
+
+            'service.transfer_requested' => new DevliopayMail(
+                subjectLine: $this->t('Service #:id transfer offer', ['id' => $context['service']->id], $user),
+                title: $this->t('Someone offered you a service', [], $user),
+                lines: [$this->t(':from offered you service #:id. Accept the transfer before :expires to take ownership.', ['from' => $context['from_name'], 'id' => $context['service']->id, 'expires' => $context['expires']], $user)],
+                actionUrl: $context['accept_url'],
+                actionLabel: $this->t('Review transfer', [], $user),
+                tag: 'TRANSFER',
+                greeting: $hello,
+                mailLocale: $locale,
+                outro: $outro,
+            ),
+
+            'service.transfer_completed' => new DevliopayMail(
+                subjectLine: $this->t('Service #:id transferred', ['id' => $context['service']->id], $user),
+                title: $this->t('Service transferred', [], $user),
+                lines: [$this->t('Service #:id ownership moved from :from to :to.', ['id' => $context['service']->id, 'from' => $context['from_name'], 'to' => $context['to_name']], $user)],
+                actionUrl: route('services.show', $context['service']),
+                actionLabel: $this->t('View service', [], $user),
+                tag: 'TRANSFER',
                 greeting: $hello,
                 mailLocale: $locale,
                 outro: $outro,
