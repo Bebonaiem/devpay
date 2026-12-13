@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Category;
+use App\Models\CustomProperty;
 use App\Models\Product;
 use App\Models\ServerInstance;
 use App\Services\ServerManager;
@@ -42,6 +43,8 @@ class ProductController extends Controller
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
             'categories' => Category::query()->orderBy('sort')->get(),
+            'customFields' => $this->customFields(),
+            'customValues' => [],
         ]);
     }
 
@@ -62,6 +65,7 @@ class ProductController extends Controller
         }
 
         $this->syncPrices($product, $request);
+        $this->syncCustomValues($product, (array) $request->input('custom', []));
 
         ActivityLog::record('product.created', $product);
 
@@ -84,6 +88,8 @@ class ProductController extends Controller
             'panelFields' => $panelFields,
             'panelError' => $panelError,
             'serverInstances' => $this->serverInstancesFor($servers, $type, $instanceId),
+            'customFields' => $this->customFields(),
+            'customValues' => $product->customFieldValues(),
             'locales' => Locales::all(),
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
@@ -112,6 +118,7 @@ class ProductController extends Controller
 
         $product->update($data);
         $this->syncPrices($product, $request);
+        $this->syncCustomValues($product, (array) $request->input('custom', []));
 
         ActivityLog::record('product.updated', $product);
 
@@ -328,6 +335,25 @@ class ProductController extends Controller
             }
         }
 
+        // Custom-field rules come from the active definitions.
+        $customRules = [];
+
+        foreach ($this->customFields() as $def) {
+            $key = 'custom.'.$def->id;
+            $base = $def->required ? 'required' : 'nullable';
+
+            $customRules[$key] = match ($def->type) {
+                'checkbox' => [$base, 'boolean'],
+                'number' => [$base, 'numeric'],
+                'select' => [$base, 'string', 'max:2000', 'in:'.implode(',', $def->options ?? [])],
+                default => [$base, 'string', 'max:2000'],
+            };
+        }
+
+        if ($customRules) {
+            $request->validate($customRules);
+        }
+
         unset($data['trans']);
 
         $data['setup_fee'] = (float) ($data['setup_fee'] ?? 0);
@@ -373,6 +399,39 @@ class ProductController extends Controller
         $out['slug_source'] = $out[$requiredField][$default] ?? reset($out[$requiredField]);
 
         return $out;
+    }
+
+    /** @return Collection<int, CustomProperty> */
+    protected function customFields()
+    {
+        return CustomProperty::query()
+            ->where('target', 'product')
+            ->where('active', true)
+            ->orderBy('sort')->orderBy('label')
+            ->get();
+    }
+
+    /** @param array<string, mixed> $values keyed by custom property id */
+    protected function syncCustomValues(Product $product, array $values): void
+    {
+        foreach ($this->customFields() as $def) {
+            $raw = $values[$def->id] ?? null;
+
+            if ($def->type === 'checkbox') {
+                $stringValue = ! empty($raw) && $raw !== '0' ? '1' : '0';
+            } elseif ($raw === null || $raw === '') {
+                $product->customValues()->where('custom_property_id', $def->id)->delete();
+
+                continue;
+            } else {
+                $stringValue = (string) $raw;
+            }
+
+            $product->customValues()->updateOrCreate(
+                ['custom_property_id' => $def->id],
+                ['value' => $stringValue]
+            );
+        }
     }
 
     protected function syncPrices(Product $product, Request $request): void

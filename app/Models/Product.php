@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
@@ -44,6 +45,47 @@ class Product extends Model
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
+    }
+
+    public function customValues(): MorphMany
+    {
+        return $this->morphMany(Property::class, 'propertyable');
+    }
+
+    /**
+     * Stored custom-field values keyed by field name.
+     *
+     * @return array<string, string>
+     */
+    public function customFieldValues(): array
+    {
+        $map = [];
+
+        foreach ($this->customValues()->with('customProperty')->get() as $row) {
+            if ($row->customProperty) {
+                $map[$row->customProperty->name] = (string) ($row->value ?? '');
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Display-ready custom fields (label => value) for the storefront.
+     *
+     * @return array<int, array{label: string, value: string}>
+     */
+    public function customFieldDisplay(): array
+    {
+        $out = [];
+
+        foreach ($this->customValues()->with('customProperty')->get() as $row) {
+            if ($row->customProperty && filled($row->value)) {
+                $out[] = ['label' => $row->customProperty->label, 'value' => (string) $row->value];
+            }
+        }
+
+        return $out;
     }
 
     public function configOptions(): BelongsToMany

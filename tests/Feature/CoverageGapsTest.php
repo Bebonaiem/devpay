@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\ConfigOption;
+use App\Models\CustomProperty;
+use App\Models\EmailLog;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
@@ -12,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\BillingService;
+use App\Services\NotificationService;
 use App\Services\ProvisioningService;
 use App\Services\WalletService;
 use Database\Seeders\DatabaseSeeder;
@@ -722,6 +725,83 @@ class CoverageGapsTest extends TestCase
         $this->assertEquals(1, $this->product->fresh()->stock);
         $this->assertEquals(4, $bigger->fresh()->stock);
         $this->assertEquals($bigger->id, $service->fresh()->product_id);
+    }
+
+    public function test_downgrade_is_free_and_applies_immediately(): void
+    {
+        $invoice = $this->makeInvoice($this->client);
+        app(BillingService::class)->markInvoicePaid($invoice, 'manual', 'txn-down-1');
+        $service = $this->client->services()->latest('id')->first();
+        $this->assertNotNull($service);
+
+        $cheaper = Product::query()->create([
+            'slug' => 'cheap', 'name' => ['en' => 'Cheap', 'ar' => 'رخيص'],
+            'server_type' => 'none', 'active' => true, 'settings' => [],
+        ]);
+        $cheaper->prices()->create(['cycle' => 'monthly', 'price' => 50]);
+
+        $upgradeInvoice = app(BillingService::class)->createUpgradeInvoice($service, $cheaper);
+        $this->assertEquals(0.0, (float) $upgradeInvoice->total);
+
+        $this->assertTrue(app(BillingService::class)->payWithWallet($this->client, $upgradeInvoice));
+        $this->assertEquals($cheaper->id, $service->fresh()->product_id);
+    }
+
+    public function test_notification_mail_is_logged(): void
+    {
+        Mail::fake();
+
+        $this->assertTrue(app(NotificationService::class)->send('user.welcome', $this->client));
+
+        $log = EmailLog::query()->latest('id')->first();
+        $this->assertNotNull($log);
+        $this->assertEquals($this->client->email, $log->to_email);
+        $this->assertEquals('user.welcome', $log->event);
+        $this->assertEquals('sent', $log->status);
+        $this->assertNotEmpty($log->subject);
+    }
+
+    public function test_custom_fields_flow_from_admin_to_storefront(): void
+    {
+        $def = CustomProperty::query()->create([
+            'target' => 'product', 'name' => 'region_label', 'label' => 'Region label',
+            'type' => 'text', 'required' => true, 'active' => true, 'sort' => 1,
+        ]);
+
+        // Required custom field missing -> product save is rejected.
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), [
+                'trans' => [
+                    'en' => ['name' => 'No Region', 'description' => ''],
+                    'ar' => ['name' => 'بدون منطقة', 'description' => ''],
+                ],
+                'server_type' => 'none',
+                'prices' => ['monthly' => 10],
+                'active' => '1',
+            ])
+            ->assertSessionHasErrors('custom.'.$def->id);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), [
+                'trans' => [
+                    'en' => ['name' => 'With Region', 'description' => ''],
+                    'ar' => ['name' => 'مع منطقة', 'description' => ''],
+                ],
+                'server_type' => 'none',
+                'prices' => ['monthly' => 10],
+                'active' => '1',
+                'custom' => [$def->id => 'EU West'],
+            ])
+            ->assertRedirect(route('admin.products.index'));
+
+        $product = Product::query()->where('name->en', 'With Region')->firstOrFail();
+        $this->assertEquals('EU West', $product->customFieldValues()['region_label'] ?? null);
+
+        $this->actingAs($this->client)
+            ->get(route('shop.show', $product->slug))
+            ->assertOk()
+            ->assertSee('Region label')
+            ->assertSee('EU West');
     }
 
     public function test_paid_invoice_stores_snapshot_row(): void

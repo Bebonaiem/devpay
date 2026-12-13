@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CannedReplyController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigOptionController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\CustomFieldController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ExtensionController;
 use App\Http\Controllers\Admin\FaqController;
@@ -133,6 +134,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
 
     Route::resource('coupons', CouponController::class)->except(['show']);
     Route::resource('config-options', ConfigOptionController::class)->except(['show']);
+    Route::resource('custom-fields', CustomFieldController::class)->except(['show']);
 
     // Destructive service lifecycle
     Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');

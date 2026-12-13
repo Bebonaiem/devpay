@@ -377,13 +377,15 @@ class BillingService
         $oldPrice = (float) $oldPriceModel->price;
         $newPrice = (float) $newPriceModel->price;
 
-        abort_if(! $newPrice || $newPrice <= $oldPrice, 422, 'New plan must cost more than the current one.');
+        abort_if(! $newPrice || $newPrice === $oldPrice, 422, 'New plan must differ from the current one.');
 
         $daysTotal = self::cycleDays($service->cycle);
         $daysLeft = max(0, (int) now()->diffInDays($service->expires_at, false));
         $ratio = $daysTotal > 0 ? $daysLeft / $daysTotal : 1;
 
-        $diff = round(($newPrice - $oldPrice) * $ratio, 2);
+        // Downgrades are free and apply immediately (no credit for the
+        // unused remainder, matching Paymenter's plan-change flow).
+        $diff = $newPrice < $oldPrice ? 0.0 : round(($newPrice - $oldPrice) * $ratio, 2);
 
         $invoice = $this->createInvoice($service->user, [
             'service_id' => $service->id,
@@ -425,7 +427,10 @@ class BillingService
         }
 
         return DB::transaction(function () use ($user, $invoice) {
-            $this->wallet->debit($user, (float) $invoice->total, WalletTransaction::REASON_PURCHASE, $invoice);
+            if ((float) $invoice->total > 0) {
+                $this->wallet->debit($user, (float) $invoice->total, WalletTransaction::REASON_PURCHASE, $invoice);
+            }
+
             $this->markInvoicePaid($invoice->fresh(), 'wallet', 'wallet-'.Str::random(10), []);
 
             return true;

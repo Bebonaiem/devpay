@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Jobs\DeliverChannelNotification;
 use App\Mail\DevliopayMail;
+use App\Models\EmailLog;
 use App\Models\NotificationPreference;
 use App\Models\NotificationTemplate;
 use App\Models\Setting;
@@ -59,10 +60,12 @@ class NotificationService
                     try {
                         Mail::to($user->email)->send($mail);
                         $sent = true;
+                        $this->logEmail($user, $event, $mail->subjectLine ?? $event, 'sent');
                     } catch (\Throwable $e) {
                         // Sync-queue mail runs inline; a mail failure must
                         // not skip the chat channels below.
                         Log::warning('Notification mail failed', ['event' => $event, 'error' => $e->getMessage()]);
+                        $this->logEmail($user, $event, $mail->subjectLine ?? $event, 'failed', $e->getMessage());
                     }
                 }
             }
@@ -97,6 +100,22 @@ class NotificationService
             Log::warning('Notification failed', ['event' => $event, 'error' => $e->getMessage()]);
 
             return false;
+        }
+    }
+
+    protected function logEmail(User $user, string $event, string $subject, string $status, ?string $error = null): void
+    {
+        try {
+            EmailLog::query()->create([
+                'user_id' => $user->id,
+                'to_email' => $user->email,
+                'subject' => mb_substr($subject, 0, 255),
+                'event' => $event,
+                'status' => $status,
+                'error' => $error ? mb_substr($error, 0, 1000) : null,
+            ]);
+        } catch (\Throwable) {
+            // Logging must never break delivery.
         }
     }
 

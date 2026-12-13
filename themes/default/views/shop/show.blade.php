@@ -48,6 +48,9 @@
                 <div class="spec-tile"><span class="k">{{ __('Databases') }}</span><span class="v">{{ $product->settings['databases'] ?? 0 }}</span></div>
                 <div class="spec-tile"><span class="k">{{ __('Backups') }}</span><span class="v">{{ $product->settings['backups'] ?? 0 }}</span></div>
                 <div class="spec-tile"><span class="k">{{ __('Swap') }}</span><span class="v">{{ $product->settings['swap'] ?? 0 }} MB</span></div>
+@foreach($product->customFieldDisplay() as $cf)
+<div class="spec-tile"><span class="k">{{ $cf['label'] }}</span><span class="v">{{ $cf['value'] }}</span></div>
+@endforeach
             </div>
 
             <div class="card flat" style="margin-top:8px">

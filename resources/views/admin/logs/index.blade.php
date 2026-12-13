@@ -24,4 +24,24 @@
 </tbody></table>
 </div>
 {{ $logs->links() }}
+
+<h2 style="margin:28px 0 12px">{{ __('Email log') }}</h2>
+<div class="card flat">
+<table>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('To') }}</th><th scope="col">{{ __('Subject') }}</th><th scope="col">{{ __('Event') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Time') }}</th></tr></thead><tbody>
+    @forelse($emailLogs as $log)
+        <tr>
+            <td class="mono mut">#{{ $log->id }}</td>
+            <td>{{ $log->to_email }}</td>
+            <td class="mut">{{ $log->subject ?? '—' }}@if($log->error) <span style="color:var(--bad)">({{ $log->error }})</span>@endif</td>
+            <td class="mono">{{ $log->event ?? '—' }}</td>
+            <td><span class="badge {{ $log->status === 'sent' ? 'active' : 'closed' }}">{{ $log->status }}</span></td>
+            <td class="mono mut">{{ $log->created_at->format('Y-m-d H:i') }}</td>
+        </tr>
+    @empty
+        <tr><td colspan="6" class="mut">{{ __('No emails logged yet.') }}</td></tr>
+    @endforelse
+</tbody></table>
+</div>
+{{ $emailLogs->links() }}
 @endsection

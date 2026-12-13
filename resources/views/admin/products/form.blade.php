@@ -77,6 +77,38 @@
         <label for="f-setup-fee">{{ __('Setup fee (charged once)') }}</label><input id="f-setup-fee" name="setup_fee" value="{{ old('setup_fee', $product->setup_fee) }}">
     </div>
 
+    @if(!empty($customFields ?? []))
+    <div class="card">
+        <h2>{{ __('Custom fields') }}</h2>
+        @foreach($customFields as $cf)
+            @php($cval = old('custom.'.$cf->id, $customValues[$cf->name] ?? ''))
+            @if($cf->type === 'checkbox')
+                <div><label><input id="cf-{{ $cf->id }}" type="checkbox" name="custom[{{ $cf->id }}]" value="1" @checked(!empty($cval) && $cval !== '0')> {{ $cf->label }}@if($cf->required) * @endif</label></div>
+            @elseif($cf->type === 'select')
+                <div>
+                    <label for="cf-{{ $cf->id }}">{{ $cf->label }}@if($cf->required) * @endif</label>
+                    <select id="cf-{{ $cf->id }}" name="custom[{{ $cf->id }}]">
+                        <option value="">— {{ __('Select') }} —</option>
+                        @foreach(($cf->options ?? []) as $opt)
+                            <option value="{{ $opt }}" @selected((string) $cval === (string) $opt)>{{ $opt }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @elseif($cf->type === 'textarea')
+                <div>
+                    <label for="cf-{{ $cf->id }}">{{ $cf->label }}@if($cf->required) * @endif</label>
+                    <textarea id="cf-{{ $cf->id }}" name="custom[{{ $cf->id }}]" rows="3">{{ $cval }}</textarea>
+                </div>
+            @else
+                <div>
+                    <label for="cf-{{ $cf->id }}">{{ $cf->label }}@if($cf->required) * @endif</label>
+                    <input id="cf-{{ $cf->id }}" type="{{ $cf->type === 'number' ? 'number' : 'text' }}" name="custom[{{ $cf->id }}]" value="{{ $cval }}">
+                </div>
+            @endif
+        @endforeach
+    </div>
+    @endif
+
     <div class="card">
         <h2>{{ __('Provisioning') }}</h2>
         <label for="server_type">{{ __('Server type') }}</label>
