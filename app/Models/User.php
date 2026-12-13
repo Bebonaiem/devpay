@@ -205,7 +205,9 @@ class User extends Authenticatable
     {
         $code = strtoupper($currency ?: Currency::baseCode());
 
-        $row = $this->walletBalances()->where('currency', $code)->first();
+        $row = $this->relationLoaded('walletBalances')
+            ? $this->walletBalances->firstWhere('currency', $code)
+            : $this->walletBalances()->where('currency', $code)->first();
 
         if ($row) {
             return (float) $row->balance;

@@ -71,6 +71,22 @@ class HealthController extends Controller
             return true;
         });
 
+        $checks[] = $this->check('Disk space', function () {
+            $free = disk_free_space(storage_path());
+
+            if ($free === false) {
+                throw new \RuntimeException('cannot read free disk space');
+            }
+
+            $gb = round($free / 1073741824, 1);
+
+            if ($free < 1073741824) {
+                throw new \RuntimeException("{$gb} GB free — below the 1 GB safety margin");
+            }
+
+            return "{$gb} GB free";
+        });
+
         $checks[] = $this->check('Debug mode', function () {
             if (app()->environment('production') && config('app.debug')) {
                 throw new \RuntimeException('APP_DEBUG is on in production');

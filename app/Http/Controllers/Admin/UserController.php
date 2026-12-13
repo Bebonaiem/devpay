@@ -18,7 +18,7 @@ class UserController extends Controller
     {
         $q = trim((string) request('q', ''));
 
-        $users = User::query()->with('roles')
+        $users = User::query()->with(['roles', 'walletBalances'])
             ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))
             ->latest()->paginate(20)->withQueryString();
 

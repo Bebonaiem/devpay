@@ -34,7 +34,11 @@ class WalletService
         $base = Currency::baseCode();
         $out = [$base => $user->walletBalanceIn($base)];
 
-        foreach ($user->walletBalances()->where('balance', '!=', 0)->orderBy('currency')->get() as $row) {
+        $rows = $user->relationLoaded('walletBalances')
+            ? $user->walletBalances->filter(fn ($r) => (float) $r->balance !== 0.0)->sortBy('currency')
+            : $user->walletBalances()->where('balance', '!=', 0)->orderBy('currency')->get();
+
+        foreach ($rows as $row) {
             $out[strtoupper((string) $row->currency)] = (float) $row->balance;
         }
 

@@ -21,7 +21,7 @@
     @forelse($users as $u)
         <tr>
             <td class="rowlink"><a href="{{ route('admin.users.show', $u) }}">{{ $u->name }}</a><br><small class="mut">{{ $u->email }}</small></td>
-            <td class="mono">{{ $u->balance }}</td>
+            <td class="mono">{{ collect(app(\App\Services\WalletService::class)->balances($u))->map(fn ($amt, $code) => rtrim(rtrim(number_format($amt, 2), '0'), '.').' '.$code)->implode(' · ') }}</td>
             <td>@foreach($u->roles as $r)<span class="badge">{{ $r->name }}</span> @endforeach</td>
             <td class="mono mut">{{ $u->created_at->format('Y-m-d') }}</td>
             <td><a href="{{ route('admin.users.show', $u) }}">{{ __('Open') }}</a></td>

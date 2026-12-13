@@ -22,6 +22,7 @@ class Doctor extends Command
             $this->check(fn () => $this->databaseCheck()),
             $this->check(fn () => $this->storageCheck()),
             $this->check(fn () => $this->storageLinkCheck()),
+            $this->check(fn () => $this->diskSpaceCheck()),
             $this->check(fn () => $this->scheduleCheck()),
             $this->check(fn () => $this->queueCheck()),
             $this->check(fn () => $this->debugCheck()),
@@ -105,6 +106,21 @@ class Doctor extends Command
         return file_exists(public_path('storage'))
             ? $this->result('ok', 'Public storage link', 'present')
             : $this->result('warn', 'Public storage link', 'missing — run php artisan storage:link');
+    }
+
+    protected function diskSpaceCheck(): array
+    {
+        $free = disk_free_space(storage_path());
+
+        if ($free === false) {
+            return $this->result('warn', 'Disk space', 'cannot read free disk space');
+        }
+
+        $gb = round($free / 1073741824, 1);
+
+        return $free < 1073741824
+            ? $this->result('warn', 'Disk space', "{$gb} GB free — below the 1 GB safety margin")
+            : $this->result('ok', 'Disk space', "{$gb} GB free");
     }
 
     protected function scheduleCheck(): array
