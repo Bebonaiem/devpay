@@ -1,4 +1,12 @@
 {
+    ":ok done, :failed failed, :skipped skipped.": "تم :ok، فشل :failed، تم تخطي :skipped.",
+    "Apply this action to the selected services?": "تطبيق هذا الإجراء على الخدمات المحددة؟",
+    "Apply to selected": "تطبيق على المحدد",
+    "Bulk action": "إجراء جماعي",
+    "Select all on this page": "تحديد كل ما في الصفحة",
+    "Select page": "تحديد الصفحة",
+    "Select service :id": "تحديد الخدمة :id",
+    "selected": "محدد",
     "Change email": "تغيير البريد",
     "Changing your email signs you out everywhere and requires confirming the new address with a code.": "تغيير البريد يسجّل خروجك من كل مكان ويتطلب تأكيد العنوان الجديد برمز.",
     "Confirm with your password": "أكّد بكلمة المرور",

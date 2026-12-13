@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Service;
 use App\Services\ProvisioningService;
+use Illuminate\Http\Request;
 
 class ServiceController extends Controller
 {
@@ -52,6 +53,52 @@ class ServiceController extends Controller
         ActivityLog::record('service.unsuspended', $service);
 
         return back()->with('status', __('Service unsuspended.'));
+    }
+
+    /**
+     * Bulk suspend/unsuspend from the services index. Runs the sync
+     * *Now operations so the response can report exact ok/failed/
+     * skipped counts. Terminate stays single-only (admin, destructive).
+     */
+    public function bulk(Request $request, ProvisioningService $provisioning)
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:suspend,unsuspend'],
+            'ids' => ['required', 'array', 'min:1', 'max:50'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $eligible = $data['action'] === 'suspend' ? Service::STATUS_ACTIVE : Service::STATUS_SUSPENDED;
+
+        $services = Service::query()->whereIn('id', $data['ids'])->get();
+        $skipped = count($data['ids']) - $services->count();
+        $ok = 0;
+        $failed = 0;
+
+        foreach ($services as $service) {
+            if ($service->status !== $eligible) {
+                $skipped++;
+
+                continue;
+            }
+
+            $done = $data['action'] === 'suspend'
+                ? $provisioning->suspendServerNow($service)
+                : $provisioning->unsuspendServerNow($service);
+
+            if ($done) {
+                $ok++;
+                ActivityLog::record($data['action'] === 'suspend' ? 'service.suspended' : 'service.unsuspended', $service);
+            } else {
+                $failed++;
+            }
+        }
+
+        $summary = __(':ok done, :failed failed, :skipped skipped.', ['ok' => $ok, 'failed' => $failed, 'skipped' => $skipped]);
+
+        return $failed > 0
+            ? back()->withErrors(['bulk' => $summary])
+            : back()->with('status', $summary);
     }
 
     public function terminate(Service $service, ProvisioningService $provisioning)

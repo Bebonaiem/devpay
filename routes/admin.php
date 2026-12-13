@@ -44,6 +44,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff', 'throttle:a
 
     // Services
     Route::get('services', [ServiceController::class, 'index'])->name('services.index');
+    Route::post('services/bulk', [ServiceController::class, 'bulk'])->name('services.bulk');
     Route::get('services/{service}', [ServiceController::class, 'show'])->name('services.show');
     Route::post('services/{service}/suspend', [ServiceController::class, 'suspend'])->name('services.suspend');
     Route::post('services/{service}/unsuspend', [ServiceController::class, 'unsuspend'])->name('services.unsuspend');
