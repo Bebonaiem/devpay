@@ -14,7 +14,7 @@ class Product extends Model
 {
     protected $fillable = [
         'slug', 'image', 'category_id', 'name', 'description',
-        'server_type', 'settings', 'setup_fee', 'active', 'featured', 'sort',
+        'server_type', 'server_instance_id', 'settings', 'setup_fee', 'active', 'featured', 'sort',
     ];
 
     protected $casts = [
@@ -34,6 +34,11 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function serverInstance(): BelongsTo
+    {
+        return $this->belongsTo(ServerInstance::class);
     }
 
     public function services(): HasMany

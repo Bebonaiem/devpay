@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ServerInstance;
 use App\Services\ServerManager;
 use App\Support\Locales;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -26,7 +28,8 @@ class ProductController extends Controller
     public function create(Request $request, ServerManager $servers)
     {
         $type = $this->resolvePanelType($servers, (string) $request->query('server_type', 'none'));
-        [$panelFields, $panelError] = $this->panelFields($servers, $type, []);
+        $instanceId = $request->integer('server_instance_id') ?: null;
+        [$panelFields, $panelError] = $this->panelFields($servers, $type, [], $instanceId);
 
         return view('admin.products.form', [
             'product' => new Product(['settings' => [], 'server_type' => 'none']),
@@ -34,6 +37,7 @@ class ProductController extends Controller
             'panelType' => $type,
             'panelFields' => $panelFields,
             'panelError' => $panelError,
+            'serverInstances' => $this->serverInstancesFor($servers, $type, $instanceId),
             'locales' => Locales::all(),
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
@@ -68,7 +72,10 @@ class ProductController extends Controller
     {
         $product->load('prices');
         $type = $this->resolvePanelType($servers, (string) $request->query('server_type', $product->server_type ?: 'none'));
-        [$panelFields, $panelError] = $this->panelFields($servers, $type, (array) ($product->settings ?? []));
+        $instanceId = $request->filled('server_instance_id')
+            ? $request->integer('server_instance_id')
+            : ($product->server_instance_id ? (int) $product->server_instance_id : null);
+        [$panelFields, $panelError] = $this->panelFields($servers, $type, (array) ($product->settings ?? []), $instanceId);
 
         return view('admin.products.form', [
             'product' => $product,
@@ -76,6 +83,7 @@ class ProductController extends Controller
             'panelType' => $type,
             'panelFields' => $panelFields,
             'panelError' => $panelError,
+            'serverInstances' => $this->serverInstancesFor($servers, $type, $instanceId),
             'locales' => Locales::all(),
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
@@ -193,13 +201,27 @@ class ProductController extends Controller
      * @param  array<string, mixed>  $values
      * @return array{0: array<int, array<string, mixed>>, 1: ?string}
      */
-    protected function panelFields(ServerManager $servers, string $type, array $values): array
+    /** @return Collection<int, ServerInstance> */
+    protected function serverInstancesFor(ServerManager $servers, string $type, ?int $boundId = null)
+    {
+        if ($type === '' || $type === 'none') {
+            return collect();
+        }
+
+        return ServerInstance::query()
+            ->where('extension', $type)
+            ->where(fn ($q) => $q->where('enabled', true)->when($boundId, fn ($q2) => $q2->orWhere('id', $boundId)))
+            ->orderBy('name')
+            ->get();
+    }
+
+    protected function panelFields(ServerManager $servers, string $type, array $values, ?int $instanceId = null): array
     {
         if ($type === '' || $type === 'none') {
             return [[], null];
         }
 
-        $driver = $servers->find($type);
+        $driver = $servers->find($type, false, $instanceId);
 
         if (! $driver || ! method_exists($driver, 'getProductConfig')) {
             return [[], __('Driver not found.')];
@@ -223,6 +245,7 @@ class ProductController extends Controller
             'trans.*.description' => ['nullable', 'string'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'server_type' => ['required', 'string', 'max:32'],
+            'server_instance_id' => ['nullable', 'integer', 'exists:server_instances,id'],
             'settings' => ['nullable', 'array'],
             'setup_fee' => ['nullable', 'numeric', 'min:0'],
             'active' => ['nullable', 'boolean'],
@@ -230,6 +253,16 @@ class ProductController extends Controller
             'sort' => ['nullable', 'integer'],
             'image' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        if (! empty($data['server_instance_id'])) {
+            $instance = ServerInstance::query()->find($data['server_instance_id']);
+
+            if (! $instance || $instance->extension !== strtolower((string) ($data['server_type'] ?? ''))) {
+                throw ValidationException::withMessages([
+                    'server_instance_id' => __('The selected server instance does not belong to this server type.'),
+                ]);
+            }
+        }
 
         // Driver-defined product fields carry their own rules
         // (required, numeric bounds, json/regex validation) — Paymenter-style.

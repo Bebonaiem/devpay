@@ -150,10 +150,23 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::put('gateways/{slug}', [GatewayController::class, 'update'])->name('gateways.update');
     Route::post('gateways/{slug}/test', [GatewayController::class, 'test'])->name('gateways.test');
     Route::post('gateways/{slug}/webhook-auto', [GatewayController::class, 'autoWebhook'])->name('gateways.webhook-auto');
+    Route::get('gateways/{slug}/instances/create', [GatewayController::class, 'instanceCreate'])->name('gateways.instances.create');
+    Route::post('gateways/{slug}/instances', [GatewayController::class, 'instanceStore'])->name('gateways.instances.store');
+    Route::get('gateways/{slug}/instances/{instance}/edit', [GatewayController::class, 'instanceEdit'])->name('gateways.instances.edit');
+    Route::put('gateways/{slug}/instances/{instance}', [GatewayController::class, 'instanceUpdate'])->name('gateways.instances.update');
+    Route::delete('gateways/{slug}/instances/{instance}', [GatewayController::class, 'instanceDestroy'])->name('gateways.instances.destroy');
+    Route::post('gateways/{slug}/instances/{instance}/test', [GatewayController::class, 'instanceTest'])->name('gateways.instances.test');
+    Route::post('gateways/{slug}/instances/{instance}/webhook-auto', [GatewayController::class, 'instanceAutoWebhook'])->name('gateways.instances.webhook-auto');
     Route::get('servers', [ServerAdminController::class, 'index'])->name('servers.index');
     Route::get('servers/{slug}', [ServerAdminController::class, 'edit'])->name('servers.edit');
     Route::put('servers/{slug}', [ServerAdminController::class, 'update'])->name('servers.update');
     Route::post('servers/{slug}/test', [ServerAdminController::class, 'test'])->name('servers.test');
+    Route::get('servers/{slug}/instances/create', [ServerAdminController::class, 'instanceCreate'])->name('servers.instances.create');
+    Route::post('servers/{slug}/instances', [ServerAdminController::class, 'instanceStore'])->name('servers.instances.store');
+    Route::get('servers/{slug}/instances/{instance}/edit', [ServerAdminController::class, 'instanceEdit'])->name('servers.instances.edit');
+    Route::put('servers/{slug}/instances/{instance}', [ServerAdminController::class, 'instanceUpdate'])->name('servers.instances.update');
+    Route::delete('servers/{slug}/instances/{instance}', [ServerAdminController::class, 'instanceDestroy'])->name('servers.instances.destroy');
+    Route::post('servers/{slug}/instances/{instance}/test', [ServerAdminController::class, 'instanceTest'])->name('servers.instances.test');
     Route::post('themes/{slug}/activate', [ThemeController::class, 'activate'])->name('themes.activate');
 
     // Settings (SMTP, Telegram, Turnstile secrets)

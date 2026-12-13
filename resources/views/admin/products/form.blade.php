@@ -86,6 +86,18 @@
             @endforeach
         </select>
 
+        @if(($panelType ?? 'none') !== 'none' && !empty($serverInstances ?? []))
+            <div>
+                <label for="f-server_instance">{{ __('Server instance') }}</label>
+                <select name="server_instance_id" id="f-server_instance">
+                    <option value="">— {{ __('Default') }} ({{ $panelType }}) —</option>
+                    @foreach($serverInstances as $si)
+                        <option value="{{ $si->id }}" @selected((string) old('server_instance_id', $product->server_instance_id ?? '') === (string) $si->id)>{{ $si->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
         @if(!empty($panelError))
             <div class="notice error" role="alert" style="margin-bottom:12px">{{ $panelError }}</div>
         @endif
@@ -151,6 +163,18 @@ if (typeSel) {
             url.searchParams.set('server_type', this.value);
             window.location.href = url.toString();
         }
+    });
+}
+
+// Switching instance re-renders the driver's fields from that panel.
+const instanceSel = document.getElementById('f-server_instance');
+if (instanceSel) {
+    instanceSel.addEventListener('change', function () {
+        const url = new URL(window.location.href);
+        url.searchParams.set('server_type', typeSel.value);
+        if (this.value) { url.searchParams.set('server_instance_id', this.value); }
+        else { url.searchParams.delete('server_instance_id'); }
+        window.location.href = url.toString();
     });
 }
 

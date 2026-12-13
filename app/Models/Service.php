@@ -18,7 +18,7 @@ class Service extends Model
 
     protected $fillable = [
         'user_id', 'product_id', 'order_item_id', 'coupon_id', 'cycle', 'status',
-        'server_type', 'ptero_server_id', 'ptero_user_id', 'properties',
+        'server_type', 'server_instance_id', 'ptero_server_id', 'ptero_user_id', 'properties',
         'expires_at', 'suspended_at', 'terminated_at',
     ];
 
@@ -37,6 +37,11 @@ class Service extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function serverInstance(): BelongsTo
+    {
+        return $this->belongsTo(ServerInstance::class);
     }
 
     public function coupon(): BelongsTo

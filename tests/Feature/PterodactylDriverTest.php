@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\Server\CreateJob;
 use App\Models\Product;
+use App\Models\ServerInstance;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\User;
@@ -237,6 +238,42 @@ class PterodactylDriverTest extends TestCase
         (new CreateJob($service->fresh()))->handle();
 
         $this->assertEquals(Service::STATUS_ACTIVE, $service->fresh()->status);
+    }
+
+    public function test_provisioning_uses_bound_instance_panel(): void
+    {
+        $instance = ServerInstance::query()->create([
+            'extension' => 'pterodactyl',
+            'name' => 'Second panel',
+            'enabled' => true,
+            'settings' => ['url' => 'https://panel2.test', 'key' => 'ptla_second'],
+        ]);
+
+        $product = Product::query()->create([
+            'slug' => 'mc-inst', 'name' => ['ar' => 'نسخة', 'en' => 'Inst'],
+            'server_type' => 'pterodactyl', 'server_instance_id' => $instance->id, 'active' => true,
+            'settings' => ['nest_id' => 1, 'egg_id' => 3, 'node_id' => 2, 'memory' => 1024, 'cpu' => 100, 'disk' => 5120],
+        ]);
+        $product->prices()->create(['cycle' => 'monthly', 'price' => 100]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->client->id,
+            'product_id' => $product->id,
+            'cycle' => 'monthly',
+            'status' => Service::STATUS_PENDING,
+            'server_type' => 'pterodactyl',
+            'server_instance_id' => $instance->id,
+            'properties' => array_merge($product->settings, ['server_name' => 'InstServer']),
+            'expires_at' => now()->addMonth(),
+        ]);
+
+        $this->assertTrue(app(ProvisioningService::class)->createServer($service));
+        $this->assertEquals(Service::STATUS_ACTIVE, $service->fresh()->status);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && str_contains($request->url(), 'panel2.test/api/application/servers');
+        });
     }
 
     public function test_fetch_options_and_node_status(): void

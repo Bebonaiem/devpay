@@ -186,8 +186,8 @@ class GatewayManager
                 'key' => $row->extension.':'.$row->id,
                 'instance_id' => $row->id,
                 'instance_name' => $row->name,
-                'name' => $row->name,
             ];
+            $entry['name'] = $row->name;
 
             if ($row->extension === 'manual') {
                 $entry['manual'] = $this->manualDetails($row);

@@ -30,7 +30,7 @@ class Invoice extends Model
     protected $fillable = [
         'user_id', 'order_id', 'service_id', 'type', 'status', 'number',
         'subtotal', 'setup_fee', 'discount', 'tax', 'total', 'currency',
-        'coupon_id', 'due_date', 'paid_at', 'gateway', 'gateway_ref', 'meta',
+        'coupon_id', 'due_date', 'paid_at', 'gateway', 'gateway_ref', 'gateway_instance_id', 'meta',
     ];
 
     protected $casts = [
@@ -72,6 +72,11 @@ class Invoice extends Model
     public function snapshotRecord(): HasOne
     {
         return $this->hasOne(InvoiceSnapshot::class);
+    }
+
+    public function gatewayInstance(): BelongsTo
+    {
+        return $this->belongsTo(GatewayInstance::class);
     }
 
     public function isPayable(): bool

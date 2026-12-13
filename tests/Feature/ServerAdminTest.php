@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\GatewayInstance;
+use App\Models\ServerInstance;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\GatewayManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -105,5 +109,65 @@ class ServerAdminTest extends TestCase
             ->get(route('admin.servers.index'))
             ->assertOk()
             ->assertSee(__('Test connection'));
+    }
+
+    public function test_admin_can_create_server_instance_with_encrypted_settings(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.servers.instances.store', 'pterodactyl'), [
+                'name' => 'Second panel',
+                'enabled' => '1',
+                'url' => 'https://panel2.test',
+                'key' => 'ptla_second_secret',
+                'client_key' => '',
+            ])
+            ->assertRedirect(route('admin.servers.index'));
+
+        $instance = ServerInstance::query()->first();
+        $this->assertNotNull($instance);
+        $this->assertEquals('Second panel', $instance->name);
+        $this->assertEquals('https://panel2.test', $instance->settings['url'] ?? null);
+
+        $raw = DB::table('server_instances')->where('id', $instance->id)->value('settings');
+        $this->assertStringNotContainsString('ptla_second_secret', (string) $raw);
+    }
+
+    public function test_instance_test_route_uses_instance_credentials(): void
+    {
+        $instance = ServerInstance::query()->create([
+            'extension' => 'pterodactyl',
+            'name' => 'Second panel',
+            'enabled' => true,
+            'settings' => ['url' => 'https://panel2.test', 'key' => 'ptla_second_secret'],
+        ]);
+
+        $this->fakePanelOk();
+
+        $this->actingAs($this->admin)
+            ->from(route('admin.servers.index'))
+            ->post(route('admin.servers.instances.test', ['pterodactyl', $instance->id]))
+            ->assertRedirect(route('admin.servers.index'))
+            ->assertSessionHas('status', fn ($value) => is_string($value) && str_contains($value, 'Connected'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'panel2.test'));
+    }
+
+    public function test_gateway_instance_resolution_by_selection(): void
+    {
+        $instance = GatewayInstance::query()->create([
+            'extension' => 'stripe',
+            'name' => 'Stripe second',
+            'enabled' => true,
+            'settings' => ['restricted_key' => 'rk_test_second'],
+        ]);
+
+        $manager = app(GatewayManager::class);
+
+        $driver = $manager->resolveSelection('stripe:'.$instance->id, false);
+        $this->assertNotNull($driver);
+        $this->assertEquals($instance->id, $driver->instanceId());
+
+        $entries = $manager->enabledEntries();
+        $this->assertTrue($entries->contains(fn ($e) => ($e['key'] ?? null) === 'stripe:'.$instance->id));
     }
 }
