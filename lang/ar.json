@@ -1,4 +1,13 @@
 {
+    "API Client": "عميل API",
+    "API client revoked.": "تم إلغاء عميل API.",
+    "API clients": "عملاء API",
+    "Client ID": "معرّف العميل",
+    "Client name": "اسم العميل",
+    "Create API client": "إنشاء عميل API",
+    "Machine credentials for bots and server-side integrations. The secret is shown once — store it in your app environment, never in code.": "بيانات اعتماد للبوتات والأنظمة الخارجية. السرّ يظهر مرة واحدة فقط — احفظه في متغيرات بيئة تطبيقك، لا تضعه في الكود أبدًا.",
+    "Revoke this API client?": "إلغاء عميل API هذا؟",
+    "Your API clients": "عملاء API الخاصون بك",
     "Equivalent in :code: :amount": "المعادل بـ :code: :amount",
     "Service is not active.": "الخدمة غير مفعّلة.",
     "Server identifier not found.": "معرّف السيرفر غير موجود.",

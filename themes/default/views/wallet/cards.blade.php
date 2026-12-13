@@ -118,6 +118,55 @@
                 @endforeach
             @endif
         </div>
+
+        <div class="card" data-reveal>
+            <div class="card-head"><h2>{{ __('API clients') }}</h2></div>
+            <p class="mut small">{{ __('Machine credentials for bots and server-side integrations. The secret is shown once — store it in your app environment, never in code.') }}</p>
+
+            <form method="POST" action="{{ route('api-clients.store') }}" data-submit-loading>
+                @csrf
+                <div class="field">
+                    <label class="lbl" for="client-name">{{ __('Client name') }}</label>
+                    <input class="in" id="client-name" type="text" name="name" placeholder="Monitoring bot" required>
+                </div>
+                <div class="field">
+                    <label class="lbl" for="client-expires">{{ __('Expires') }}</label>
+                    <select class="in" id="client-expires" name="expires">
+                        <option value="never">{{ __('Never') }}</option>
+                        <option value="30days">30 days</option>
+                        <option value="90days">90 days</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <span class="lbl">{{ __('Scopes') }}</span>
+                    <div class="row-flex">
+                        @foreach(['invoices:read', 'services:read', 'services:reinstall'] as $scope)
+                            <label class="chip" style="cursor:pointer">
+                                <input type="checkbox" name="abilities[]" value="{{ $scope }}" @checked($scope !== 'services:reinstall')>
+                                <span class="mono" style="font-size:.78rem">{{ $scope }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+                <button class="btn dark" type="submit">@include('partials.icon', ['name' => 'key']) {{ __('Create API client') }}</button>
+            </form>
+
+            @if(($clients ?? collect())->count())
+                <hr class="hr">
+                <div class="card-head"><h2>{{ __('Your API clients') }}</h2></div>
+                @foreach($clients as $client)
+                    <div class="list-row" style="padding:11px 0">
+                        <div class="lr-main">
+                            <div class="lr-title" style="font-size:.9rem">{{ $client->name }} <span class="faint tiny mono">{{ $client->client_id }}</span></div>
+                            <div class="lr-sub">{{ __('Created') }} {{ $client->created_at->format('Y-m-d') }} · {{ implode(' · ', $client->abilities ?? []) }}@if($client->expires_at) · {{ __('Expires') }} {{ $client->expires_at->format('Y-m-d') }}@endif</div>
+                        </div>
+                        <form method="POST" action="{{ route('api-clients.destroy', $client) }}" data-submit-loading>@csrf @method('DELETE')
+                            <button class="btn danger sm" type="submit" data-confirm="{{ __('Revoke this API client?') }}">{{ __('Revoke') }}</button>
+                        </form>
+                    </div>
+                @endforeach
+            @endif
+        </div>
     </div>
 </section>
 @endsection

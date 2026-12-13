@@ -43,6 +43,16 @@
             </div>
         </div>
     @endif
+    @if(session('api_client'))
+        <div class="notice info mt-16" role="status">
+            <span class="eico">@include('partials.icon', ['name' => 'key'])</span>
+            <div>
+                <strong>{{ __('API Client') }}:</strong>
+                <code class="addr mono">{{ session('api_client.secret') }}</code>
+                <div class="small mut mt-8">{{ __('Client ID') }}: <span class="mono">{{ session('api_client.client_id') }}</span> · {{ __('Save it now, it will not be shown again.') }}</div>
+            </div>
+        </div>
+    @endif
     @if($errors->any())
         <div class="notice error mt-16" role="alert">
             <span class="eico">@include('partials.icon', ['name' => 'alert'])</span>

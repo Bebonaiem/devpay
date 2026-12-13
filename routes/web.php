@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApiClientController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -188,4 +189,8 @@ Route::middleware('auth')->group(function () {
         // must be shown or the copied credential cannot authenticate.
         return back()->with('api_token', $token->plainTextToken);
     })->middleware('throttle:forms')->name('api-tokens.store');
+
+    // API clients (machine credentials owned by the signed-in user)
+    Route::post('/api-clients', [ApiClientController::class, 'store'])->middleware('throttle:forms')->name('api-clients.store');
+    Route::delete('/api-clients/{client}', [ApiClientController::class, 'destroy'])->middleware('throttle:forms')->name('api-clients.destroy');
 });

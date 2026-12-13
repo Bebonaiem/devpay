@@ -229,6 +229,11 @@ class User extends Authenticatable
         return $this->hasOne(Cart::class);
     }
 
+    public function oauthClients(): HasMany
+    {
+        return $this->hasMany(OAuthClient::class)->latest();
+    }
+
     public function isStaff(): bool
     {
         return $this->hasRole(['admin', 'support', 'accountant']);

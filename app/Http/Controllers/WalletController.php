@@ -99,6 +99,7 @@ class WalletController extends Controller
             'user' => $user,
             'cards' => $user->savedPaymentMethods()->get(),
             'tokens' => $user->tokens()->latest()->get(),
+            'clients' => $user->oauthClients()->with('tokens')->get(),
         ]);
     }
 
