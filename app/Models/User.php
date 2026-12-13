@@ -23,7 +23,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'first_name', 'last_name', 'email', 'password', 'lang', 'country',
-        'referral_code', 'referred_by', 'provider', 'provider_id', 'avatar',
+        'referral_code', 'referred_by', 'provider', 'provider_id', 'avatar', 'password_set_by_user',
     ];
 
     /**
@@ -60,6 +60,7 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'password' => 'hashed',
+            'password_set_by_user' => 'boolean',
             'balance' => 'decimal:2',
         ];
     }
@@ -234,6 +235,17 @@ class User extends Authenticatable
     public function oauthClients(): HasMany
     {
         return $this->hasMany(OAuthClient::class)->latest();
+    }
+
+    /**
+     * Social-only accounts start with an unknown random password, so
+     * they may set a first real password (or change email) while
+     * signed in via the provider without confirming a password they
+     * never knew. Once set, confirmation is required as usual.
+     */
+    public function canSkipPasswordConfirmation(): bool
+    {
+        return $this->provider !== null && ! $this->password_set_by_user;
     }
 
     public function isStaff(): bool

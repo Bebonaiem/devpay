@@ -70,7 +70,9 @@ class SecurityController extends Controller
                 Rule::unique('users', 'email')->ignore($user->id),
                 Rule::notIn([$user->email]),
             ],
-            'current_password' => ['required', 'current_password'],
+            'current_password' => $user->canSkipPasswordConfirmation()
+                ? ['nullable', 'string']
+                : ['required', 'current_password'],
         ]);
 
         $user->forceFill([

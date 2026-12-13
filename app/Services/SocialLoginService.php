@@ -220,6 +220,7 @@ class SocialLoginService
             'referred_by' => $referrer?->id,
             'provider' => $provider,
             'provider_id' => $profile['id'],
+            'password_set_by_user' => false,
             'avatar' => $profile['avatar'],
             'email_verified_at' => $profile['email_verified'] ? now() : null,
         ]);

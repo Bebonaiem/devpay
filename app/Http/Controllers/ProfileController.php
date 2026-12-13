@@ -47,14 +47,18 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request)
     {
+        $user = $request->user();
+
         $data = $request->validate([
-            'current_password' => ['required', 'current_password'],
+            'current_password' => $user->canSkipPasswordConfirmation()
+                ? ['nullable', 'string']
+                : ['required', 'current_password'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
-        $user = $request->user();
         $user->update([
             'password' => $data['password'],
+            'password_set_by_user' => true,
         ]);
 
         // A password change revokes every other session and API token.

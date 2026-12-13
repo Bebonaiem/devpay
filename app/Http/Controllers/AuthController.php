@@ -122,6 +122,7 @@ class AuthController extends Controller
             'lang' => app()->getLocale(),
             'referral_code' => strtoupper(Str::random(8)),
             'referred_by' => $referrer?->id,
+            'password_set_by_user' => true,
         ]);
 
         $user->assignRole('client');

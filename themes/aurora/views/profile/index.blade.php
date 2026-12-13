@@ -62,6 +62,7 @@
             <div class="card-head"><h2>{{ __('Change password') }}</h2></div>
             <form method="POST" action="{{ route('profile.password') }}" data-submit-loading>
                 @csrf @method('PUT')
+                @unless($user->canSkipPasswordConfirmation())
                 <div class="field">
                     <label class="lbl" for="prof-cur-pass">{{ __('Current password') }}</label>
                     <div class="in-wrap has-action">
@@ -69,6 +70,7 @@
                         <button class="in-action" type="button" data-pw-toggle="prof-cur-pass" aria-label="{{ __('Show password') }}">@include('partials.icon', ['name' => 'eye'])</button>
                     </div>
                 </div>
+                @endunless
                 <div class="field">
                     <label class="lbl" for="prof-new-pass">{{ __('New password') }}</label>
                     <div class="in-wrap has-action">
