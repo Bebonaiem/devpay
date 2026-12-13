@@ -3,6 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\GameServer;
+use App\Events\ServiceCreated;
+use App\Events\ServiceSuspended;
+use App\Events\ServiceTerminated;
+use App\Events\ServiceUnsuspended;
 use App\Jobs\Server\CreateJob;
 use App\Jobs\Server\SuspendJob;
 use App\Jobs\Server\TerminateJob;
@@ -89,6 +93,7 @@ class ProvisioningService
         if (! $this->needsDriver($service)) {
             $service->update(['status' => Service::STATUS_ACTIVE]);
             $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()), $service->user_id);
+            event(new ServiceCreated($service->fresh()));
 
             return true;
         }
@@ -106,6 +111,7 @@ class ProvisioningService
             $driver->createServer($service->fresh(), $settings, $properties);
             $service->update(['status' => Service::STATUS_ACTIVE]);
             $this->webhooks->dispatch('service.created', $this->eventPayload($service->fresh()), $service->user_id);
+            event(new ServiceCreated($service->fresh()));
 
             return true;
         } catch (\Throwable $e) {
@@ -152,6 +158,7 @@ class ProvisioningService
 
         $service->update(['status' => Service::STATUS_SUSPENDED, 'suspended_at' => now()]);
         $this->webhooks->dispatch('service.suspended', $this->eventPayload($service->fresh()), $service->user_id);
+        event(new ServiceSuspended($service->fresh()));
 
         return true;
     }
@@ -192,6 +199,7 @@ class ProvisioningService
 
         $service->update(['status' => Service::STATUS_ACTIVE, 'suspended_at' => null]);
         $this->webhooks->dispatch('service.unsuspended', $this->eventPayload($service->fresh()), $service->user_id);
+        event(new ServiceUnsuspended($service->fresh()));
 
         return true;
     }
@@ -243,6 +251,7 @@ class ProvisioningService
         }
 
         $this->webhooks->dispatch('service.terminated', $this->eventPayload($service->fresh()), $service->user_id);
+        event(new ServiceTerminated($service->fresh()));
 
         return true;
     }

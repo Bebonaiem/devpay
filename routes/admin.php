@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigOptionController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ExtensionController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GatewayController;
 use App\Http\Controllers\Admin\HealthController;
@@ -167,6 +168,10 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::put('servers/{slug}/instances/{instance}', [ServerAdminController::class, 'instanceUpdate'])->name('servers.instances.update');
     Route::delete('servers/{slug}/instances/{instance}', [ServerAdminController::class, 'instanceDestroy'])->name('servers.instances.destroy');
     Route::post('servers/{slug}/instances/{instance}/test', [ServerAdminController::class, 'instanceTest'])->name('servers.instances.test');
+    Route::get('extensions', [ExtensionController::class, 'index'])->name('extensions.index');
+    Route::post('extensions/upload', [ExtensionController::class, 'upload'])->name('extensions.upload');
+    Route::post('extensions/{slug}/toggle', [ExtensionController::class, 'toggle'])->name('extensions.toggle');
+    Route::delete('extensions/{slug}', [ExtensionController::class, 'destroy'])->name('extensions.destroy');
     Route::post('themes/{slug}/activate', [ThemeController::class, 'activate'])->name('themes.activate');
 
     // Settings (SMTP, Telegram, Turnstile secrets)

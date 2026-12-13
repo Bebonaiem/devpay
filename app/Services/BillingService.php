@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\InvoicePaid;
 use App\Models\Coupon;
 use App\Models\Currency;
 use App\Models\Invoice;
@@ -587,6 +588,7 @@ class BillingService
             Log::error('Referral credit failed', ['invoice' => $locked->id, 'error' => $e->getMessage()]);
         }
         $this->notifications->send('invoice.paid', $locked->user, ['invoice' => $locked]);
+        event(new InvoicePaid($locked));
         $this->webhooks->dispatch('invoice.paid', [
             'invoice_id' => $locked->id,
             'type' => $locked->type,

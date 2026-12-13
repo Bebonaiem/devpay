@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\ExtensionManager;
 use App\Services\MailConfigService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         MailConfigService::apply();
+        app(ExtensionManager::class)->bootEnabled();
         $this->rateLimits();
 
         // Branded pagination (theme + admin share the same tokens).
