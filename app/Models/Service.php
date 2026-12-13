@@ -17,7 +17,7 @@ class Service extends Model
     public const STATUS_TERMINATED = 'terminated';
 
     protected $fillable = [
-        'user_id', 'product_id', 'order_item_id', 'coupon_id', 'cycle', 'status',
+        'user_id', 'product_id', 'order_item_id', 'coupon_id', 'cycle', 'currency', 'status',
         'server_type', 'server_instance_id', 'ptero_server_id', 'ptero_user_id', 'properties',
         'expires_at', 'suspended_at', 'terminated_at',
     ];

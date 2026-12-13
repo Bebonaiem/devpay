@@ -121,6 +121,26 @@ class Currency extends Model
     }
 
     /**
+     * Exchange rate for a code from ANY currency row (active or not), or
+     * null when the code is unknown. Invoice freezing uses this so an
+     * existing service keeps billing in its currency even if the admin
+     * later deactivates that currency for new orders.
+     */
+    public static function rateFor(string $code): ?float
+    {
+        $code = strtoupper($code);
+
+        if ($code === static::baseCode()) {
+            return 1.0;
+        }
+
+        $row = static::cachedActive()->get($code)
+            ?? static::query()->where('code', $code)->first();
+
+        return $row ? (float) $row->rate : null;
+    }
+
+    /**
      * Convert an amount from base currency to this currency.
      */
     public function convert(float $amount): float

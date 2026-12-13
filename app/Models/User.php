@@ -189,6 +189,31 @@ class User extends Authenticatable
         return $this->hasMany(WalletTransaction::class)->latest();
     }
 
+    public function walletBalances(): HasMany
+    {
+        return $this->hasMany(WalletBalance::class);
+    }
+
+    /**
+     * Wallet balance denominated in $currency (base when null). Reads the
+     * per-currency row; until one is materialized the base currency falls
+     * back to the legacy users.balance mirror (kept in sync by
+     * WalletService). Read-only helper for views — all writes go through
+     * WalletService.
+     */
+    public function walletBalanceIn(?string $currency = null): float
+    {
+        $code = strtoupper($currency ?: Currency::baseCode());
+
+        $row = $this->walletBalances()->where('currency', $code)->first();
+
+        if ($row) {
+            return (float) $row->balance;
+        }
+
+        return $code === Currency::baseCode() ? (float) $this->balance : 0.0;
+    }
+
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class)->latest();

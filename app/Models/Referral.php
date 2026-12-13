@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Referral extends Model
 {
-    protected $fillable = ['referrer_id', 'referred_id', 'reward', 'status', 'credited_at'];
+    protected $fillable = ['referrer_id', 'referred_id', 'reward', 'currency', 'status', 'credited_at'];
 
     protected $casts = [
         'reward' => 'decimal:2',

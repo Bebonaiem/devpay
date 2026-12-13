@@ -19,7 +19,7 @@ class WalletTransaction extends Model
     public const REASON_ADJUST = 'adjust';
 
     protected $fillable = [
-        'user_id', 'amount', 'balance_after', 'reason', 'ref_type', 'ref_id',
+        'user_id', 'amount', 'balance_after', 'currency', 'reason', 'ref_type', 'ref_id',
     ];
 
     protected $casts = [
