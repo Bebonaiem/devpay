@@ -43,6 +43,15 @@
         </form>
     </div>
 </div>
+<div class="card">
+        <h2>{{ __('Account recovery') }}</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            @unless($user->email_verified_at)
+                <form class="inline" method="POST" action="{{ route('admin.users.resend-verification', $user) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Resend verification email') }}</button></form>
+            @endunless
+            <form class="inline" method="POST" action="{{ route('admin.users.password-reset', $user) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Send password reset email') }}</button></form>
+        </div>
+    </div>
 <div class="grid2">
     <div class="card flat">
         <h2>{{ __('Services') }}</h2>

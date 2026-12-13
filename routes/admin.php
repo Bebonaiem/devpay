@@ -149,6 +149,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     // Clients (money + roles)
     Route::post('users/{user}/balance', [UserController::class, 'adjustBalance'])->name('users.balance');
     Route::post('users/{user}/role', [UserController::class, 'setRole'])->name('users.role');
+    Route::post('users/{user}/resend-verification', [UserController::class, 'resendVerification'])->middleware('throttle:forms')->name('users.resend-verification');
+    Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->middleware('throttle:forms')->name('users.password-reset');
 
     // Extensions (gateway secrets + panel keys)
     Route::get('gateways', [GatewayController::class, 'index'])->name('gateways.index');

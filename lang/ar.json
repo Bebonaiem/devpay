@@ -1,4 +1,11 @@
 {
+    "Account recovery": "استرداد الحساب",
+    "Could not send the password reset email.": "تعذر إرسال بريد إعادة تعيين كلمة المرور.",
+    "Password reset email sent.": "تم إرسال بريد إعادة تعيين كلمة المرور.",
+    "Resend verification email": "إعادة إرسال بريد التحقق",
+    "Send password reset email": "إرسال بريد إعادة تعيين كلمة المرور",
+    "User is already verified.": "المستخدم موثّق بالفعل.",
+    "Verification email sent.": "تم إرسال بريد التحقق.",
     "Error": "خطأ",
     "Every outgoing webhook attempt, newest first.": "كل محاولة توصيل ويب هوك، الأحدث أولًا.",
     "No webhook deliveries yet.": "لا توجد توصيلات ويب هوك بعد.",

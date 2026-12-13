@@ -10,6 +10,7 @@ use App\Models\WalletTransaction;
 use App\Services\NotificationService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
 
 class UserController extends Controller
 {
@@ -59,6 +60,39 @@ class UserController extends Controller
         ActivityLog::record('user.balance_adjusted', $user, ['amount' => $amount, 'currency' => $code]);
 
         return back()->with('status', __('Balance updated.'));
+    }
+
+    /** Re-send the verification code email (admin-only support action). */
+    public function resendVerification(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        if ($user->email_verified_at) {
+            return back()->withErrors(['user' => __('User is already verified.')]);
+        }
+
+        $code = $user->issueVerificationCode();
+        app(NotificationService::class)->send('user.verify', $user, ['code' => $code]);
+
+        ActivityLog::record('user.verification_resent', $user);
+
+        return back()->with('status', __('Verification email sent.'));
+    }
+
+    /** Email the user a password reset link (admin never sees the token). */
+    public function sendPasswordReset(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $status = Password::broker()->sendResetLink(['email' => $user->email]);
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            return back()->withErrors(['user' => __('Could not send the password reset email.')]);
+        }
+
+        ActivityLog::record('user.password_reset_sent', $user);
+
+        return back()->with('status', __('Password reset email sent.'));
     }
 
     public function setRole(Request $request, User $user)
