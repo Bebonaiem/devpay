@@ -804,6 +804,29 @@ class CoverageGapsTest extends TestCase
             ->assertSee('EU West');
     }
 
+    public function test_upgrade_charge_is_capped_at_one_cycle_diff(): void
+    {
+        $pro = Product::query()->create([
+            'slug' => 'pro-test', 'name' => ['en' => 'ProTest', 'ar' => 'برو'],
+            'server_type' => 'none', 'active' => true, 'settings' => [],
+        ]);
+        $pro->prices()->create(['cycle' => 'monthly', 'price' => 250]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->client->id,
+            'product_id' => $this->product->id,
+            'cycle' => 'monthly',
+            'status' => Service::STATUS_ACTIVE,
+            'server_type' => 'none',
+            'expires_at' => now()->addDays(90),
+        ]);
+
+        // $this->product is 100/month in the fixture; target is 250.
+        // Even with 90 prepaid days left, the charge caps at one cycle.
+        $invoice = app(BillingService::class)->createUpgradeInvoice($service, $pro);
+        $this->assertEquals(150.0, (float) $invoice->total);
+    }
+
     public function test_paid_invoice_stores_snapshot_row(): void
     {
         TaxRule::query()->create([

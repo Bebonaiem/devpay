@@ -381,7 +381,10 @@ class BillingService
 
         $daysTotal = self::cycleDays($service->cycle);
         $daysLeft = max(0, (int) now()->diffInDays($service->expires_at, false));
-        $ratio = $daysTotal > 0 ? $daysLeft / $daysTotal : 1;
+        // Cap at one cycle: with prepaid renewals the remaining period
+        // can exceed a single cycle, but an upgrade charge is still
+        // just the prorated difference for the current cycle.
+        $ratio = $daysTotal > 0 ? min(1.0, $daysLeft / $daysTotal) : 1;
 
         // Downgrades are free and apply immediately (no credit for the
         // unused remainder, matching Paymenter's plan-change flow).
