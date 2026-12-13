@@ -2,12 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\CancellationRequest;
+use App\Models\Invoice;
+use App\Models\Service;
+use App\Models\Ticket;
 use App\Services\ExtensionManager;
 use App\Services\MailConfigService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,10 +32,43 @@ class AppServiceProvider extends ServiceProvider
     {
         MailConfigService::apply();
         app(ExtensionManager::class)->bootEnabled();
+        $this->adminBadges();
         $this->rateLimits();
 
         // Branded pagination (theme + admin share the same tokens).
         Paginator::defaultView('pagination.devliopay');
+    }
+
+    /**
+     * Pending-action counts for the admin sidebar badges: tickets
+     * awaiting a reply, cancellations awaiting a decision, manual
+     * payment claims awaiting review, and services still pending
+     * provisioning.
+     */
+    protected function adminBadges(): void
+    {
+        // Deferred until every provider has booted: resolving the view
+        // factory here (before ThemeServiceProvider rewrites
+        // view.paths) would freeze the finder on the default paths only.
+        $this->app->booted(function () {
+            View::composer('admin.layout', function ($view) {
+                $badges = ['tickets' => 0, 'cancellations' => 0, 'invoices' => 0, 'services' => 0];
+
+                try {
+                    $badges['tickets'] = Ticket::open()->count();
+                    $badges['cancellations'] = CancellationRequest::query()->where('status', 'pending')->count();
+                    $badges['invoices'] = Invoice::query()
+                        ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
+                        ->whereNotNull('meta->manual_claim')
+                        ->count();
+                    $badges['services'] = Service::query()->where('status', Service::STATUS_PENDING)->count();
+                } catch (\Throwable) {
+                    // Database not migrated yet (fresh install) — no badges.
+                }
+
+                $view->with('adminBadges', $badges);
+            });
+        });
     }
 
     /**

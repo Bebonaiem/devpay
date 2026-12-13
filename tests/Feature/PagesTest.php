@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\CancellationRequest;
 use App\Models\Currency;
+use App\Models\Invoice;
 use App\Models\Product;
+use App\Models\Service;
 use App\Models\Setting;
+use App\Models\Ticket;
 use App\Models\User;
+use App\Services\BillingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
@@ -224,6 +229,44 @@ class PagesTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSee('<title>My Brand - Home</title>', false);
+    }
+
+    public function test_admin_sidebar_shows_pending_action_badges(): void
+    {
+        Ticket::query()->create([
+            'user_id' => $this->client->id, 'subject' => 'Help A',
+            'department' => 'technical', 'priority' => 'medium', 'status' => 'open',
+        ]);
+        Ticket::query()->create([
+            'user_id' => $this->client->id, 'subject' => 'Help B',
+            'department' => 'billing', 'priority' => 'low', 'status' => 'client-reply',
+        ]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->client->id,
+            'product_id' => Product::query()->first()->id,
+            'cycle' => 'monthly', 'status' => Service::STATUS_PENDING,
+            'server_type' => 'none', 'expires_at' => now()->addMonth(),
+        ]);
+
+        CancellationRequest::query()->create([
+            'service_id' => $service->id, 'user_id' => $this->client->id,
+            'reason' => 'other', 'status' => 'pending',
+        ]);
+
+        app(BillingService::class)->createInvoice($this->client, [
+            'type' => Invoice::TYPE_ORDER,
+            'subtotal' => 10, 'setup_fee' => 0, 'discount' => 0, 'tax' => 0, 'total' => 10,
+            'currency' => 'USD', 'due_date' => now()->addDay(),
+            'gateway' => 'manual',
+            'meta' => ['manual_claim' => ['reference' => 'QA-BADGE']],
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('<span class="nav-badge">2</span>', false)
+            ->assertSee('<span class="nav-badge">1</span>', false);
     }
 
     public function test_panel_ajax_endpoints_fail_cleanly_without_panel(): void
