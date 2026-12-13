@@ -148,6 +148,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/security', [SecurityController::class, 'index'])->name('security.index');
     Route::post('/security/logout-all', [SecurityController::class, 'logoutAll'])->middleware('throttle:forms')->name('security.logout-all');
     Route::post('/security/email', [SecurityController::class, 'updateEmail'])->middleware('throttle:forms')->name('security.email.update');
+    Route::post('/security/sessions/{sessionId}/revoke', [SecurityController::class, 'revokeSession'])->middleware('throttle:forms')->name('security.sessions.revoke');
     Route::get('/security/2fa', [TwoFactorController::class, 'setup'])->name('two-factor.setup');
     Route::post('/security/2fa', [TwoFactorController::class, 'confirm'])->middleware('throttle:verify')->name('two-factor.confirm');
     Route::post('/security/2fa/disable', [TwoFactorController::class, 'disable'])->name('two-factor.disable');

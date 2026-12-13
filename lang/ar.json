@@ -1,4 +1,11 @@
 {
+    "Active sessions": "الجلسات النشطة",
+    "Last activity": "آخر نشاط",
+    "No active sessions recorded.": "لا توجد جلسات نشطة مسجلة.",
+    "Revoke this session?": "إلغاء هذه الجلسة؟",
+    "Session revoked.": "تم إلغاء الجلسة.",
+    "This device": "هذا الجهاز",
+    "You cannot revoke the current session here. Use sign out instead.": "لا يمكنك إلغاء الجلسة الحالية من هنا. استخدم تسجيل الخروج بدلًا من ذلك.",
     ":ok done, :failed failed, :skipped skipped.": "تم :ok، فشل :failed، تم تخطي :skipped.",
     "Apply this action to the selected services?": "تطبيق هذا الإجراء على الخدمات المحددة؟",
     "Apply to selected": "تطبيق على المحدد",

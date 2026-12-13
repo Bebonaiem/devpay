@@ -87,6 +87,31 @@
 
         <div class="card" data-reveal style="grid-column:1/-1">
             <div class="card-head">
+                <h3>{{ __('Active sessions') }}</h3>
+                <span class="faint tiny">{{ $sessions->count() }}</span>
+            </div>
+            @if($sessions->count())
+                @foreach($sessions as $sess)
+                    <div class="list-row" style="padding:11px 0">
+                        <span class="eico faint">@include('partials.icon', ['name' => 'monitor'])</span>
+                        <div class="lr-main">
+                            <div class="lr-title mono" style="font-size:.88rem">{{ $sess->ip_address ?? '—' }} @if($sess->id === session()->getId())<span class="pill ok">{{ __('This device') }}</span>@endif</div>
+                            <div class="lr-sub">{{ \Illuminate\Support\Str::limit($sess->user_agent ?? '—', 70) }} · {{ __('Last activity') }} {{ \Illuminate\Support\Carbon::createFromTimestamp($sess->last_activity)->format('Y-m-d H:i') }}</div>
+                        </div>
+                        @if($sess->id !== session()->getId())
+                            <form method="POST" action="{{ route('security.sessions.revoke', $sess->id) }}" data-confirm="{{ __('Revoke this session?') }}" data-submit-loading>@csrf
+                                <button class="btn danger sm" type="submit">{{ __('Revoke') }}</button>
+                            </form>
+                        @endif
+                    </div>
+                @endforeach
+            @else
+                <p class="mut small" style="margin:0">{{ __('No active sessions recorded.') }}</p>
+            @endif
+        </div>
+
+        <div class="card" data-reveal style="grid-column:1/-1">
+            <div class="card-head">
                 <h3>{{ __('Recent logins') }}</h3>
                 <span class="faint tiny">{{ $logins->count() }}</span>
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,41 @@ class SecurityController extends Controller
         $user = $request->user();
         $logins = $user->logins()->take(10)->get();
 
-        return view('security.index', compact('user', 'logins'));
+        $sessions = collect();
+
+        try {
+            $sessions = DB::table('sessions')
+                ->where('user_id', $user->id)
+                ->orderByDesc('last_activity')
+                ->get();
+        } catch (\Throwable) {
+            // Session driver is not database-backed — no live sessions to list.
+        }
+
+        return view('security.index', compact('user', 'logins', 'sessions'));
+    }
+
+    /** Revoke one other signed-in session/device. */
+    public function revokeSession(Request $request, string $sessionId)
+    {
+        if ($sessionId === $request->session()->getId()) {
+            return back()->withErrors(['session' => __('You cannot revoke the current session here. Use sign out instead.')]);
+        }
+
+        try {
+            $deleted = DB::table('sessions')
+                ->where('user_id', $request->user()->id)
+                ->where('id', $sessionId)
+                ->delete();
+        } catch (\Throwable) {
+            $deleted = 0;
+        }
+
+        abort_unless($deleted > 0, 404);
+
+        ActivityLog::record('session.revoked', null, ['session_id' => $sessionId]);
+
+        return back()->with('status', __('Session revoked.'));
     }
 
     /**
