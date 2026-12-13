@@ -273,6 +273,15 @@ class ProvisioningService
             return false;
         }
 
+        // The driver may have resolved and persisted the primary
+        // allocation during the upgrade; the new product's settings
+        // (allocation_id null = auto) must not clobber it.
+        $service->refresh();
+
+        if (empty($pendingProperties['allocation_id']) && ! empty($service->properties['allocation_id'] ?? null)) {
+            $pendingProperties['allocation_id'] = $service->properties['allocation_id'];
+        }
+
         $service->update([
             'product_id' => $newProduct->id,
             'properties' => $pendingProperties,

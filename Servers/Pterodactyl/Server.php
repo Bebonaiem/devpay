@@ -139,6 +139,11 @@ class Server implements GameServer
         // instead of creating a duplicate.
         $created = $client->serverByExternalId((string) $service->id);
 
+        // Remember which allocation is primary: build updates on the
+        // panel require allocation.default, and the panel API does not
+        // flag the primary allocation in its responses.
+        $chosenAllocation = $merged['allocation_id'] ?? null;
+
         if (! $created) {
             $this->assertNodeCapacity($merged);
 
@@ -194,6 +199,7 @@ class Server implements GameServer
                 ];
             } else {
                 $payload['allocation'] = $this->allocationPayload($merged);
+                $chosenAllocation = $payload['allocation']['default'] ?? $chosenAllocation;
             }
 
             $created = $client->createServer($payload);
@@ -208,6 +214,7 @@ class Server implements GameServer
             'ptero_uuid' => $created['uuid'] ?? null,
             'ptero_external_id' => (string) $service->id,
             'server_name' => $created['name'] ?? ($merged['server_name'] ?? 'Service-'.$service->id),
+            'allocation_id' => $chosenAllocation ? (int) $chosenAllocation : null,
         ];
 
         try {
@@ -232,6 +239,8 @@ class Server implements GameServer
                     $extraProps['port'] = $port;
                     $extraProps['connection'] = $ip.':'.$port;
                 }
+                $chosenAllocation ??= $primary['id'] ?? null;
+                $extraProps['allocation_id'] = $chosenAllocation ? (int) $chosenAllocation : null;
             }
         } catch (\Throwable) {
             // Panel allocations non-blocking
@@ -408,7 +417,40 @@ class Server implements GameServer
         $serverId = $this->resolveServerId($service);
         $merged = array_merge($settings, $properties);
 
-        $this->client()->updateBuild($serverId, [
+        // The panel's build update requires allocation.default (the
+        // current primary allocation) — omitting it is a 422. Servers
+        // provisioned before allocation_id was stored fall back to
+        // asking the panel, and the result is persisted for next time.
+        $allocationId = $merged['allocation_id'] ?? null;
+
+        if (empty($allocationId)) {
+            try {
+                $fetched = $this->client()->server($serverId, ['allocations']);
+                $allocs = $fetched['relationships']['allocations']['data'] ?? $fetched['allocations'] ?? [];
+
+                foreach ($allocs as $item) {
+                    $a = $item['attributes'] ?? $item;
+                    if (! empty($a['is_default'])) {
+                        $allocationId = $a['id'] ?? null;
+                        break;
+                    }
+                }
+
+                if (empty($allocationId) && ! empty($allocs[0])) {
+                    $allocationId = ($allocs[0]['attributes'] ?? $allocs[0])['id'] ?? null;
+                }
+            } catch (\Throwable) {
+                // Fall through: the build update will surface the panel's error.
+            }
+
+            if (! empty($allocationId)) {
+                $service->update([
+                    'properties' => array_merge($service->properties ?? [], ['allocation_id' => (int) $allocationId]),
+                ]);
+            }
+        }
+
+        $build = [
             'memory' => (int) ($merged['memory'] ?? 1024),
             'swap' => (int) ($merged['swap'] ?? 0),
             'disk' => (int) ($merged['disk'] ?? 5120),
@@ -419,7 +461,13 @@ class Server implements GameServer
                 'allocations' => (int) ($merged['allocations'] ?? 0),
                 'backups' => (int) ($merged['backups'] ?? 0),
             ],
-        ]);
+        ];
+
+        if (! empty($allocationId)) {
+            $build['allocation'] = ['default' => (int) $allocationId];
+        }
+
+        $this->client()->updateBuild($serverId, $build);
     }
 
     public function loginUrl(Service $service, array $settings, array $properties): ?string
@@ -483,7 +531,13 @@ class Server implements GameServer
             $nests = count($options['nests'] ?? []);
             $nodes = count($options['nodes'] ?? []);
 
-            return ['ok' => true, 'message' => "Connected: {$nests} nest(s), {$nodes} node(s) found."];
+            $message = "Connected: {$nests} nest(s), {$nodes} node(s) found.";
+
+            if ((string) ServerManagerConfig::get('client_key') === '') {
+                $message .= ' Note: power controls need a Client API key (optional field).';
+            }
+
+            return ['ok' => true, 'message' => $message];
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => 'Panel error: '.$e->getMessage()];
         }

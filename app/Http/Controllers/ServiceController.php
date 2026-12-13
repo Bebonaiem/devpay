@@ -123,7 +123,11 @@ class ServiceController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Power action failed', ['service' => $service->id, 'signal' => $data['signal'], 'error' => $e->getMessage()]);
 
-            return back()->withErrors(['error' => __('The panel could not complete that action. Try again in a moment.')]);
+            $message = str_contains($e->getMessage(), 'Client API key')
+                ? __('Power controls need the panel Client API key, which is not configured yet.')
+                : __('The panel could not complete that action. Try again in a moment.');
+
+            return back()->withErrors(['error' => $message]);
         }
 
         $signalMessages = [

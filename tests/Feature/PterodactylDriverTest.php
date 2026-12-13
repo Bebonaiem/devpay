@@ -146,7 +146,10 @@ class PterodactylDriverTest extends TestCase
     {
         $provisioning = app(ProvisioningService::class);
         $service = $this->makeService();
-        $service->update(['status' => Service::STATUS_ACTIVE, 'ptero_server_id' => 42]);
+        $service->update([
+            'status' => Service::STATUS_ACTIVE, 'ptero_server_id' => 42,
+            'properties' => array_merge($service->properties ?? [], ['allocation_id' => 7]),
+        ]);
 
         $bigger = Product::query()->create([
             'slug' => 'mc-big', 'name' => ['ar' => 'كبير', 'en' => 'Big'],
@@ -157,10 +160,15 @@ class PterodactylDriverTest extends TestCase
         $provisioning->upgradeServer($service, $bigger);
 
         $this->assertEquals($bigger->id, $service->fresh()->product_id);
+        // The auto allocation_id from the original product settings
+        // (null) must not clobber the stored primary allocation.
+        $this->assertEquals(7, $service->fresh()->properties['allocation_id'] ?? null);
 
+        // Real panels reject build updates without allocation.default.
         Http::assertSent(function ($request) {
             return $request->method() === 'PATCH'
-                && $request->data()['memory'] === 4096;
+                && $request->data()['memory'] === 4096
+                && ($request->data()['allocation']['default'] ?? null) === 7;
         });
     }
 

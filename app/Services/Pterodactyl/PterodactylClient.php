@@ -284,12 +284,19 @@ class PterodactylClient
 
     /**
      * Send a power signal to a server (start, stop, restart, kill).
-     * Uses client_key if set, otherwise falls back to key.
+     * The client API refuses application keys outright (403), so a
+     * configured client_key is mandatory — fail fast with guidance
+     * instead of firing a request that is guaranteed to be rejected.
      */
     public function power(string $serverIdentifier, string $signal): bool
     {
         $clientKey = (string) ServerManagerConfig::get('client_key');
-        $token = $clientKey !== '' ? $clientKey : $this->key;
+
+        if ($clientKey === '') {
+            throw new \RuntimeException('Power controls require the panel Client API key. Add it under Servers → Pterodactyl → Client API Key.');
+        }
+
+        $token = $clientKey;
 
         $response = Http::withToken($token)
             ->acceptJson()

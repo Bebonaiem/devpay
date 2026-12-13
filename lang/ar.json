@@ -655,6 +655,7 @@
     "REST API quickstart": "بداية سريعة للـ REST API",
     "Manual payment": "دفع يدوي",
     "Payment could not be started. Please try again.": "تعذر بدء الدفع. حاول مرة أخرى.",
+    "Power controls need the panel Client API key, which is not configured yet.": "أزرار التحكم محتاجة Client API Key من البانل، وده لسه مش متظبط.",
     "Your server is 2 minutes away": "سيرفرك جاهز خلال دقيقتين",
     "We accept": "نقبل",
     "Choose payment method": "اختر وسيلة الدفع",
