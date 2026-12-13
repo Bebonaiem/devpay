@@ -8,7 +8,7 @@
         <p class="sub">{{ __('Revenue, orders and fleet health — export anything to CSV.') }}</p>
     </div>
     <div class="actions">
-        @foreach(['invoices' => __('Invoices'), 'orders' => __('Orders'), 'services' => __('Services'), 'users' => __('Clients'), 'payments' => __('Payments')] as $key => $label)
+        @foreach(['invoices' => __('Invoices'), 'orders' => __('Orders'), 'services' => __('Services'), 'users' => __('Clients'), 'payments' => __('Payments'), 'products' => __('Products')] as $key => $label)
             <a class="btn secondary" href="{{ route('admin.reports.export', $key) }}">↓ {{ $label }} CSV</a>
         @endforeach
     </div>

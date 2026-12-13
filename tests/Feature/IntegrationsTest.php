@@ -68,13 +68,25 @@ class IntegrationsTest extends TestCase
             ->assertOk()
             ->assertSee('Revenue', false);
 
-        foreach (['invoices', 'orders', 'services', 'users', 'payments'] as $type) {
+        foreach (['invoices', 'orders', 'services', 'users', 'payments', 'products'] as $type) {
             $response = $this->actingAs($this->admin)->get(route('admin.reports.export', $type));
             $response->assertOk();
             $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
         }
 
         $this->actingAs($this->admin)->get(route('admin.reports.export', 'nope'))->assertNotFound();
+    }
+
+    public function test_products_csv_export_contains_product_rows(): void
+    {
+        $product = $this->makeProduct();
+
+        $response = $this->actingAs($this->admin)->get(route('admin.reports.export', 'products'));
+        $response->assertOk();
+
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('slug', $csv);
+        $this->assertStringContainsString($product->slug, $csv);
     }
 
     public function test_manual_gateway_flow(): void

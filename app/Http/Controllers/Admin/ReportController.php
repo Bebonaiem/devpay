@@ -61,6 +61,7 @@ class ReportController extends Controller
             'services' => fn () => Service::query()->with(['user', 'product'])->latest()->cursor(),
             'users' => fn () => User::query()->latest()->cursor(),
             'payments' => fn () => Payment::query()->with('invoice')->latest()->cursor(),
+            'products' => fn () => Product::query()->with('prices')->latest()->cursor(),
         ];
 
         abort_unless(isset($map[$type]), 404);
@@ -73,6 +74,7 @@ class ReportController extends Controller
             'services' => ['id', 'user', 'product', 'cycle', 'status', 'expires_at', 'ptero_server_id'],
             'users' => ['id', 'name', 'email', 'balance', 'country', 'created_at'],
             'payments' => ['id', 'invoice_id', 'gateway', 'txn_id', 'amount', 'status', 'created_at'],
+            'products' => ['id', 'slug', 'name', 'server_type', 'stock', 'active', 'monthly_price', 'setup_fee'],
         };
 
         return response()->streamDownload(function () use ($rows, $columns, $type) {
@@ -112,6 +114,7 @@ class ReportController extends Controller
             'services' => [$row->id, $row->user?->email, $row->product?->name('en'), $row->cycle, $row->status, $row->expires_at?->format('Y-m-d'), $row->ptero_server_id],
             'users' => [$row->id, $row->name, $row->email, $row->balance, $row->country, $row->created_at->format('Y-m-d H:i')],
             'payments' => [$row->id, $row->invoice_id, $row->gateway, $row->txn_id, $row->amount, $row->status, $row->created_at->format('Y-m-d H:i')],
+            'products' => [$row->id, $row->slug, $row->name('en'), $row->server_type, $row->stock, $row->active ? 1 : 0, $row->priceFor('monthly')?->price, $row->setup_fee],
         };
     }
 }
