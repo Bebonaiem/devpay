@@ -125,6 +125,49 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('status', __('Product updated.'));
     }
 
+    /** Bulk activate/deactivate from the products index (admin-only route group). */
+    public function bulk(Request $request)
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:activate,deactivate'],
+            'ids' => ['required', 'array', 'min:1', 'max:50'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $target = $data['action'] === 'activate';
+        $products = Product::query()->whereIn('id', $data['ids'])->get();
+        $skipped = count($data['ids']) - $products->count();
+        $ok = 0;
+        $failed = 0;
+        $doneIds = [];
+
+        foreach ($products as $product) {
+            if ((bool) $product->active === $target) {
+                $skipped++;
+
+                continue;
+            }
+
+            try {
+                $product->update(['active' => $target]);
+                $ok++;
+                $doneIds[] = $product->id;
+            } catch (\Throwable) {
+                $failed++;
+            }
+        }
+
+        if ($doneIds !== []) {
+            ActivityLog::record($target ? 'product.bulk_activated' : 'product.bulk_deactivated', null, ['ids' => $doneIds]);
+        }
+
+        $summary = __(':ok done, :failed failed, :skipped skipped.', ['ok' => $ok, 'failed' => $failed, 'skipped' => $skipped]);
+
+        return $failed > 0
+            ? back()->withErrors(['bulk' => $summary])
+            : back()->with('status', $summary);
+    }
+
     public function destroy(Product $product)
     {
         if ($product->image) {

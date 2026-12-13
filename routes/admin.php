@@ -126,6 +126,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::get('products/allocations', [ProductController::class, 'allocations'])->name('products.allocations');
     Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('products', [ProductController::class, 'store'])->name('products.store');
+    Route::post('products/bulk', [ProductController::class, 'bulk'])->name('products.bulk');
     Route::get('products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
     Route::match(['put', 'patch'], 'products/{product}', [ProductController::class, 'update'])->name('products.update');
     Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
