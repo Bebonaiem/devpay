@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Currency;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -166,9 +168,40 @@ class PagesTest extends TestCase
 
     public function test_product_form_has_panel_dropdowns(): void
     {
-        $html = $this->actingAs($this->admin)->get(route('admin.products.create'))->assertOk()->getContent();
+        Setting::set('server.pterodactyl.url', 'https://panel.test');
+        Setting::set('server.pterodactyl.key', 'ptla_fake');
+        Setting::set('server.pterodactyl.enabled', '1');
 
-        foreach (['f-nest', 'f-egg', 'f-node'] as $id) {
+        Http::fake(function ($request) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            if (str_contains($path, '/nests')) {
+                return Http::response(['data' => [
+                    ['attributes' => ['id' => 1, 'name' => 'Minecraft']],
+                ]], 200);
+            }
+
+            if (str_contains($path, '/nodes')) {
+                return Http::response(['data' => [
+                    ['attributes' => ['id' => 1, 'name' => 'node-1']],
+                ]], 200);
+            }
+
+            if (str_contains($path, '/locations')) {
+                return Http::response(['data' => [
+                    ['attributes' => ['id' => 1, 'short' => 'US', 'name' => 'United States']],
+                ]], 200);
+            }
+
+            return Http::response(['data' => []], 200);
+        });
+
+        $html = $this->actingAs($this->admin)
+            ->get(route('admin.products.create', ['server_type' => 'pterodactyl']))
+            ->assertOk()
+            ->getContent();
+
+        foreach (['f-nest_id', 'f-egg_id', 'f-node_id', 'f-location_ids', 'f-port_array'] as $id) {
             $this->assertStringContainsString('id="'.$id.'"', $html);
         }
 

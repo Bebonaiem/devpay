@@ -79,57 +79,53 @@
     <div class="card">
         <h2>{{ __('Provisioning') }}</h2>
         <label for="server_type">{{ __('Server type') }}</label>
-        <select name="server_type" id="server_type">
-            <option value="none">{{ __('None (no provisioning)') }}</option>
+        <select name="server_type" id="server_type" data-current="{{ $panelType ?? 'none' }}">
+            <option value="none" @selected(($panelType ?? 'none') === 'none')>{{ __('None (no provisioning)') }}</option>
             @foreach($serverTypes as $st)
-                <option value="{{ $st['slug'] }}" @selected(old('server_type', $product->server_type) === $st['slug'])>{{ $st['name'] }}</option>
+                <option value="{{ $st['slug'] }}" @selected(($panelType ?? '') === $st['slug'])>{{ $st['name'] }}</option>
             @endforeach
         </select>
-        <div id="panel-box">
-            <p class="mut" id="panel-status" style="font-size:.82rem"></p>
+
+        @if(!empty($panelError))
+            <div class="notice error" role="alert" style="margin-bottom:12px">{{ $panelError }}</div>
+        @endif
+
+        @if(!empty($panelFields))
             @php($saved = old('settings', $product->settings ?? []))
             <div class="grid2">
-                <div>
-                    <label for="f-nest">{{ __('Nest') }} <span class="mut">({{ __('from panel') }})</span></label>
-                    <select name="settings[nest_id]" id="f-nest">
-                        <option value="">— {{ __('Select') }} —</option>
-                        @foreach(($panelOptions['nests'] ?? []) as $nest)
-                            <option value="{{ $nest['id'] }}" @selected((string) ($saved['nest_id'] ?? '') === (string) $nest['id'])>{{ $nest['name'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label for="f-egg">{{ __('Egg') }} <span class="mut">({{ __('from panel') }})</span></label>
-                    <select name="settings[egg_id]" id="f-egg" data-saved="{{ $saved['egg_id'] ?? '' }}">
-                        <option value="">— {{ __('Select nest first') }} —</option>
-                        @foreach(($panelOptions['eggs'] ?? []) as $egg)
-                            <option value="{{ $egg['id'] }}" @selected((string) ($saved['egg_id'] ?? '') === (string) $egg['id'])>{{ $egg['name'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label for="f-node">{{ __('Node') }} <span class="mut">({{ __('from panel') }})</span></label>
-                    <select name="settings[node_id]" id="f-node">
-                        <option value="">— {{ __('Select') }} —</option>
-                        @foreach(($panelOptions['nodes'] ?? []) as $node)
-                            <option value="{{ $node['id'] }}" @selected((string) ($saved['node_id'] ?? '') === (string) $node['id'])>{{ $node['name'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                @foreach($panelFields as $field)
+                    @php($fname = $field['name'])
+                    @php($fval = $saved[$fname] ?? ($field['default'] ?? null))
+                    @php($fid = 'f-'.$fname)
+                    @if(($field['type'] ?? 'text') === 'checkbox')
+                        <div>
+                            <label><input id="{{ $fid }}" type="checkbox" name="settings[{{ $fname }}]" value="1" @checked(!empty($fval)) @disabled(!empty($field['disabled']))> {{ __($field['label']) }}</label>
+                            @if(!empty($field['description']))<div class="small mut">{{ __($field['description']) }}</div>@endif
+                        </div>
+                    @elseif(($field['type'] ?? '') === 'select')
+                        <div>
+                            <label for="{{ $fid }}">{{ __($field['label']) }}@if(!empty($field['suffix'])) <span class="mut">({{ $field['suffix'] }})</span>@endif</label>
+                            <select id="{{ $fid }}" name="settings[{{ $fname }}]@if(!empty($field['multiple']))[]@endif" @if(!empty($field['multiple'])) multiple @endif @disabled(!empty($field['disabled']))>
+                                <option value="">— {{ __('Select') }} —</option>
+                                @foreach(($field['options'] ?? []) as $oid => $olabel)
+                                    <option value="{{ $oid }}" @selected(!empty($field['multiple']) ? in_array((string) $oid, array_map('strval', (array) $fval), true) : (string) $fval === (string) $oid)>{{ $olabel }}</option>
+                                @endforeach
+                            </select>
+                            @if(!empty($field['description']))<div class="small mut">{{ __($field['description']) }}</div>@endif
+                        </div>
+                    @else
+                        <div>
+                            <label for="{{ $fid }}">{{ __($field['label']) }}@if(!empty($field['suffix'])) <span class="mut">({{ $field['suffix'] }})</span>@endif</label>
+                            <input id="{{ $fid }}" type="{{ ($field['type'] ?? '') === 'number' ? 'number' : 'text' }}" name="settings[{{ $fname }}]" value="{{ old('settings.'.$fname, $fval) }}" @if(isset($field['min_value'])) min="{{ $field['min_value'] }}" @endif @if(isset($field['max_value'])) max="{{ $field['max_value'] }}" @endif @disabled(!empty($field['disabled']))>
+                            @if(!empty($field['description']))<div class="small mut">{{ __($field['description']) }}</div>@endif
+                        </div>
+                    @endif
+                @endforeach
             </div>
-            <p class="mut small">{{ __('The node assigns a free IP:port automatically when a server is created.') }}</p>
-            <div class="grid3">
-                <div><label for="f-memory">{{ __('Memory MB') }}</label><input id="f-memory" name="settings[memory]" value="{{ old('settings.memory', $product->settings['memory'] ?? 1024) }}"></div>
-                <div><label for="f-swap">{{ __('Swap MB') }}</label><input id="f-swap" name="settings[swap]" value="{{ old('settings.swap', $product->settings['swap'] ?? 0) }}"></div>
-                <div><label for="f-disk">{{ __('Disk MB') }}</label><input id="f-disk" name="settings[disk]" value="{{ old('settings.disk', $product->settings['disk'] ?? 5120) }}"></div>
-                <div><label for="f-cpu">{{ __('CPU %') }}</label><input id="f-cpu" name="settings[cpu]" value="{{ old('settings.cpu', $product->settings['cpu'] ?? 100) }}"></div>
-                <div><label for="f-io">{{ __('IO') }}</label><input id="f-io" name="settings[io]" value="{{ old('settings.io', $product->settings['io'] ?? 500) }}"></div>
-                <div><label for="f-databases">{{ __('Databases') }}</label><input id="f-databases" name="settings[databases]" value="{{ old('settings.databases', $product->settings['databases'] ?? 0) }}"></div>
-                <div><label for="f-backups">{{ __('Backups') }}</label><input id="f-backups" name="settings[backups]" value="{{ old('settings.backups', $product->settings['backups'] ?? 0) }}"></div>
-                <div><label for="f-extra-ports">{{ __('Extra ports') }}</label><input id="f-extra-ports" name="settings[allocations]" value="{{ old('settings.allocations', $product->settings['allocations'] ?? 0) }}"></div>
-            </div>
-            <p class="mut small">{{ __('Docker image and startup command come from the egg on your panel.') }}</p>
-        </div>
+            <p class="mut small">{{ __('Docker image and startup command come from the egg on your panel. The node assigns a free IP:port automatically when a server is created.') }}</p>
+        @elseif(($panelType ?? 'none') !== 'none')
+            <p class="mut small">{{ __('Panel fields could not be loaded. Check Servers → credentials, then reload.') }}</p>
+        @endif
     </div>
 
     <button class="btn" type="submit" style="padding:12px 34px">{{ __('Save product') }}</button>
@@ -146,60 +142,55 @@
 </form>
 
 <script>
+// Switching server type re-renders the form with that driver's fields.
 const typeSel = document.getElementById('server_type');
-const panelBox = document.getElementById('panel-box');
-const statusEl = document.getElementById('panel-status');
-const nestSel = document.getElementById('f-nest');
-const eggSel = document.getElementById('f-egg');
-const nodeSel = document.getElementById('f-node');
-let eggCache = [];
-
-function fill(sel, items, textFn, saved) {
-    sel.innerHTML = '';
-    const none = document.createElement('option');
-    none.value = '';
-    none.textContent = "{{ __('— Select —') }}";
-    sel.appendChild(none);
-    (items || []).forEach(function (it) {
-        const o = document.createElement('option');
-        o.value = it.id;
-        o.textContent = textFn(it);
-        if (String(it.id) === String(saved)) o.selected = true;
-        sel.appendChild(o);
+if (typeSel) {
+    typeSel.addEventListener('change', function () {
+        if (this.value !== this.dataset.current) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('server_type', this.value);
+            window.location.href = url.toString();
+        }
     });
 }
 
-function loadEggs(nestId, keep) {
-    eggSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
-    if (!nestId) { eggSel.innerHTML = '<option value="">' + "{{ __('— Select nest first —') }}" + '</option>'; return; }
-    fetch("{{ route('admin.products.eggs') }}?nest_id=" + nestId)
-        .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = "{{ __('Eggs error:') }} " + d.error; eggSel.innerHTML = '<option value="">' + "{{ __('— Error —') }}" + '</option>'; return; }
-            eggCache = d;
-            fill(eggSel, d, e => e.id + ': ' + e.name, keep || eggSel.dataset.saved);
-        }).catch(e => { statusEl.textContent = "{{ __('Eggs error:') }} " + e; });
+// Nest changes reload the egg options from the panel.
+const nestSel = document.getElementById('f-nest_id');
+const eggSel = document.getElementById('f-egg_id');
+if (nestSel && eggSel) {
+    nestSel.addEventListener('change', function () {
+        eggSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
+        if (!this.value) { eggSel.innerHTML = '<option value="">—</option>'; return; }
+        fetch("{{ route('admin.products.eggs') }}?nest_id=" + encodeURIComponent(this.value))
+            .then(r => r.json()).then(d => {
+                eggSel.innerHTML = '';
+                const none = document.createElement('option');
+                none.value = '';
+                none.textContent = "{{ __('— Select —') }}";
+                eggSel.appendChild(none);
+                (Array.isArray(d) ? d : []).forEach(function (egg) {
+                    const o = document.createElement('option');
+                    o.value = egg.id;
+                    o.textContent = egg.name;
+                    eggSel.appendChild(o);
+                });
+            }).catch(() => { eggSel.innerHTML = '<option value="">—</option>'; });
+    });
 }
 
-function refreshPanel() {
-    const t = typeSel.value;
-    panelBox.style.display = (t === 'none') ? 'none' : 'block';
-    if (t === 'none') return;
-    statusEl.textContent = "{{ __('Loading panel data…') }}";
-    fetch("{{ url('admin/products/panel-options') }}/" + t)
-        .then(r => r.json()).then(d => {
-            if (d.error) { statusEl.textContent = "{{ __('Panel error:') }} " + d.error + " {{ __('— check Servers → Pterodactyl credentials.') }}"; return; }
-            const keepNest = nestSel.value, keepNode = nodeSel.value;
-            fill(nestSel, d.nests, n => n.id + ': ' + n.name, keepNest);
-            fill(nodeSel, d.nodes, n => n.id + ': ' + n.name, keepNode);
-            statusEl.textContent = d.nests.length + ' ' + "{{ __('nests') }}" + ' · ' + d.nodes.length + ' ' + "{{ __('nodes') }}" + ' · ' + "{{ __('live from panel ✓') }}";
-            loadEggs(nestSel.value);
-        }).catch(e => { statusEl.textContent = "{{ __('Panel error:') }} " + e; });
+// A filled port array replaces ranges/dedicated-IP deployment.
+const portArrayInput = document.getElementById('f-port_array');
+if (portArrayInput) {
+    const togglePortDependents = function () {
+        const off = portArrayInput.value.trim() !== '';
+        ['f-port_range', 'f-dedicated_ip'].forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.disabled = off;
+        });
+    };
+    portArrayInput.addEventListener('input', togglePortDependents);
+    togglePortDependents();
 }
-
-nestSel.addEventListener('change', () => loadEggs(nestSel.value, ''));
-typeSel.addEventListener('change', refreshPanel);
-refreshPanel();
-if (nestSel.value) loadEggs(nestSel.value);
 
 // Image dropzone with instant preview.
 (function () {

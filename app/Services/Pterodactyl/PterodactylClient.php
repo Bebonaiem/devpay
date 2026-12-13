@@ -282,6 +282,38 @@ class PterodactylClient
         $this->patch("/servers/{$id}/build", $build);
     }
 
+    /** @param array<string, mixed> $startup e.g. ['environment' => [...], 'egg' => 2, 'image' => '...', 'startup' => '...'] */
+    public function updateStartup(int $id, array $startup): void
+    {
+        $this->patch("/servers/{$id}/startup", $startup);
+    }
+
+    /**
+     * Nodes that can fit the given resources, with their allocations.
+     *
+     * @param  array<string, mixed>  $params  memory, disk, location_ids, include
+     * @return array<int, mixed> raw list items (attributes + relationships)
+     */
+    public function deployableNodes(array $params): array
+    {
+        $query = [];
+
+        if (isset($params['memory'])) {
+            $query['memory'] = (int) $params['memory'];
+        }
+        if (isset($params['disk'])) {
+            $query['disk'] = (int) $params['disk'];
+        }
+        if (! empty($params['location_ids'])) {
+            $query['location_ids'] = array_map('intval', (array) $params['location_ids']);
+        }
+        $query['include'] = 'allocations';
+
+        $found = $this->get('/nodes/deployable', $query);
+
+        return is_array($found) ? $found : [];
+    }
+
     /**
      * Send a power signal to a server (start, stop, restart, kill).
      * The client API refuses application keys outright (403), so a

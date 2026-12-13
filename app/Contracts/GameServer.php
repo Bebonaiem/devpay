@@ -69,4 +69,24 @@ interface GameServer
 
     /** @return array<int, array<string, mixed>> */
     public function allocationsForNode(int $nodeId): array;
+
+    /**
+     * Product-form field definitions (Paymenter-style getProductConfig).
+     * The admin product form renders whatever the driver returns, so a
+     * new driver needs no core form changes. Each field is an array with
+     * at least name/label/type; select fields carry 'options' (id => label).
+     *
+     * @param  array<string, mixed>  $values  current settings values
+     * @return array<int, array<string, mixed>>
+     */
+    public function getProductConfig(array $values = []): array;
+
+    /**
+     * Extra customer-facing actions for the service page
+     * (Paymenter-style getActions). Each action is
+     * ['type' => 'button'|'power', 'label' => string] plus 'url' or 'signal'.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getServiceActions(Service $service): array;
 }

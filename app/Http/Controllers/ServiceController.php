@@ -30,18 +30,23 @@ class ServiceController extends Controller
         $service->load('product', 'invoices', 'serviceConfigs');
 
         $panelUrl = null;
+        $serviceActions = [];
 
         try {
             $driver = app(ServerManager::class)->find($service->server_type);
 
             if ($driver) {
                 $panelUrl = $driver->loginUrl($service, $service->product->settings ?? [], $service->properties ?? []);
+                $serviceActions = method_exists($driver, 'getServiceActions')
+                    ? $driver->getServiceActions($service)
+                    : [];
             }
         } catch (\Throwable) {
             $panelUrl = null;
+            $serviceActions = [];
         }
 
-        return view('services.show', compact('service', 'panelUrl'));
+        return view('services.show', compact('service', 'panelUrl', 'serviceActions'));
     }
 
     public function renew(Service $service, BillingService $billing)

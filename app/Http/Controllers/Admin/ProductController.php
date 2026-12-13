@@ -23,14 +23,17 @@ class ProductController extends Controller
         return view('admin.products.index', compact('products'));
     }
 
-    public function create(ServerManager $servers)
+    public function create(Request $request, ServerManager $servers)
     {
-        $serverTypes = $servers->all();
+        $type = $this->resolvePanelType($servers, (string) $request->query('server_type', 'none'));
+        [$panelFields, $panelError] = $this->panelFields($servers, $type, []);
 
         return view('admin.products.form', [
-            'product' => new Product(['settings' => []]),
-            'serverTypes' => $serverTypes,
-            'panelOptions' => $this->panelOptions($servers, 'pterodactyl'),
+            'product' => new Product(['settings' => [], 'server_type' => 'none']),
+            'serverTypes' => $servers->all(),
+            'panelType' => $type,
+            'panelFields' => $panelFields,
+            'panelError' => $panelError,
             'locales' => Locales::all(),
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
@@ -61,15 +64,18 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('status', __('Product created.'));
     }
 
-    public function edit(Product $product, ServerManager $servers)
+    public function edit(Request $request, Product $product, ServerManager $servers)
     {
         $product->load('prices');
-        $serverTypes = $servers->all();
+        $type = $this->resolvePanelType($servers, (string) $request->query('server_type', $product->server_type ?: 'none'));
+        [$panelFields, $panelError] = $this->panelFields($servers, $type, (array) ($product->settings ?? []));
 
         return view('admin.products.form', [
             'product' => $product,
-            'serverTypes' => $serverTypes,
-            'panelOptions' => $this->panelOptions($servers, $product->server_type),
+            'serverTypes' => $servers->all(),
+            'panelType' => $type,
+            'panelFields' => $panelFields,
+            'panelError' => $panelError,
             'locales' => Locales::all(),
             'extras' => Locales::availableExtras(),
             'defaultLocale' => Locales::defaultContentLocale(),
@@ -172,6 +178,42 @@ class ProductController extends Controller
         }
     }
 
+    protected function resolvePanelType(ServerManager $servers, string $type): string
+    {
+        if ($type === '' || $type === 'none') {
+            return 'none';
+        }
+
+        return $servers->find($type) ? $type : 'none';
+    }
+
+    /**
+     * Driver-defined product fields (Paymenter-style getProductConfig).
+     *
+     * @param  array<string, mixed>  $values
+     * @return array{0: array<int, array<string, mixed>>, 1: ?string}
+     */
+    protected function panelFields(ServerManager $servers, string $type, array $values): array
+    {
+        if ($type === '' || $type === 'none') {
+            return [[], null];
+        }
+
+        $driver = $servers->find($type);
+
+        if (! $driver || ! method_exists($driver, 'getProductConfig')) {
+            return [[], __('Driver not found.')];
+        }
+
+        try {
+            return [$driver->getProductConfig($values), null];
+        } catch (\Throwable $e) {
+            Log::warning('Panel product config fetch failed', ['error' => $e->getMessage()]);
+
+            return [[], __('Panel unavailable. Check server logs.')];
+        }
+    }
+
     /** @return array<string, mixed> */
     protected function validated(Request $request): array
     {
@@ -188,6 +230,69 @@ class ProductController extends Controller
             'sort' => ['nullable', 'integer'],
             'image' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        // Driver-defined product fields carry their own rules
+        // (required, numeric bounds, json/regex validation) — Paymenter-style.
+        $type = (string) $request->input('server_type', '');
+
+        if ($type !== '' && $type !== 'none') {
+            try {
+                $driver = app(ServerManager::class)->find($type);
+
+                if ($driver && method_exists($driver, 'getProductConfig')) {
+                    $dynamic = [];
+
+                    foreach ($driver->getProductConfig((array) $request->input('settings', [])) as $field) {
+                        $name = $field['name'] ?? null;
+
+                        if (! $name) {
+                            continue;
+                        }
+
+                        $key = 'settings.'.$name;
+                        $base = ! empty($field['required']) ? 'required' : 'nullable';
+                        $kind = $field['type'] ?? 'text';
+
+                        if ($kind === 'checkbox') {
+                            $dynamic[$key] = [$base, 'boolean'];
+                        } elseif ($kind === 'number') {
+                            $rule = [$base, 'numeric'];
+
+                            if (isset($field['min_value'])) {
+                                $rule[] = 'min:'.$field['min_value'];
+                            }
+                            if (isset($field['max_value'])) {
+                                $rule[] = 'max:'.$field['max_value'];
+                            }
+
+                            $dynamic[$key] = $rule;
+                        } elseif ($kind === 'select' && ! empty($field['multiple'])) {
+                            $dynamic[$key] = [$base, 'array'];
+                            $dynamic[$key.'.*'] = ['integer'];
+                        } elseif ($kind === 'select') {
+                            $dynamic[$key] = [$base, 'string', 'max:255'];
+                        } else {
+                            $rule = [$base, 'string', 'max:2000'];
+
+                            if (! empty($field['validation']) && is_string($field['validation'])) {
+                                $rule[] = $field['validation'];
+                            }
+
+                            $dynamic[$key] = $rule;
+                        }
+                    }
+
+                    if ($dynamic) {
+                        $request->validate($dynamic);
+                    }
+                }
+            } catch (ValidationException $e) {
+                throw $e;
+            } catch (\Throwable) {
+                // Panel unreachable while validating: keep the loose
+                // settings validation above rather than blocking saves.
+            }
+        }
 
         unset($data['trans']);
 

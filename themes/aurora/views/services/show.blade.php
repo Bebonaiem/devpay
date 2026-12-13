@@ -24,7 +24,12 @@
             <p class="sub mono" style="font-size:.85rem">#{{ $service->id }} · {{ $service->product->name() }} · {{ \App\Services\BillingService::cycleLabel($service->cycle) }}</p>
         </div>
         <div class="ph-actions">
-            @if(! empty($panelUrl))
+            @foreach(($serviceActions ?? []) as $action)
+                @if(($action['type'] ?? '') === 'button' && !empty($action['url']))
+                    <a class="btn" href="{{ $action['url'] }}" target="_blank" rel="noopener">@include('partials.icon', ['name' => $action['icon'] ?? 'monitor']) {{ __($action['label'] ?? '') }}</a>
+                @endif
+            @endforeach
+            @if(empty($serviceActions) && ! empty($panelUrl))
                 <a class="btn" href="{{ $panelUrl }}" target="_blank" rel="noopener">@include('partials.icon', ['name' => 'monitor']) {{ __('Open control panel') }}</a>
             @endif
             <a class="btn ghost" href="{{ route('services.upgrade', $service) }}">{{ __('Upgrade plan') }}</a>
@@ -60,28 +65,29 @@
                 </div>
             @endif
 
-            @if($service->isActive() && ($service->ptero_server_id || ! empty($service->properties['ptero_identifier'])))
+            @php($powerActions = collect($serviceActions ?? [])->where('type', 'power')->values())
+            @if($powerActions->isEmpty() && $service->isActive() && ($service->ptero_server_id || ! empty($service->properties['ptero_identifier'])))
+                @php($powerActions = collect([
+                    ['type' => 'power', 'label' => 'Start', 'signal' => 'start', 'icon' => 'play'],
+                    ['type' => 'power', 'label' => 'Restart', 'signal' => 'restart', 'icon' => 'restart'],
+                    ['type' => 'power', 'label' => 'Stop', 'signal' => 'stop', 'icon' => 'stop', 'danger' => true],
+                ]))
+            @endif
+            @if($powerActions->isNotEmpty())
                 <div class="card" data-reveal>
                     <div class="card-head">
                         <h2>{{ __('Server Power Controls') }}</h2>
                         <span class="faint tiny">{{ __('Instant actions') }}</span>
                     </div>
                     <div class="row-flex">
-                        <form method="POST" action="{{ route('services.power', $service) }}">
-                            @csrf
-                            <input type="hidden" name="signal" value="start">
-                            <button class="btn ok sm" type="submit">@include('partials.icon', ['name' => 'play']) {{ __('Start') }}</button>
-                        </form>
-                        <form method="POST" action="{{ route('services.power', $service) }}">
-                            @csrf
-                            <input type="hidden" name="signal" value="restart">
-                            <button class="btn ghost sm" type="submit">@include('partials.icon', ['name' => 'restart']) {{ __('Restart') }}</button>
-                        </form>
-                        <form method="POST" action="{{ route('services.power', $service) }}">
-                            @csrf
-                            <input type="hidden" name="signal" value="stop">
-                            <button class="btn danger sm" type="submit" data-confirm="{{ __('Stop this server?') }}">@include('partials.icon', ['name' => 'stop']) {{ __('Stop') }}</button>
-                        </form>
+                        @foreach($powerActions as $action)
+                            @php($signal = $action['signal'] ?? '')
+                            <form method="POST" action="{{ route('services.power', $service) }}">
+                                @csrf
+                                <input type="hidden" name="signal" value="{{ $signal }}">
+                                <button class="btn {{ $signal === 'start' ? 'ok sm' : (in_array($signal, ['stop', 'kill'], true) ? 'danger sm' : 'ghost sm') }}" type="submit" @if(!empty($action['danger']) || in_array($signal, ['stop', 'kill'], true)) data-confirm="{{ __('Stop this server?') }}" @endif>@include('partials.icon', ['name' => $action['icon'] ?? 'power']) {{ __($action['label'] ?? '') }}</button>
+                            </form>
+                        @endforeach
                     </div>
                 </div>
             @endif

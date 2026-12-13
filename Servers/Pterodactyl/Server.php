@@ -12,11 +12,11 @@ use Illuminate\Support\Str;
 
 /**
  * Pterodactyl panel driver: provisioning + lifecycle + discovery.
- * Product settings keys used:
- *   nest_id, egg_id, docker_image, startup, environment(json),
- *   memory, swap, disk, io, cpu, databases, backups, allocations,
- *   node_id (auto-picks a free allocation), allocation_id (explicit),
- *   location_ids (array, used with node-less deploy)
+ * Product settings keys are defined by getProductConfig() below
+ * (nest/egg/node/locations, limits, port_array/port_range,
+ * dedicated_ip, skip_scripts, start_on_completion, oom_killer,
+ * cpu_pinning). Docker image + startup always come from the panel
+ * egg at provisioning time, never from product settings.
  */
 class Server implements GameServer
 {
@@ -87,6 +87,124 @@ class Server implements GameServer
             ->all();
 
         return $list;
+    }
+
+    /**
+     * Product-form fields for this driver (Paymenter-style getProductConfig).
+     * Options are fetched live from the panel; a list that fails to load
+     * renders empty instead of breaking the whole form.
+     *
+     * @param  array<string, mixed>  $values  current settings values
+     * @return array<int, array<string, mixed>>
+     */
+    public function getProductConfig(array $values = []): array
+    {
+        $client = $this->client();
+
+        $options = function (callable $fetch) {
+            try {
+                return collect($fetch())
+                    ->map(fn ($i) => $i['attributes'] ?? $i)
+                    ->map(fn ($a) => [(int) ($a['id'] ?? 0), (string) ($a['short'] ?? $a['name'] ?? ('#'.($a['id'] ?? '?')))])
+                    ->filter(fn ($pair) => $pair[0] > 0)
+                    ->mapWithKeys(fn ($pair) => [$pair[0] => $pair[1]])
+                    ->all();
+            } catch (\Throwable) {
+                return [];
+            }
+        };
+
+        $nests = $options(fn () => $client->nests());
+        $nodes = $options(fn () => $client->nodes());
+        $locations = $options(fn () => $client->locations());
+
+        $eggs = [];
+        if (! empty($values['nest_id'])) {
+            try {
+                $eggs = collect($this->eggsForNest((int) $values['nest_id']))
+                    ->mapWithKeys(fn ($egg) => [(int) $egg['id'] => (string) $egg['name']])
+                    ->all();
+            } catch (\Throwable) {
+                $eggs = [];
+            }
+        }
+
+        $usingPortArray = isset($values['port_array']) && $values['port_array'] !== '';
+
+        return array_values(array_filter([
+            [
+                'name' => 'location_ids',
+                'label' => 'Location(s)',
+                'type' => 'select',
+                'multiple' => true,
+                'description' => 'Location(s) where the server will be installed',
+                'options' => $locations,
+            ],
+            [
+                'name' => 'node_id',
+                'label' => 'Node',
+                'type' => 'select',
+                'description' => 'Fill in to install the server on a specific node',
+                'options' => $nodes,
+            ],
+            $nests !== [] ? [
+                'name' => 'nest_id',
+                'label' => 'Nest ID',
+                'type' => 'select',
+                'description' => 'Nest ID to fetch the eggs from',
+                'required' => true,
+                'live' => true,
+                'options' => $nests,
+            ] : null,
+            [
+                'name' => 'egg_id',
+                'label' => 'Egg ID',
+                'type' => 'select',
+                'required' => true,
+                'options' => $eggs,
+            ],
+            ['name' => 'memory', 'label' => 'Memory', 'type' => 'number', 'suffix' => 'MiB', 'required' => true, 'min_value' => 0, 'default' => 1024, 'description' => 'Set to 0 for unlimited'],
+            ['name' => 'swap', 'label' => 'Swap', 'type' => 'number', 'suffix' => 'MiB', 'required' => true, 'min_value' => -1, 'default' => 0, 'description' => 'Set to -1 for unlimited, or to 0 to disable swap'],
+            ['name' => 'disk', 'label' => 'Disk', 'type' => 'number', 'suffix' => 'MiB', 'required' => true, 'min_value' => 0, 'default' => 5120, 'description' => 'Set to 0 for unlimited'],
+            ['name' => 'io', 'label' => 'IO Weight', 'type' => 'number', 'required' => true, 'default' => 500, 'min_value' => 10, 'max_value' => 1000, 'description' => 'The IO Weight is the priority given to this server for disk access.'],
+            ['name' => 'cpu', 'label' => 'CPU Limit', 'type' => 'number', 'suffix' => '%', 'required' => true, 'min_value' => 0, 'default' => 100, 'description' => 'Set to 0 for unlimited'],
+            ['name' => 'cpu_pinning', 'label' => 'CPU Pinning', 'type' => 'text', 'description' => 'Leave empty for no pinning. Used to specify what threads should be used. Example: 0,2-4,5,6', 'validation' => 'regex:/^[0-9]+(?:-[0-9]+)?(?:,[0-9]+(?:-[0-9]+)?)*$/'],
+            ['name' => 'databases', 'label' => 'Databases', 'type' => 'number', 'required' => true, 'min_value' => 0, 'default' => 0],
+            ['name' => 'backups', 'label' => 'Backups', 'type' => 'number', 'required' => true, 'min_value' => 0, 'default' => 0],
+            ['name' => 'allocations', 'label' => 'Additional allocations', 'type' => 'number', 'required' => true, 'min_value' => 0, 'default' => 0, 'description' => 'Extra allocations beyond the primary port (see Port array).'],
+            ['name' => 'port_array', 'label' => 'Port array', 'type' => 'text', 'live' => true, 'validation' => 'json', 'description' => 'JSON mapping egg variables to ports, e.g. {"SERVER_PORT": 7777, "QUERY_PORT": 27015}. Leave empty to auto-assign.'],
+            ['name' => 'port_range', 'label' => 'Port ranges', 'type' => 'text', 'description' => 'Comma-separated ports or ranges for auto-deployment, e.g. 25565-25580, 25590.', 'disabled' => $usingPortArray],
+            ['name' => 'dedicated_ip', 'label' => 'Dedicated IP', 'type' => 'checkbox', 'description' => 'Assigns the server an allocation whose IP is not being used by any other server.', 'disabled' => $usingPortArray],
+            ['name' => 'skip_scripts', 'label' => 'Skip egg install script', 'type' => 'checkbox', 'description' => 'If the selected egg has an install script attached to it, the script will run during the install. If you would like to skip this step, check this box.'],
+            ['name' => 'start_on_completion', 'label' => 'Start on completion', 'type' => 'checkbox', 'description' => 'Start server automatically after installation.'],
+            ['name' => 'oom_killer', 'label' => 'Enable OOM Killer', 'type' => 'checkbox', 'description' => 'Terminates the server if it breaches the memory limits. Enabling OOM killer may cause server processes to exit unexpectedly.'],
+        ]));
+    }
+
+    /**
+     * Customer-facing actions for the service page (Paymenter-style getActions).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getServiceActions(Service $service): array
+    {
+        $actions = [];
+
+        $url = $this->loginUrl($service, $service->product->settings ?? [], $service->properties ?? []);
+
+        if ($url) {
+            $actions[] = ['type' => 'button', 'label' => 'Open control panel', 'url' => $url, 'icon' => 'monitor'];
+        }
+
+        $identifier = $service->properties['ptero_identifier'] ?? null;
+
+        if ($service->isActive() && ($service->ptero_server_id || $identifier)) {
+            $actions[] = ['type' => 'power', 'label' => 'Start', 'signal' => 'start', 'icon' => 'play'];
+            $actions[] = ['type' => 'power', 'label' => 'Restart', 'signal' => 'restart', 'icon' => 'restart'];
+            $actions[] = ['type' => 'power', 'label' => 'Stop', 'signal' => 'stop', 'icon' => 'stop', 'danger' => true];
+        }
+
+        return $actions;
     }
 
     public function createServer(Service $service, array $settings, array $properties): void
@@ -179,6 +297,9 @@ class Server implements GameServer
                 }
             }
 
+            $deployment = $this->resolveDeployment($merged, $environment);
+            $environment = $deployment['environment'];
+
             $payload = [
                 'name' => substr((string) ($merged['server_name'] ?? 'Service-'.$service->id), 0, 191),
                 'user' => (int) $pteroUser['id'],
@@ -187,29 +308,29 @@ class Server implements GameServer
                 'startup' => $eggStartup ?? $merged['startup'] ?? null,
                 'environment' => $environment,
                 'external_id' => (string) $service->id,
+                'skip_scripts' => (bool) ($merged['skip_scripts'] ?? false),
+                'oom_disabled' => ! ($merged['oom_killer'] ?? false),
+                'start_on_completion' => (bool) ($merged['start_on_completion'] ?? false),
                 'limits' => [
                     'memory' => (int) ($merged['memory'] ?? 1024),
                     'swap' => (int) ($merged['swap'] ?? 0),
                     'disk' => (int) ($merged['disk'] ?? 5120),
                     'io' => (int) ($merged['io'] ?? 500),
                     'cpu' => (int) ($merged['cpu'] ?? 100),
+                    'threads' => ! empty($merged['cpu_pinning']) ? (string) $merged['cpu_pinning'] : null,
                 ],
                 'feature_limits' => [
                     'databases' => (int) ($merged['databases'] ?? 0),
-                    'allocations' => (int) ($merged['allocations'] ?? 0),
+                    'allocations' => $deployment['needed'] + (int) ($merged['allocations'] ?? 0),
                     'backups' => (int) ($merged['backups'] ?? 0),
                 ],
             ];
 
-            if (! empty($merged['location_ids']) && empty($merged['allocation_id']) && empty($merged['node_id'])) {
-                $payload['deploy'] = [
-                    'locations' => array_map('intval', (array) $merged['location_ids']),
-                    'dedicated_ip' => false,
-                    'port_range' => [],
-                ];
+            if ($deployment['deploy']) {
+                $payload['deploy'] = $deployment['deploy'];
             } else {
-                $payload['allocation'] = $this->allocationPayload($merged);
-                $chosenAllocation = $payload['allocation']['default'] ?? $chosenAllocation;
+                $payload['allocation'] = $deployment['allocation'];
+                $chosenAllocation = $deployment['allocation']['default'] ?? $chosenAllocation;
             }
 
             $created = $client->createServer($payload);
@@ -299,22 +420,236 @@ class Server implements GameServer
         return $client->findUserByEmail($siteUser->email);
     }
 
-    /** @param array<string, mixed> $merged */
-    protected function allocationPayload(array $merged): array
+    /**
+     * Decide how the panel should place this server: an explicit
+     * allocation, a chosen node's first free allocation, explicit
+     * ports per egg variable (port_array), or panel auto-deployment
+     * across locations. Mirrors Paymenter's deployment resolution.
+     *
+     * @param  array<string, mixed>  $merged
+     * @param  array<string, mixed>  $environment
+     * @return array{allocation: ?array, deploy: ?array, environment: array, needed: int}
+     */
+    protected function resolveDeployment(array $merged, array $environment): array
     {
+        $portArray = $this->parsePortArray($merged['port_array'] ?? null);
+
+        if ($portArray !== null) {
+            return $this->resolvePortArrayDeployment($merged, $environment, $portArray);
+        }
+
         if (! empty($merged['allocation_id'])) {
-            return ['default' => (int) $merged['allocation_id']];
+            return [
+                'allocation' => ['default' => (int) $merged['allocation_id']],
+                'deploy' => null,
+                'environment' => $environment,
+                'needed' => 1,
+            ];
         }
 
         if (! empty($merged['node_id'])) {
-            $free = $this->freeAllocationOnNode((int) $merged['node_id']);
+            $free = $this->freeAllocationOnNodeFull((int) $merged['node_id']);
+
+            if (! $free) {
+                throw new \RuntimeException('No available allocations found on the selected node.');
+            }
+
+            $environment['SERVER_PORT'] = $free['port'];
+
+            return [
+                'allocation' => ['default' => $free['id']],
+                'deploy' => null,
+                'environment' => $environment,
+                'needed' => 1,
+            ];
+        }
+
+        if (! empty($merged['location_ids'])) {
+            return [
+                'allocation' => null,
+                'deploy' => [
+                    'locations' => array_map('intval', (array) $merged['location_ids']),
+                    'dedicated_ip' => (bool) ($merged['dedicated_ip'] ?? false),
+                    'port_range' => $this->parsePortRange($merged['port_range'] ?? null),
+                ],
+                'environment' => $environment,
+                'needed' => 1,
+            ];
+        }
+
+        foreach ($this->client()->nodes() as $item) {
+            $node = $item['attributes'] ?? $item;
+            $free = isset($node['id']) ? $this->freeAllocationOnNodeFull((int) $node['id']) : null;
 
             if ($free) {
-                return ['default' => $free];
+                $environment['SERVER_PORT'] = $free['port'];
+
+                return [
+                    'allocation' => ['default' => $free['id']],
+                    'deploy' => null,
+                    'environment' => $environment,
+                    'needed' => 1,
+                ];
             }
         }
 
-        throw new \RuntimeException('No allocation configured and no free allocation found. Set allocation_id or node_id.');
+        throw new \RuntimeException('No available allocations found. Select a node or locations for this product.');
+    }
+
+    /**
+     * Assign concrete ports for a port_array mapping
+     * ({"SERVER_PORT": 7777, "QUERY_PORT": 27015, "NONE": [7778]}).
+     *
+     * @param  array<string, mixed>  $merged
+     * @param  array<string, mixed>  $environment
+     * @param  array<string, mixed>  $portArray
+     * @return array{allocation: ?array, deploy: ?array, environment: array, needed: int}
+     */
+    protected function resolvePortArrayDeployment(array $merged, array $environment, array $portArray): array
+    {
+        $needed = 0;
+        foreach ($portArray as $value) {
+            $needed += is_array($value) ? count($value) : 1;
+        }
+
+        $deployable = $this->deployableMap($merged);
+
+        if (! empty($merged['node_id'])) {
+            if (! isset($deployable[(int) $merged['node_id']])) {
+                throw new \RuntimeException('Node is not suitable for deployment.');
+            }
+            $candidates = [$deployable[(int) $merged['node_id']]];
+        } else {
+            $candidates = array_values($deployable);
+        }
+
+        $available = null;
+        $bestCount = 0;
+
+        foreach ($candidates as $candidate) {
+            $bestCount = max($bestCount, count($candidate));
+
+            if (count($candidate) >= $needed) {
+                $available = $candidate;
+                break;
+            }
+        }
+
+        if ($available === null) {
+            throw new \RuntimeException("Not enough allocations found for deployment. Found: {$bestCount}, Required: {$needed}");
+        }
+
+        $assigned = [];
+
+        foreach ($portArray as $key => $value) {
+            foreach (is_array($value) ? $value : [$value] as $port) {
+                $want = (int) $port;
+                $allocation = collect($available)->firstWhere('port', $want)
+                    ?? collect($available)->first(fn ($a) => $a['port'] > $want)
+                    ?? $available[0] ?? null;
+
+                if (! $allocation) {
+                    throw new \RuntimeException('Could not find a port to assign');
+                }
+
+                $assigned[$key][] = $allocation;
+                $available = array_values(array_filter($available, fn ($a) => $a['id'] !== $allocation['id']));
+            }
+        }
+
+        foreach ($assigned as $key => $allocations) {
+            if ($key !== 'NONE' && array_key_exists($key, $environment)) {
+                $environment[$key] = $allocations[0]['port'];
+            }
+        }
+
+        $additional = [];
+        foreach ($assigned as $key => $allocations) {
+            if ($key === 'SERVER_PORT') {
+                continue;
+            }
+            foreach ($allocations as $allocation) {
+                $additional[] = $allocation['id'];
+            }
+        }
+
+        $default = $assigned['SERVER_PORT'][0]['id'] ?? $assigned[array_key_first($assigned)][0]['id'];
+
+        return [
+            'allocation' => ['default' => $default, 'additional' => $additional],
+            'deploy' => null,
+            'environment' => $environment,
+            'needed' => $needed,
+        ];
+    }
+
+    /**
+     * Deployable nodes keyed by id, each with its unassigned allocations.
+     *
+     * @param  array<string, mixed>  $merged
+     * @return array<int, array<int, array{id: int, port: int}>>
+     */
+    protected function deployableMap(array $merged): array
+    {
+        $items = $this->client()->deployableNodes([
+            'memory' => (int) ($merged['memory'] ?? 0),
+            'disk' => (int) ($merged['disk'] ?? 0),
+            'location_ids' => $merged['location_ids'] ?? [],
+        ]);
+
+        $map = [];
+
+        foreach ($items as $item) {
+            $attrs = $item['attributes'] ?? $item;
+            $allocations = $item['relationships']['allocations']['data'] ?? $attrs['relationships']['allocations']['data'] ?? [];
+
+            $map[(int) ($attrs['id'] ?? 0)] = collect($allocations)
+                ->map(fn ($i) => $i['attributes'] ?? $i)
+                ->filter(fn ($a) => empty($a['assigned']))
+                ->map(fn ($a) => ['id' => (int) $a['id'], 'port' => (int) $a['port']])
+                ->values()
+                ->all();
+        }
+
+        return $map;
+    }
+
+    /** @return array<string, mixed>|null */
+    protected function parsePortArray(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw new \RuntimeException('Invalid JSON in port array');
+            }
+
+            $raw = $decoded;
+        }
+
+        if (! is_array($raw)) {
+            throw new \RuntimeException('Port array must be an array');
+        }
+
+        return $raw === [] ? null : $raw;
+    }
+
+    /** @return array<int, string> normalized port ranges, e.g. ["25565-25580", "25590"] */
+    protected function parsePortRange(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            $parts = $raw;
+        } elseif (is_string($raw) && trim($raw) !== '') {
+            $parts = explode(',', $raw);
+        } else {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(fn ($p) => trim((string) $p), $parts), fn ($p) => $p !== ''));
     }
 
     /**
@@ -351,11 +686,19 @@ class Server implements GameServer
 
     protected function freeAllocationOnNode(int $nodeId): ?int
     {
+        $free = $this->freeAllocationOnNodeFull($nodeId);
+
+        return $free['id'] ?? null;
+    }
+
+    /** @return array{id: int, port: int}|null */
+    protected function freeAllocationOnNodeFull(int $nodeId): ?array
+    {
         foreach ((new PterodactylClient)->nodeAllocations($nodeId) as $item) {
             $a = $item['attributes'] ?? $item;
 
             if (empty($a['assigned'])) {
-                return (int) $a['id'];
+                return ['id' => (int) $a['id'], 'port' => (int) ($a['port'] ?? 0)];
             }
         }
 
@@ -433,16 +776,22 @@ class Server implements GameServer
         // asking the panel, and the result is persisted for next time.
         $allocationId = $merged['allocation_id'] ?? null;
 
+        $fetched = null;
+
         if (empty($allocationId)) {
             try {
                 $fetched = $this->client()->server($serverId, ['allocations']);
+                // The panel itself reports the primary allocation id.
+                $allocationId = $fetched['allocation'] ?? null;
                 $allocs = $fetched['relationships']['allocations']['data'] ?? $fetched['allocations'] ?? [];
 
-                foreach ($allocs as $item) {
-                    $a = $item['attributes'] ?? $item;
-                    if (! empty($a['is_default'])) {
-                        $allocationId = $a['id'] ?? null;
-                        break;
+                if (empty($allocationId)) {
+                    foreach ($allocs as $item) {
+                        $a = $item['attributes'] ?? $item;
+                        if (! empty($a['is_default'])) {
+                            $allocationId = $a['id'] ?? null;
+                            break;
+                        }
                     }
                 }
 
@@ -466,6 +815,7 @@ class Server implements GameServer
             'disk' => (int) ($merged['disk'] ?? 5120),
             'io' => (int) ($merged['io'] ?? 500),
             'cpu' => (int) ($merged['cpu'] ?? 100),
+            'threads' => ! empty($merged['cpu_pinning']) ? (string) $merged['cpu_pinning'] : null,
             'feature_limits' => [
                 'databases' => (int) ($merged['databases'] ?? 0),
                 'allocations' => (int) ($merged['allocations'] ?? 0),
@@ -474,10 +824,73 @@ class Server implements GameServer
         ];
 
         if (! empty($allocationId)) {
-            $build['allocation'] = ['default' => (int) $allocationId];
+            // Raw allocation id, exactly as the panel reports it in the
+            // server attributes (Paymenter-style). The nested
+            // ['default' => id] shape is accepted on some panel
+            // versions but 500s on others.
+            $build['allocation'] = (int) $allocationId;
         }
 
         $this->client()->updateBuild($serverId, $build);
+
+        // Second patch (Paymenter-style): sync egg/startup/environment,
+        // preserving values already set on the live container.
+        $this->patchStartupOnUpgrade($service, $merged, $serverId, $fetched);
+    }
+
+    /**
+     * Apply egg/startup/environment changes from an upgrade without
+     * clobbering variables the server already runs with.
+     *
+     * @param  array<string, mixed>  $merged
+     * @param  array<string, mixed>|null  $fetched  panel server attributes when already fetched
+     */
+    protected function patchStartupOnUpgrade(Service $service, array $merged, int $serverId, ?array $fetched): void
+    {
+        if (empty($merged['egg_id'])) {
+            return;
+        }
+
+        $fetched ??= $this->client()->server($serverId);
+        $container = $fetched['container'] ?? [];
+        $currentEnv = is_array($container['environment'] ?? null) ? $container['environment'] : [];
+
+        $eggDocker = null;
+        $eggStartup = null;
+        $eggVars = [];
+
+        if (! empty($merged['nest_id'])) {
+            $eggData = $this->client()->egg((int) $merged['nest_id'], (int) $merged['egg_id']);
+            $eggDocker = $eggData['docker_image'] ?? $eggData['attributes']['docker_image'] ?? null;
+            $eggStartup = $eggData['startup'] ?? $eggData['attributes']['startup'] ?? null;
+            $eggVars = $eggData['relationships']['variables']['data'] ?? $eggData['variables'] ?? [];
+        }
+
+        $environment = [];
+
+        foreach ($eggVars as $item) {
+            $v = $item['attributes'] ?? $item;
+            $envKey = $v['env_variable'] ?? null;
+
+            if (! $envKey) {
+                continue;
+            }
+
+            $environment[$envKey] = $currentEnv[$envKey] ?? $merged[$envKey] ?? $v['default_value'] ?? '';
+        }
+
+        if ($environment === []) {
+            $environment = $currentEnv;
+        }
+
+        $this->client()->updateStartup($serverId, [
+            'environment' => $environment,
+            'skip_scripts' => (bool) ($merged['skip_scripts'] ?? false),
+            'oom_disabled' => ! ($merged['oom_killer'] ?? false),
+            'egg' => (int) $merged['egg_id'],
+            'image' => $container['image'] ?? $eggDocker ?? $merged['docker_image'] ?? null,
+            'startup' => $container['startup_command'] ?? $merged['startup'] ?? $eggStartup,
+        ]);
     }
 
     public function loginUrl(Service $service, array $settings, array $properties): ?string
