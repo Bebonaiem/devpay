@@ -52,8 +52,9 @@ class GenerateRenewals extends Command
             ->chunkById(200, function ($services) use ($billing, $notifications, $alreadyInvoiced, &$created) {
                 foreach ($services as $service) {
                     if (! isset($alreadyInvoiced[$service->id])) {
-                        $invoice = $billing->createRenewalInvoice($service);
-                        $notifications->send('invoice.created', $service->user, ['invoice' => $invoice]);
+                        // createRenewalInvoice emails the customer via
+                        // BillingService::createInvoice (invoice.created).
+                        $billing->createRenewalInvoice($service);
                         $created++;
                     }
 

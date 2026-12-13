@@ -244,8 +244,10 @@ class NotificationService
         $outro = $this->t('Need a hand? Reply to this email or open a ticket — a human will answer.', [], $user);
 
         return match ($event) {
+            // Created-invoice mail links to the invoice page (no PDF
+            // render on every issuance); the paid receipt carries the PDF.
             'invoice.created' => $this->invoiceMail($context['invoice'], $user,
-                $this->t('Invoice #:id is ready', ['id' => $context['invoice']->id], $user), 'INVOICE', attachPdf: true),
+                $this->t('Invoice #:id is ready', ['id' => $context['invoice']->id], $user), 'INVOICE'),
 
             'invoice.paid' => $this->invoiceMail($context['invoice'], $user,
                 $this->t('Payment received — thank you!', [], $user), 'RECEIPT', attachPdf: true),

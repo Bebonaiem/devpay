@@ -74,8 +74,13 @@ class EmailTest extends TestCase
         $order = $billing->createOrder($client, [
             ['product_id' => $this->makeProduct()->id, 'cycle' => 'monthly'],
         ]);
-        // Order creation does not email; payment does.
-        Mail::assertNothingSent();
+        // Order creation emails the invoice (link only, no PDF render);
+        // payment emails the receipt with the PDF attached.
+        Mail::assertQueued(
+            DevliopayMail::class,
+            fn ($m) => $m->tag === 'INVOICE' && $m->hasTo('client@test.com')
+                && count($m->fileAttachments) === 0
+        );
 
         $billing->markInvoicePaid($order->invoices()->latest()->firstOrFail(), 'manual', 'tx', []);
 

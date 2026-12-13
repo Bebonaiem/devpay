@@ -370,6 +370,12 @@ class BillingService
             $this->webhooks->dispatch('invoice.created', $payload, $invoice->user_id);
         }
 
+        // Customer-facing "invoice ready" email. Sent immediately
+        // rather than afterCommit: the email is self-contained (links
+        // only, no PDF render), so it is safe inside the caller's
+        // transaction, and failures are swallowed by NotificationService.
+        $this->notifications->send('invoice.created', $invoice->user, ['invoice' => $invoice]);
+
         return $invoice;
     }
 
