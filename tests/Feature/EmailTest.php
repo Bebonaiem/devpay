@@ -8,6 +8,7 @@ use App\Models\Referral;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\BillingService;
+use App\Services\Invoice\InvoicePdfService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -80,6 +81,42 @@ class EmailTest extends TestCase
 
         Mail::assertQueued(
             DevliopayMail::class, fn ($m) => $m->tag === 'RECEIPT');
+    }
+
+    public function test_invoice_paid_email_attaches_pdf_receipt(): void
+    {
+        Mail::fake();
+        $client = $this->makeClient();
+        $billing = app(BillingService::class);
+
+        $order = $billing->createOrder($client, [
+            ['product_id' => $this->makeProduct()->id, 'cycle' => 'monthly'],
+        ]);
+        $invoice = $order->invoices()->latest()->firstOrFail();
+        $billing->markInvoicePaid($invoice, 'manual', 'tx-pdf', []);
+
+        Mail::assertQueued(DevliopayMail::class, function ($m) use ($invoice) {
+            return $m->tag === 'RECEIPT'
+                && count($m->fileAttachments) === 1
+                && $m->fileAttachments[0]['name'] === 'invoice-'.$invoice->displayNumber().'.pdf'
+                && str_starts_with($m->fileAttachments[0]['bytes'], '%PDF')
+                && $m->fileAttachments[0]['mime'] === 'application/pdf';
+        });
+    }
+
+    public function test_invoice_pdf_service_renders_arabic_invoice(): void
+    {
+        $client = $this->makeClient();
+        $billing = app(BillingService::class);
+        $order = $billing->createOrder($client, [
+            ['product_id' => $this->makeProduct()->id, 'cycle' => 'monthly'],
+        ]);
+        $invoice = $order->invoices()->latest()->firstOrFail();
+
+        app()->setLocale('ar');
+        $bytes = app(InvoicePdfService::class)->render($invoice);
+
+        $this->assertStringStartsWith('%PDF', $bytes);
     }
 
     public function test_wallet_topup_and_referral_send_emails(): void

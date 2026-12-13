@@ -5,11 +5,14 @@ namespace App\Services;
 use App\Jobs\DeliverChannelNotification;
 use App\Mail\DevliopayMail;
 use App\Models\EmailLog;
+use App\Models\Invoice;
 use App\Models\NotificationPreference;
 use App\Models\NotificationTemplate;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Invoice\InvoicePdfService;
 use App\Support\Locales;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -242,10 +245,10 @@ class NotificationService
 
         return match ($event) {
             'invoice.created' => $this->invoiceMail($context['invoice'], $user,
-                $this->t('Invoice #:id is ready', ['id' => $context['invoice']->id], $user), 'INVOICE'),
+                $this->t('Invoice #:id is ready', ['id' => $context['invoice']->id], $user), 'INVOICE', attachPdf: true),
 
             'invoice.paid' => $this->invoiceMail($context['invoice'], $user,
-                $this->t('Payment received — thank you!', [], $user), 'RECEIPT'),
+                $this->t('Payment received — thank you!', [], $user), 'RECEIPT', attachPdf: true),
 
             'invoice.overdue' => $this->invoiceMail($context['invoice'], $user,
                 $this->t('Invoice #:id is overdue', ['id' => $context['invoice']->id], $user), 'OVERDUE'),
@@ -454,9 +457,9 @@ class NotificationService
         };
     }
 
-    protected function invoiceMail(mixed $invoice, User $user, string $title, string $tag): DevliopayMail
+    protected function invoiceMail(mixed $invoice, User $user, string $title, string $tag, bool $attachPdf = false): DevliopayMail
     {
-        return new DevliopayMail(
+        $mail = new DevliopayMail(
             subjectLine: $title.' — '.$invoice->total.' '.$invoice->currency,
             title: $title,
             greeting: $this->t('Hi :name,', ['name' => e(strtok($user->name, ' ') ?: $user->name)], $user),
@@ -472,5 +475,27 @@ class NotificationService
             tag: $tag,
             mailLocale: $this->locale($user),
         );
+
+        if ($attachPdf && $invoice instanceof Invoice) {
+            try {
+                $pdf = app(InvoicePdfService::class);
+                $name = $pdf->filename($invoice);
+                $bytes = $pdf->render($invoice);
+                $mail->fileAttachments = [[
+                    'name' => $name,
+                    'bytes' => $bytes,
+                    'mime' => 'application/pdf',
+                ]];
+                $mail->attachments = [
+                    Attachment::fromData($bytes, $name)->withMime('application/pdf'),
+                ];
+            } catch (\Throwable $e) {
+                // The email must still go out (without the attachment)
+                // if PDF rendering fails for any reason.
+                Log::warning('Invoice PDF attachment failed', ['invoice' => $invoice->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $mail;
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -23,6 +24,7 @@ class DevliopayMail extends Mailable implements ShouldQueue
     /**
      * @param  array<int, string>  $lines  HTML-safe body paragraphs
      * @param  array<int, array{0: string, 1: string}>  $rows  Label/value spec rows
+     * @param  array<int, array{name: string, bytes: string, mime: string}>  $fileAttachments
      */
     public function __construct(
         public string $subjectLine,
@@ -35,7 +37,14 @@ class DevliopayMail extends Mailable implements ShouldQueue
         public string $outro = '',
         public string $tag = '',
         public string $mailLocale = 'en',
-    ) {}
+        public array $fileAttachments = [],
+    ) {
+        // Mailable attachments live on the inherited $attachments
+        // property (the Envelope has no attachments parameter).
+        $this->attachments = collect($this->fileAttachments)
+            ->map(fn (array $file) => Attachment::fromData($file['bytes'], $file['name'])->withMime($file['mime']))
+            ->all();
+    }
 
     public function envelope(): Envelope
     {

@@ -30,8 +30,8 @@ class DatabaseSeeder extends Seeder
         }
 
         // Preset currencies (rate = units per 1 unit of base currency).
-        // Guests see prices in the default display currency; storage and
-        // charging always stay in base. Rates can be adjusted later.
+        // Prices are defined in base; invoices freeze in the customer's
+        // currency at creation. Rates can be adjusted later in Settings.
         // Only USD + EUR + EGP are offered — anything else is removed below
         // so stale installs converge to the same three.
         $presets = [

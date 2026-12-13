@@ -28,14 +28,24 @@ env vars before seeding). Change the password immediately.
 
 ## Configuration (Admin panel)
 
-1. **Servers → Pterodactyl**: panel URL + Application API key → *Save & test*.
-2. **Products → New**: pick server type, choose nest/egg/node/allocation from the live
-   dropdowns, set per-cycle prices.
+1. **Servers → Pterodactyl**: panel URL + Application API key → *Save & test*. Add the
+   panel **Client API key** (`ptlc_…`, root admin recommended) for customer power
+   actions (start/stop/restart/kill). Docker image, startup command and egg variables
+   always come from the panel egg at provisioning; allocations are auto-assigned.
+2. **Products → New**: pick server type (+ optional server instance), egg/location are
+   resolved from the live panel, set per-cycle prices, stock, config options and
+   custom fields.
 3. **Gateways → Stripe**: restricted key (`rk_…`) + publishable key (`pk_…`) → *Test
    connection*. Grant **Write** on: Checkout Sessions, Setup Intents, PaymentIntents,
    Webhook Endpoints (+ Refunds for panel refunds).
-4. **Settings**: company details (printed on invoices), currencies, taxes, SMTP mail,
-   notifications (Discord/Telegram), referral %, Turnstile keys.
+4. **Settings**: company details (printed on invoices), currencies + exchange rates,
+   taxes, SMTP mail, notifications (Discord/Telegram), referral %, Turnstile keys.
+
+Prices are defined once in the base currency (`DEVLIOPAY_CURRENCY`). Each invoice
+freezes in the customer's currency at creation (base amounts + rate kept in
+`meta['fx']`); wallet balances are tracked per currency and renewals/upgrades bill in
+the service's original currency. Customers can also mint scoped **API clients**
+(machine credentials) from Saved cards → API clients.
 
 ## Webhooks & renewals
 
@@ -53,8 +63,10 @@ env vars before seeding). Change the password immediately.
 * * * * * cd /path/to/devliopay && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Jobs: suspend expired (every 5 min), renewal invoices + auto-charges (daily),
-terminate after grace (daily), panel sync (hourly).
+Jobs: suspend expired (every 5 min), renewal invoices + saved-card auto-charges
+(daily 03:10), terminate after grace (daily 03:30), panel sync (hourly),
+provisioning retries (hourly), abandoned-cart reminders (daily 04:00),
+database backup (weekly, Sunday 02:00).
 
 ## Queue worker (production)
 

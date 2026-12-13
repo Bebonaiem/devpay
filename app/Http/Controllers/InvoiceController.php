@@ -7,12 +7,10 @@ use App\Models\Invoice;
 use App\Models\User;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\Invoice\InvoicePdfService;
 use App\Services\NotificationService;
 use App\Services\OutgoingWebhookService;
 use App\Services\WalletService;
-use App\Support\Locales;
-use ArPHP\I18N\Arabic;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -160,25 +158,12 @@ class InvoiceController extends Controller
     public function pdf(Invoice $invoice)
     {
         abort_unless($invoice->user_id === auth()->id(), 403);
-        $invoice->load('user', 'order.items.product', 'service.product', 'payments');
 
-        $html = view('invoices.pdf', compact('invoice'))->render();
+        $pdf = app(InvoicePdfService::class);
 
-        // DomPDF does not shape Arabic (letters render reversed and
-        // disconnected). For RTL locales, pre-shape Arabic runs into
-        // presentation forms in visual order with ArPHP, then render
-        // the (already visual) HTML left-to-right.
-        if (Locales::isRtl(app()->getLocale())) {
-            $arabic = new Arabic;
-            $html = preg_replace_callback(
-                '/((?:[\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{08A0}-\x{08FF}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]+)(?:\s+(?1))*)/u',
-                fn ($matches) => $arabic->utf8Glyphs($matches[0], 50, hindo: false),
-                $html
-            ) ?? $html;
-        }
-
-        $pdf = Pdf::loadHTML($html);
-
-        return $pdf->download("invoice-{$invoice->displayNumber()}.pdf");
+        return response($pdf->render($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
+        ]);
     }
 }
