@@ -147,7 +147,7 @@ class GrowthMiscTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $html = $this->get('/')->assertOk()->getContent();
-        $this->assertStringContainsString('<title>Best Host</title>', $html);
+        $this->assertStringContainsString('<title>Best Host - Home</title>', $html);
         $this->assertStringContainsString('Cheap fast servers', $html);
     }
 
