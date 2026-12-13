@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Coupon;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class CouponController extends Controller
@@ -16,6 +17,55 @@ class CouponController extends Controller
         $coupons = Coupon::query()->latest()->paginate(20);
 
         return view('admin.coupons.index', compact('coupons'));
+    }
+
+    /** Batch-generate unique codes sharing one discount configuration. */
+    public function generateCodes(Request $request)
+    {
+        $data = $request->validate([
+            'prefix' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9_-]*$/'],
+            'count' => ['required', 'integer', 'min:1', 'max:100'],
+            'type' => ['required', 'in:percent,fixed'],
+            'value' => ['required', 'numeric', 'min:0.01', function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                if ($request->input('type') === 'percent' && (float) $value > 100) {
+                    $fail(__('Percent value cannot exceed 100.'));
+                }
+            }],
+            'max_uses' => ['nullable', 'integer', 'min:1'],
+            'expires_at' => ['nullable', 'date', 'after:today'],
+            'recurring' => ['nullable', 'boolean'],
+        ]);
+
+        $prefix = strtoupper(trim((string) ($data['prefix'] ?? '')));
+        $prefix = $prefix === '' ? '' : $prefix.'-';
+
+        $codes = [];
+
+        while (count($codes) < (int) $data['count']) {
+            $code = $prefix.strtoupper(Str::random(8));
+
+            if (! in_array($code, $codes, true) && ! Coupon::query()->where('code', $code)->exists()) {
+                $codes[] = $code;
+            }
+        }
+
+        foreach ($codes as $code) {
+            Coupon::query()->create([
+                'code' => $code,
+                'type' => $data['type'],
+                'value' => $data['value'],
+                'scope' => 'all',
+                'max_uses' => $data['max_uses'] ?? null,
+                'expires_at' => $data['expires_at'] ?? null,
+                'recurring' => $request->boolean('recurring'),
+                'active' => true,
+            ]);
+        }
+
+        ActivityLog::record('coupon.codes_generated', null, ['count' => count($codes), 'prefix' => $prefix]);
+
+        return back()->with('generated_coupons', $codes)
+            ->with('status', __('Generated :n coupon codes.', ['n' => count($codes)]));
     }
 
     public function create()

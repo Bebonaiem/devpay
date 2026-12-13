@@ -137,6 +137,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::match(['put', 'patch'], 'categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
     Route::delete('categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
 
+    Route::post('coupons/generate-codes', [CouponController::class, 'generateCodes'])->name('coupons.generate');
     Route::resource('coupons', CouponController::class)->except(['show']);
     Route::resource('config-options', ConfigOptionController::class)->except(['show']);
     Route::resource('custom-fields', CustomFieldController::class)->except(['show']);
