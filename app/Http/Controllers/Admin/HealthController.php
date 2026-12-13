@@ -39,7 +39,14 @@ class HealthController extends Controller
                 throw new \RuntimeException("{$failed} failed jobs need attention");
             }
 
-            return "{$pending} pending, {$failed} failed";
+            $oldest = $pending > 0 ? DB::table('jobs')->min('created_at') : null;
+            $oldestMin = $oldest ? (int) floor((time() - (int) $oldest) / 60) : 0;
+
+            if ($oldestMin > 10) {
+                throw new \RuntimeException("{$pending} pending, oldest waiting {$oldestMin} min — queue worker may be down");
+            }
+
+            return "{$pending} pending (oldest {$oldestMin} min), {$failed} failed";
         });
 
         $checks[] = $this->check('Storage', function () {

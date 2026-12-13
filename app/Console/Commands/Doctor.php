@@ -138,9 +138,21 @@ class Doctor extends Command
         $driver = (string) config('queue.default');
         $failed = DB::table('failed_jobs')->count();
 
-        return $failed > 0
-            ? $this->result('warn', 'Queue', "{$driver} driver, {$failed} failed job(s) waiting")
-            : $this->result('ok', 'Queue', "{$driver} driver, no failed jobs");
+        if ($failed > 0) {
+            return $this->result('warn', 'Queue', "{$driver} driver, {$failed} failed job(s) waiting");
+        }
+
+        if ($driver !== 'sync') {
+            $pending = DB::table('jobs')->count();
+            $oldest = $pending > 0 ? DB::table('jobs')->min('created_at') : null;
+            $oldestMin = $oldest ? (int) floor((time() - (int) $oldest) / 60) : 0;
+
+            if ($oldestMin > 10) {
+                return $this->result('warn', 'Queue', "{$driver} driver, {$pending} pending (oldest {$oldestMin} min) — queue worker may be down");
+            }
+        }
+
+        return $this->result('ok', 'Queue', "{$driver} driver, no failed jobs");
     }
 
     protected function debugCheck(): array

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\WalletService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -59,5 +60,21 @@ class OpsVisibilityTest extends TestCase
             ->assertOk()
             ->assertSee('Disk space')
             ->assertSee('GB free');
+    }
+
+    public function test_health_page_flags_a_stuck_queue(): void
+    {
+        config(['queue.default' => 'database']);
+
+        DB::table('jobs')->insert([
+            'queue' => 'default', 'payload' => '{}', 'attempts' => 0,
+            'available_at' => now()->subMinutes(30)->timestamp,
+            'created_at' => now()->subMinutes(30)->timestamp,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.health.index'))
+            ->assertOk()
+            ->assertSee('queue worker may be down');
     }
 }
