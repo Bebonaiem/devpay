@@ -41,6 +41,7 @@
                         @endif
                     </div>
                     <div class="row-flex" style="gap:6px;flex-wrap:nowrap">
+                        <form method="POST" action="{{ route('developers.webhooks.test', $ep) }}" data-submit-loading>@csrf<button class="btn ghost sm" type="submit">{{ __('Send test') }}</button></form>
                         <form method="POST" action="{{ route('developers.webhooks.toggle', $ep) }}">@csrf<button class="btn dark sm" type="submit">{{ $ep->active ? __('Pause') : __('Resume') }}</button></form>
                         <form method="POST" action="{{ route('developers.webhooks.destroy', $ep) }}">@csrf @method('DELETE')<button class="btn danger sm" type="submit" data-confirm="{{ __('Delete?') }}">{{ __('Delete') }}</button></form>
                     </div>

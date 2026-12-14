@@ -90,11 +90,11 @@ class OutgoingWebhookService
      *              inactive/unsubscribed/blocked), false on transient
      *              failure so the queued job can retry.
      */
-    public function deliverTo(WebhookEndpoint $endpoint, string $event, array $payload): bool
+    public function deliverTo(WebhookEndpoint $endpoint, string $event, array $payload, bool $force = false): bool
     {
         $endpoint->refresh();
 
-        if (! $endpoint->active || ! in_array($event, $endpoint->events ?? [], true)) {
+        if (! $endpoint->active || (! $force && ! in_array($event, $endpoint->events ?? [], true))) {
             return true;
         }
 

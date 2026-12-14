@@ -165,6 +165,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/developers', [DeveloperController::class, 'index'])->name('developers.index');
     Route::post('/developers/webhooks', [DeveloperController::class, 'storeEndpoint'])->middleware('throttle:forms')->name('developers.webhooks.store');
     Route::post('/developers/webhooks/{endpoint}/toggle', [DeveloperController::class, 'toggleEndpoint'])->name('developers.webhooks.toggle');
+    Route::post('/developers/webhooks/{endpoint}/test', [DeveloperController::class, 'sendTest'])->middleware('throttle:forms')->name('developers.webhooks.test');
     Route::delete('/developers/webhooks/{endpoint}', [DeveloperController::class, 'destroyEndpoint'])->name('developers.webhooks.destroy');
 
     // Notification preferences

@@ -53,6 +53,24 @@ class DeveloperController extends Controller
             ->with('status', __('Webhook endpoint created.'));
     }
 
+    /** Send a one-off test ping so owners can verify their receiver before real events flow. */
+    public function sendTest(WebhookEndpoint $endpoint)
+    {
+        abort_unless($endpoint->user_id === auth()->id(), 403);
+
+        if (! $endpoint->active) {
+            return back()->withErrors(['endpoint' => __('Endpoint is paused and cannot receive deliveries.')]);
+        }
+
+        $ok = app(OutgoingWebhookService::class)->deliverTo($endpoint, 'test.ping', [
+            'message' => 'Devliopay test ping',
+        ], force: true);
+
+        return $ok
+            ? back()->with('status', __('Test delivery succeeded.'))
+            : back()->withErrors(['endpoint' => __('Test delivery failed. Check your endpoint logs.')]);
+    }
+
     public function toggleEndpoint(WebhookEndpoint $endpoint)
     {
         abort_unless($endpoint->user_id === auth()->id(), 403);

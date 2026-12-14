@@ -242,4 +242,45 @@ class WebhookDeliveriesTest extends TestCase
             ->post(route('admin.webhook-deliveries.redeliver', $failedPaused))
             ->assertForbidden();
     }
+
+    public function test_owner_can_send_test_ping(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+        $endpoint = $this->makeEndpoint();
+
+        $this->actingAs($this->owner)
+            ->post(route('developers.webhooks.test', $endpoint))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Test delivery succeeded.');
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'hooks.example.com')
+            && $r->hasHeader('X-Devliopay-Event', 'test.ping'));
+
+        $this->assertDatabaseHas('webhook_deliveries', [
+            'webhook_endpoint_id' => $endpoint->id,
+            'event' => 'test.ping',
+            'success' => 1,
+        ]);
+    }
+
+    public function test_test_ping_rejected_for_paused_endpoint_and_non_owner(): void
+    {
+        $paused = $this->makeEndpoint(['url' => 'https://hooks.example.com/paused', 'active' => false]);
+
+        $this->actingAs($this->owner)
+            ->post(route('developers.webhooks.test', $paused))
+            ->assertSessionHasErrors('endpoint');
+
+        $active = $this->makeEndpoint(['url' => 'https://hooks.example.com/active']);
+
+        $stranger = User::query()->create([
+            'name' => 'Stranger', 'email' => 'stranger@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $stranger->assignRole('client');
+
+        $this->actingAs($stranger)
+            ->post(route('developers.webhooks.test', $active))
+            ->assertForbidden();
+    }
 }
