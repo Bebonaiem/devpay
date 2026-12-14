@@ -895,6 +895,7 @@ class BillingService
         }
 
         Invoice::query()->with('user')
+            ->whereHas('service', fn ($q) => $q->where('auto_renew', true))
             ->where('type', Invoice::TYPE_RENEWAL)
             ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
             ->where('due_date', '<=', now())

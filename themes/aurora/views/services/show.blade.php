@@ -124,6 +124,16 @@
 
             @if(in_array($service->status, ['active', 'suspended'], true))
                 <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Auto-renewal') }}</h2></div>
+                    <p class="mut small">{{ $service->auto_renew ? __('Renewal invoices are charged automatically to your saved card when due.') : __('Renewal invoices will wait for manual payment — nothing is charged automatically.') }}</p>
+                    <form method="POST" action="{{ route('services.auto-renew.toggle', $service) }}" data-submit-loading>@csrf
+                        <button class="btn secondary" type="submit">{{ $service->auto_renew ? __('Turn off auto-renew') : __('Turn on auto-renew') }}</button>
+                    </form>
+                </div>
+            @endif
+
+            @if(in_array($service->status, ['active', 'suspended'], true))
+                <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Change billing cycle') }}</h2></div>
                     <p class="mut small">{{ __('Applies from the next renewal. Any pending renewal invoice keeps its amount.') }}</p>
                     <form method="POST" action="{{ route('services.cycle', $service) }}" data-submit-loading>@csrf

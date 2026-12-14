@@ -63,6 +63,22 @@ class ServiceController extends Controller
         return view('services.show', compact('service', 'panelUrl', 'serviceActions', 'pendingTransfer'));
     }
 
+    /** Flip per-service saved-card auto-renewal on or off. */
+    public function toggleAutoRenew(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === auth()->id(), 403);
+
+        if (! in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true)) {
+            return back()->withErrors(['auto_renew' => __('This service cannot be changed right now.')]);
+        }
+
+        $service->update(['auto_renew' => ! $service->auto_renew]);
+
+        ActivityLog::record('service.auto_renew_toggled', $service, ['auto_renew' => $service->auto_renew]);
+
+        return back()->with('status', __('Auto-renew settings saved.'));
+    }
+
     /** Change the billing cycle from the next renewal onward (no proration). */
     public function changeCycle(Request $request, Service $service)
     {

@@ -17,12 +17,13 @@ class Service extends Model
     public const STATUS_TERMINATED = 'terminated';
 
     protected $fillable = [
-        'user_id', 'product_id', 'order_item_id', 'coupon_id', 'cycle', 'currency', 'status',
+        'user_id', 'product_id', 'order_item_id', 'coupon_id', 'cycle', 'currency', 'auto_renew', 'status',
         'server_type', 'server_instance_id', 'ptero_server_id', 'ptero_user_id', 'properties',
         'expires_at', 'suspended_at', 'terminated_at',
     ];
 
     protected $casts = [
+        'auto_renew' => 'boolean',
         'properties' => 'array',
         'expires_at' => 'datetime',
         'suspended_at' => 'datetime',
