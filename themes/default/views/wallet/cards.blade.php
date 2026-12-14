@@ -158,7 +158,7 @@
                     <div class="list-row" style="padding:11px 0">
                         <div class="lr-main">
                             <div class="lr-title" style="font-size:.9rem">{{ $client->name }} <span class="faint tiny mono">{{ $client->client_id }}</span></div>
-                            <div class="lr-sub">{{ __('Created') }} {{ $client->created_at->format('Y-m-d') }} · {{ implode(' · ', $client->abilities ?? []) }}@if($client->expires_at) · {{ __('Expires') }} {{ $client->expires_at->format('Y-m-d') }}@endif</div>
+                            <div class="lr-sub">{{ __('Created') }} {{ $client->created_at->format('Y-m-d') }} · {{ implode(' · ', $client->abilities ?? []) }}@if($client->expires_at) · {{ __('Expires') }} {{ $client->expires_at->format('Y-m-d') }}@endif · {{ __('Last used') }} {{ $client->tokens->first()?->last_used_at?->format('Y-m-d') ?? __('never') }}</div>
                         </div>
                         <div class="row-flex" style="gap:6px;flex-wrap:nowrap">
                             <form method="POST" action="{{ route('api-clients.rotate', $client) }}" data-submit-loading>@csrf<button class="btn secondary sm" type="submit" data-confirm="{{ __('Rotate this client secret? The current secret will stop working immediately.') }}">{{ __('Rotate secret') }}</button></form>

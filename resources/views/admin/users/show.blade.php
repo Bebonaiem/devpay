@@ -17,6 +17,7 @@
     <div><dt>{{ __('Language') }}</dt><dd class="mono">{{ $user->lang }}</dd></div>
     <div><dt>{{ __('Referral code') }}</dt><dd class="mono">{{ $user->referral_code ?? '—' }}</dd></div>
     <div><dt>{{ __('Panel user') }}</dt><dd class="mono">{{ $user->ptero_user_id ?? '—' }}</dd></div>
+    <div><dt>{{ __('Last login') }}</dt><dd class="mono">{{ $user->lastLogin?->created_at->format('Y-m-d H:i') ?? '—' }} @if($user->lastLogin)<small class="mut">{{ $user->lastLogin->ip }}</small>@endif</dd></div>
 </dl>
 <div class="grid2">
     <div class="card">

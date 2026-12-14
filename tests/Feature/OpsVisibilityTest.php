@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Currency;
+use App\Models\Login;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\WalletService;
@@ -76,5 +77,26 @@ class OpsVisibilityTest extends TestCase
             ->get(route('admin.health.index'))
             ->assertOk()
             ->assertSee('queue worker may be down');
+    }
+
+    public function test_admin_users_index_shows_last_login(): void
+    {
+        $client = User::query()->create([
+            'name' => 'Seen', 'email' => 'seen@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $client->assignRole('client');
+
+        $login = Login::query()->create([
+            'user_id' => $client->id, 'ip' => '198.51.100.9', 'user_agent' => 'TestAgent',
+        ]);
+        $login->forceFill(['created_at' => '2026-01-15 10:30:00'])->save();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Last login')
+            ->assertSee('2026-01-15')
+            ->assertSee('198.51.100.9');
     }
 }

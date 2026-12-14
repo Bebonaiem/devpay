@@ -264,4 +264,19 @@ class ApiClientsTest extends TestCase
         // The existing (expired) token record is left untouched.
         $this->assertEquals(1, $client->fresh()->tokens()->count());
     }
+
+    public function test_client_row_shows_last_used_after_api_call(): void
+    {
+        [, $secret] = $this->createClientViaHttp();
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$secret])
+            ->getJson('/api/v1/services')
+            ->assertOk();
+
+        $this->actingAs($this->client)
+            ->get(route('wallet.cards'))
+            ->assertOk()
+            ->assertSee('Last used')
+            ->assertSee(now()->format('Y-m-d'));
+    }
 }

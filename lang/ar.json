@@ -51,6 +51,7 @@
     "Audience": "الجمهور",
     "Clients only": "العملاء فقط",
     "Disk space": "مساحة القرص",
+    "Last login": "آخر تسجيل دخول",
     "Extend due date": "تمديد تاريخ الاستحقاق",
     "Invoice due date extended by :days day(s).": "تم تمديد تاريخ استحقاق الفاتورة بمقدار :days يوم.",
     "Only pending or overdue invoices can be extended.": "يمكن تمديد الفواتير المعلقة أو المتأخرة فقط.",

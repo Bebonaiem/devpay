@@ -21,7 +21,7 @@ class UserController extends Controller
     {
         $q = trim((string) request('q', ''));
 
-        $users = User::query()->with(['roles', 'walletBalances'])
+        $users = User::query()->with(['roles', 'walletBalances', 'lastLogin'])
             ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))
             ->latest()->paginate(20)->withQueryString();
 
@@ -30,7 +30,7 @@ class UserController extends Controller
 
     public function show(User $user)
     {
-        $user->load('services.product', 'invoices', 'walletTransactions');
+        $user->load('services.product', 'invoices', 'walletTransactions', 'lastLogin');
 
         return view('admin.users.show', compact('user'));
     }

@@ -105,6 +105,11 @@ class User extends Authenticatable
         return $this->hasMany(Login::class)->latest();
     }
 
+    public function lastLogin(): HasOne
+    {
+        return $this->hasOne(Login::class)->latestOfMany();
+    }
+
     public function webhookEndpoints(): HasMany
     {
         return $this->hasMany(WebhookEndpoint::class)->latest();
