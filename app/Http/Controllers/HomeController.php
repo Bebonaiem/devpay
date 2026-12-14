@@ -23,11 +23,25 @@ class HomeController extends Controller
             $audiences[] = 'clients';
         }
 
-        $announcements = Announcement::visible()->whereIn('audience', $audiences)->take(5)->get();
+        $announcementsQuery = Announcement::visible()->whereIn('audience', $audiences);
+
+        if (auth()->check()) {
+            $announcementsQuery->whereDoesntHave('dismissedBy', fn ($q) => $q->whereKey(auth()->id()));
+        }
+
+        $announcements = $announcementsQuery->take(5)->get();
         $faqs = Faq::query()->where('active', true)->orderBy('sort')->take(8)->get();
         $testimonials = Testimonial::query()->where('active', true)->orderBy('sort')->take(12)->get();
 
         return view('home', compact('products', 'announcements', 'faqs', 'testimonials'));
+    }
+
+    /** Persistently dismiss an announcement for the signed-in user. */
+    public function dismiss(Announcement $announcement)
+    {
+        $announcement->dismissedBy()->syncWithoutDetaching(auth()->id());
+
+        return back();
     }
 
     public function status(ServerManager $servers)

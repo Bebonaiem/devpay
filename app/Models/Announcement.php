@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Locales;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Announcement extends Model
 {
@@ -32,6 +33,12 @@ class Announcement extends Model
             ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $now))
             ->latest();
+    }
+
+    /** Users who dismissed this announcement (per-user banner state). */
+    public function dismissedBy(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'announcement_user')->withTimestamps();
     }
 
     public function title(?string $locale = null): string

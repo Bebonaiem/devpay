@@ -95,6 +95,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/announcements/{announcement}/dismiss', [HomeController::class, 'dismiss'])->middleware('throttle:forms')->name('announcements.dismiss');
 
     // Profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.index');

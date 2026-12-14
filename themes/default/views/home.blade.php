@@ -4,7 +4,7 @@
 
 @section('content')
 @foreach($announcements as $a)
-    <div class="announce-bar" data-reveal><span class="led {{ $a->type === 'error' ? 'bad' : ($a->type === 'warning' ? 'warn' : 'ok') }}"></span><span><strong>{{ $a->title() }}</strong>@if($a->body()) — {{ $a->body() }}@endif</span><button type="button" aria-label="×" onclick="this.parentElement.remove()">×</button></div>
+    <div class="announce-bar" data-reveal><span class="led {{ $a->type === 'error' ? 'bad' : ($a->type === 'warning' ? 'warn' : 'ok') }}"></span><span><strong>{{ $a->title() }}</strong>@if($a->body()) — {{ $a->body() }}@endif</span>@auth<form method="POST" action="{{ route('announcements.dismiss', $a) }}" style="display:inline">@csrf<button class="btn ghost sm icon" type="submit" aria-label="{{ __('Dismiss announcement') }}">×</button></form>@else<button type="button" aria-label="×" onclick="this.parentElement.remove()">×</button>@endauth</div>
 @endforeach
 
 <section class="hero-v2">
