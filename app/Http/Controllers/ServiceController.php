@@ -138,11 +138,16 @@ class ServiceController extends Controller
             'email' => ['required', 'email', 'max:255'],
         ]);
 
-        $recipient = User::query()->where('email', strtolower(trim($data['email'])))->first();
+        $email = strtolower(trim($data['email']));
 
-        if (! $recipient || $recipient->id === $service->user_id || ! $recipient->email_verified_at) {
-            return back()->withErrors(['transfer' => __('The recipient must be an existing verified account (and not you).')]);
+        if ($email === strtolower((string) auth()->user()->email)) {
+            return back()->withErrors(['transfer' => __('You cannot transfer a service to yourself.')]);
         }
+
+        // The recipient may not have an account yet: the offer is tied
+        // to the email address and can be accepted once they register
+        // (and verify) with it. Existing accounts are linked directly.
+        $recipient = User::query()->where('email', $email)->first();
 
         $pending = $service->transfers()
             ->whereNull('accepted_at')
@@ -158,19 +163,22 @@ class ServiceController extends Controller
 
         $transfer = $service->transfers()->create([
             'from_user_id' => auth()->id(),
-            'to_user_id' => $recipient->id,
+            'to_user_id' => $recipient?->id,
+            'to_email' => $email,
             'token_hash' => hash('sha256', $token),
             'expires_at' => now()->addDays(3),
         ]);
 
-        app(NotificationService::class)->send('service.transfer_requested', $recipient, [
+        $mailUser = $recipient ?? new User(['email' => $email, 'name' => Str::before($email, '@')]);
+
+        app(NotificationService::class)->send('service.transfer_requested', $mailUser, [
             'service' => $service,
             'from_name' => auth()->user()->name,
             'accept_url' => route('services.transfer.accept', $token),
             'expires' => $transfer->expires_at->format('Y-m-d'),
         ]);
 
-        return back()->with('status', __('Transfer offer sent to :email.', ['email' => $recipient->email]));
+        return back()->with('status', __('Transfer offer sent to :email.', ['email' => $email]));
     }
 
     /** Withdraw a pending transfer offer (the acceptance link stops working immediately). */
@@ -191,14 +199,13 @@ class ServiceController extends Controller
 
         $transfer->update(['cancelled_at' => now()]);
 
-        $recipient = $transfer->toUser;
+        $recipient = $transfer->toUser
+            ?? new User(['email' => $transfer->to_email, 'name' => Str::before((string) $transfer->to_email, '@')]);
 
-        if ($recipient) {
-            app(NotificationService::class)->send('service.transfer_cancelled', $recipient, [
-                'service' => $service,
-                'from_name' => auth()->user()->name,
-            ]);
-        }
+        app(NotificationService::class)->send('service.transfer_cancelled', $recipient, [
+            'service' => $service,
+            'from_name' => auth()->user()->name,
+        ]);
 
         ActivityLog::record('service.transfer_cancelled', $service, ['to_user_id' => $transfer->to_user_id]);
 
@@ -209,13 +216,16 @@ class ServiceController extends Controller
     {
         $transfer = $this->findUsableTransfer($token);
 
-        if (! $transfer || $transfer->to_user_id !== auth()->id()) {
-            if ($transfer && $transfer->to_user_id !== auth()->id()) {
-                abort(403);
-            }
-
+        if (! $transfer) {
             return redirect()->route('dashboard')
                 ->withErrors(['transfer' => __('This transfer link is invalid or has expired.')]);
+        }
+
+        abort_unless($this->transferAcceptableFor($transfer), 403);
+
+        if (! auth()->user()->email_verified_at) {
+            return redirect()->route('dashboard')
+                ->withErrors(['transfer' => __('Verify your email before accepting a transfer.')]);
         }
 
         $transfer->load('service.product', 'fromUser');
@@ -232,7 +242,11 @@ class ServiceController extends Controller
                 ->withErrors(['transfer' => __('This transfer link is invalid or has expired.')]);
         }
 
-        abort_unless($transfer->to_user_id === auth()->id(), 403);
+        abort_unless($this->transferAcceptableFor($transfer), 403);
+
+        if (! auth()->user()->email_verified_at) {
+            return back()->withErrors(['transfer' => __('Verify your email before accepting a transfer.')]);
+        }
 
         $service = $transfer->service()->firstOrFail();
         $fromUser = $transfer->fromUser;
@@ -241,7 +255,7 @@ class ServiceController extends Controller
             return back()->withErrors(['transfer' => __('Transfer failed on the panel. Please contact support.')]);
         }
 
-        $transfer->update(['accepted_at' => now()]);
+        $transfer->update(['to_user_id' => auth()->id(), 'accepted_at' => now()]);
 
         ActivityLog::record('service.transferred', $service, [
             'from_user_id' => $fromUser->id,
@@ -262,6 +276,20 @@ class ServiceController extends Controller
 
         return redirect()->route('services.show', $service)
             ->with('status', __('Service transferred to you.'));
+    }
+
+    /** The logged-in user may accept when linked by account id or by offered email. */
+    protected function transferAcceptableFor(ServiceTransfer $transfer): bool
+    {
+        $user = auth()->user();
+
+        if (! $user) {
+            return false;
+        }
+
+        return $transfer->to_user_id
+            ? $transfer->to_user_id === $user->id
+            : strtolower((string) $transfer->to_email) === strtolower($user->email);
     }
 
     protected function findUsableTransfer(string $token): ?ServiceTransfer

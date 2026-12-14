@@ -166,7 +166,7 @@
             @if(in_array($service->status, ['active', 'suspended'], true))
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Transfer this service') }}</h2></div>
-                    <p class="mut small">{{ __('Hand this service to another verified account. The recipient gets an acceptance link valid for 3 days; billing history stays with you.') }}</p>
+                    <p class="mut small">{{ __('Hand this service to another person. They get an acceptance link valid for 3 days — they will need an account with that email to accept. Billing history stays with you.') }}</p>
                     <form method="POST" action="{{ route('services.transfer.request', $service) }}" data-submit-loading>@csrf
                         <div class="field">
                             <label class="lbl" for="tf-email">{{ __('Recipient email') }}</label>

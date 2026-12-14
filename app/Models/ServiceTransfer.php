@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ServiceTransfer extends Model
 {
     protected $fillable = [
-        'service_id', 'from_user_id', 'to_user_id', 'token_hash', 'expires_at', 'accepted_at', 'cancelled_at',
+        'service_id', 'from_user_id', 'to_user_id', 'to_email', 'token_hash', 'expires_at', 'accepted_at', 'cancelled_at',
     ];
 
     protected $casts = [

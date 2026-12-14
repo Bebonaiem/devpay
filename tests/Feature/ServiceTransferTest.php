@@ -114,21 +114,12 @@ class ServiceTransferTest extends TestCase
         $service = $this->makeService($this->owner);
 
         $this->actingAs($this->owner)
-            ->post(route('services.transfer.request', $service), ['email' => 'ghost@test.com'])
-            ->assertSessionHasErrors('transfer');
-
-        $this->actingAs($this->owner)
             ->post(route('services.transfer.request', $service), ['email' => 'owner@test.com'])
             ->assertSessionHasErrors('transfer');
 
-        $unverified = User::query()->create([
-            'name' => 'Unv', 'email' => 'unv@test.com', 'password' => 'password',
-        ]);
-        $unverified->assignRole('client');
-
-        $this->actingAs($this->owner)
-            ->post(route('services.transfer.request', $service), ['email' => 'unv@test.com'])
-            ->assertSessionHasErrors('transfer');
+        // Offers to unverified or not-yet-registered emails are allowed;
+        // acceptance requires a verified account with that email (see
+        // test_offer_to_unregistered_email_can_be_accepted_after_registration).
 
         $this->actingAs($this->owner)
             ->post(route('services.transfer.request', $service), ['email' => 'recipient@test.com'])
@@ -338,5 +329,91 @@ class ServiceTransferTest extends TestCase
             ->assertForbidden();
 
         $this->assertEquals($this->recipient->id, $service->fresh()->user_id);
+    }
+
+    public function test_offer_to_unregistered_email_can_be_accepted_after_registration(): void
+    {
+        Mail::fake();
+        $service = $this->makeService($this->owner);
+
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.request', $service), ['email' => 'newbie@test.com'])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $transfer = ServiceTransfer::query()->firstOrFail();
+        $this->assertNull($transfer->to_user_id);
+        $this->assertEquals('newbie@test.com', $transfer->to_email);
+
+        $acceptUrl = null;
+        Mail::assertQueued(DevliopayMail::class, function ($m) use (&$acceptUrl) {
+            if ($m->tag === 'TRANSFER' && $m->hasTo('newbie@test.com')) {
+                $acceptUrl = $m->actionUrl;
+
+                return true;
+            }
+
+            return false;
+        });
+        $token = basename((string) parse_url((string) $acceptUrl, PHP_URL_PATH));
+
+        // A different logged-in user cannot accept someone else's offer.
+        $this->actingAs($this->recipient)
+            ->get(route('services.transfer.accept', $token))
+            ->assertForbidden();
+
+        // Registering with the offered email unlocks acceptance.
+        $newbie = User::query()->create([
+            'name' => 'Newbie', 'email' => 'newbie@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $newbie->assignRole('client');
+
+        $this->actingAs($newbie)
+            ->post(route('services.transfer.accept.post', $token))
+            ->assertRedirect(route('services.show', $service));
+
+        $this->assertEquals($newbie->id, $service->fresh()->user_id);
+        $this->assertEquals($newbie->id, $transfer->fresh()->to_user_id);
+        $this->assertNotNull($transfer->fresh()->accepted_at);
+    }
+
+    public function test_unverified_account_cannot_accept_transfer(): void
+    {
+        Mail::fake();
+        $service = $this->makeService($this->owner);
+
+        $unverified = User::query()->create([
+            'name' => 'Unv', 'email' => 'unv@test.com', 'password' => 'password',
+        ]);
+        $unverified->assignRole('client');
+
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.request', $service), ['email' => 'unv@test.com'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $acceptUrl = null;
+        Mail::assertQueued(DevliopayMail::class, function ($m) use (&$acceptUrl) {
+            if ($m->tag === 'TRANSFER' && $m->hasTo('unv@test.com')) {
+                $acceptUrl = $m->actionUrl;
+
+                return true;
+            }
+
+            return false;
+        });
+        $token = basename((string) parse_url((string) $acceptUrl, PHP_URL_PATH));
+
+        $this->actingAs($unverified)
+            ->get(route('services.transfer.accept', $token))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHasErrors('transfer');
+
+        $this->actingAs($unverified)
+            ->post(route('services.transfer.accept.post', $token))
+            ->assertSessionHasErrors('transfer');
+
+        $this->assertEquals($this->owner->id, $service->fresh()->user_id);
     }
 }
