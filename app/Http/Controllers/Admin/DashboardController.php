@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Announcement;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Service;
@@ -47,6 +48,8 @@ class DashboardController extends Controller
             ];
         }
 
-        return view('admin.dashboard', compact('stats', 'recentInvoices', 'recentOrders', 'monthlyRevenue'));
+        $announcements = Announcement::visible()->whereIn('audience', ['all', 'staff'])->take(5)->get();
+
+        return view('admin.dashboard', compact('stats', 'recentInvoices', 'recentOrders', 'monthlyRevenue', 'announcements'));
     }
 }

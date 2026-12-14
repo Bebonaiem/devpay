@@ -8,9 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Announcement extends Model
 {
+    /** Who can see the announcement: everyone, signed-in clients, or staff (admin dashboard). */
+    public const AUDIENCES = ['all', 'clients', 'staff'];
+
     protected $fillable = [
         'title', 'body',
-        'type', 'active', 'starts_at', 'ends_at',
+        'type', 'audience', 'active', 'starts_at', 'ends_at',
     ];
 
     protected $casts = [

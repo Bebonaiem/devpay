@@ -34,6 +34,7 @@
         <div><label for="f-type">{{ __('Type') }}</label><select id="f-type" name="type"><option value="info" @selected($announcement->type === 'info')>Info</option><option value="warning" @selected($announcement->type === 'warning')>Warning</option><option value="danger" @selected($announcement->type === 'danger')>Danger</option></select></div>
         <div><label for="f-starts-at">{{ __('Starts at') }}</label><input id="f-starts-at" name="starts_at" type="date" value="{{ old('starts_at', $announcement->starts_at?->format('Y-m-d')) }}"></div>
         <div><label for="f-ends-at">{{ __('Ends at') }}</label><input id="f-ends-at" name="ends_at" type="date" value="{{ old('ends_at', $announcement->ends_at?->format('Y-m-d')) }}"></div>
+        <div><label for="f-audience">{{ __('Audience') }}</label><select id="f-audience" name="audience"><option value="all" @selected(old('audience', $announcement->audience ?? 'all') === 'all')>{{ __('Everyone') }}</option><option value="clients" @selected(old('audience', $announcement->audience ?? '') === 'clients')>{{ __('Clients only') }}</option><option value="staff" @selected(old('audience', $announcement->audience ?? '') === 'staff')>{{ __('Staff only') }}</option></select></div>
     </div>
     <label><input type="checkbox" name="active" value="1" @checked(old('active', $announcement->active ?? true))> {{ __('Active') }}</label>
     <br><button class="btn" type="submit">{{ __('Save') }}</button>

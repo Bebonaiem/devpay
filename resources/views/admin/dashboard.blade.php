@@ -13,6 +13,21 @@
     </div>
 </div>
 
+@if(($announcements ?? collect())->isNotEmpty())
+    <div class="card">
+        <h2>{{ __('Announcements') }}</h2>
+        @foreach($announcements as $ann)
+            <div class="list-row" style="padding:8px 0">
+                <span class="led {{ $ann->type === 'danger' ? 'bad' : 'ok' }}"></span>
+                <div class="lr-main">
+                    <div class="lr-title" style="font-size:.9rem">{{ $ann->title() }}</div>
+                    @if($ann->body())<div class="lr-sub">{{ $ann->body() }}</div>@endif
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endif
+
 <div class="kpis">
     <div class="kpi brand"><div class="lbl">{{ __('Lifetime revenue') }} ({{ \App\Models\Currency::baseCode() }})</div><div class="val">{{ number_format($stats['revenue'], 0) }}</div><div class="hint">{{ __('paid invoices total') }}</div></div>
     <div class="kpi warn"><div class="lbl">{{ __('Pending invoices') }}</div><div class="val">{{ $stats['pending_invoices'] }}</div><div class="hint">{{ __('awaiting payment') }}</div></div>

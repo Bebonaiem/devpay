@@ -79,12 +79,15 @@ class AnnouncementController extends Controller
             'trans.*.title' => ['nullable', 'string', 'max:255'],
             'trans.*.body' => ['nullable', 'string'],
             'type' => ['required', 'in:info,warning,danger'],
+            'audience' => ['nullable', 'in:all,clients,staff'],
             'active' => ['nullable', 'boolean'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date'],
         ]);
 
         unset($data['trans']);
+
+        $data['audience'] ??= 'all';
 
         return $data;
     }

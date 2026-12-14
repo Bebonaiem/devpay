@@ -17,7 +17,13 @@ class HomeController extends Controller
             ->where('active', true)->orderBy('sort')->orderBy('id')
             ->take(9)->get();
 
-        $announcements = Announcement::visible()->take(5)->get();
+        $audiences = ['all'];
+
+        if (auth()->check()) {
+            $audiences[] = 'clients';
+        }
+
+        $announcements = Announcement::visible()->whereIn('audience', $audiences)->take(5)->get();
         $faqs = Faq::query()->where('active', true)->orderBy('sort')->take(8)->get();
         $testimonials = Testimonial::query()->where('active', true)->orderBy('sort')->take(12)->get();
 
