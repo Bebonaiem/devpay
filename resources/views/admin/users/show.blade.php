@@ -50,6 +50,9 @@
                 <form class="inline" method="POST" action="{{ route('admin.users.resend-verification', $user) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Resend verification email') }}</button></form>
             @endunless
             <form class="inline" method="POST" action="{{ route('admin.users.password-reset', $user) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Send password reset email') }}</button></form>
+            @if($user->hasTwoFactor())
+                <form class="inline" method="POST" action="{{ route('admin.users.disable-2fa', $user) }}" data-confirm="{{ __('Disable two-factor authentication for this user? They will sign in with password only.') }}" data-submit-loading>@csrf<button class="btn danger sm" type="submit">{{ __('Disable two-factor authentication') }}</button></form>
+            @endif
         </div>
         <form class="inline" method="POST" action="{{ route('admin.users.email', $user) }}" data-submit-loading style="margin-top:12px">@csrf
             <div style="display:flex;gap:8px">

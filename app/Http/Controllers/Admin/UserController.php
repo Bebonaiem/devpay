@@ -10,6 +10,7 @@ use App\Models\WalletTransaction;
 use App\Services\NotificationService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -130,6 +131,39 @@ class UserController extends Controller
         ActivityLog::record('user.email_changed', $user, ['from' => $old, 'to' => $user->email]);
 
         return back()->with('status', __('Email changed. Verification code sent to the new address.'));
+    }
+
+    /**
+     * Disable a user's two-factor authentication (support action for
+     * lost authenticator devices): clears the secret/recovery codes,
+     * revokes API tokens and database sessions so the next sign-in is
+     * a fresh password login.
+     */
+    public function disableTwoFactor(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        if (! $user->hasTwoFactor()) {
+            return back()->withErrors(['user' => __('User does not have two-factor authentication enabled.')]);
+        }
+
+        $user->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_confirmed_at' => null,
+            'two_factor_recovery_codes' => null,
+        ])->save();
+
+        $user->tokens()->delete();
+
+        try {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        } catch (\Throwable) {
+            // Session driver is not database-backed.
+        }
+
+        ActivityLog::record('user.two_factor_disabled', $user);
+
+        return back()->with('status', __('Two-factor authentication disabled for this user.'));
     }
 
     public function setRole(Request $request, User $user)
