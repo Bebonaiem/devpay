@@ -209,5 +209,6 @@ Route::middleware('auth')->group(function () {
 
     // API clients (machine credentials owned by the signed-in user)
     Route::post('/api-clients', [ApiClientController::class, 'store'])->middleware('throttle:forms')->name('api-clients.store');
+    Route::post('/api-clients/{client}/rotate', [ApiClientController::class, 'rotate'])->middleware('throttle:forms')->name('api-clients.rotate');
     Route::delete('/api-clients/{client}', [ApiClientController::class, 'destroy'])->middleware('throttle:forms')->name('api-clients.destroy');
 });

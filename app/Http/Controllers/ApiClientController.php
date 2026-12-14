@@ -46,6 +46,26 @@ class ApiClientController extends Controller
         ]);
     }
 
+    /** Rotate a client's secret: revoke the old token(s), mint a fresh one with the same abilities/expiry. */
+    public function rotate(Request $request, OAuthClient $client): RedirectResponse
+    {
+        abort_unless($client->user_id === $request->user()->id, 403);
+
+        if ($client->isExpired()) {
+            return back()->withErrors(['client' => __('This client has expired and cannot be rotated.')]);
+        }
+
+        $client->tokens()->delete();
+
+        $token = $client->createToken($client->name, $client->abilities ?? ['services:read'], $client->expires_at);
+
+        return back()->with('api_client', [
+            'secret' => $token->plainTextToken,
+            'client_id' => $client->client_id,
+            'name' => $client->name,
+        ]);
+    }
+
     /** Revoke a client and delete its token(s) immediately. */
     public function destroy(Request $request, OAuthClient $client): RedirectResponse
     {

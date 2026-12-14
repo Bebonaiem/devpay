@@ -208,4 +208,60 @@ class ApiClientsTest extends TestCase
             ->assertSee('Test Bot')
             ->assertSee('API clients');
     }
+
+    public function test_rotating_client_secret_revokes_old_and_mints_new(): void
+    {
+        [$client, $oldSecret] = $this->createClientViaHttp();
+
+        $this->actingAs($this->client)
+            ->post(route('api-clients.rotate', $client))
+            ->assertRedirect();
+
+        $newSecret = session('api_client.secret');
+        $this->assertNotEmpty($newSecret);
+        $this->assertNotEquals($oldSecret, $newSecret);
+
+        $this->detachWebSession();
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$oldSecret])
+            ->getJson('/api/v1/services')
+            ->assertUnauthorized();
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$newSecret])
+            ->getJson('/api/v1/services')
+            ->assertOk();
+    }
+
+    public function test_cannot_rotate_another_users_client(): void
+    {
+        [$client] = $this->createClientViaHttp();
+
+        $intruder = User::query()->create([
+            'name' => 'Intruder', 'email' => 'intruder@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $intruder->assignRole('client');
+
+        $this->actingAs($intruder)
+            ->post(route('api-clients.rotate', $client))
+            ->assertForbidden();
+    }
+
+    public function test_expired_client_cannot_be_rotated(): void
+    {
+        $client = OAuthClient::query()->create([
+            'user_id' => $this->client->id,
+            'name' => 'Old Bot',
+            'abilities' => ['services:read'],
+            'expires_at' => now()->subDay(),
+        ]);
+        $client->createToken('Old Bot', ['services:read'], now()->subDay());
+
+        $this->actingAs($this->client)
+            ->post(route('api-clients.rotate', $client))
+            ->assertSessionHasErrors('client');
+
+        // The existing (expired) token record is left untouched.
+        $this->assertEquals(1, $client->fresh()->tokens()->count());
+    }
 }

@@ -160,9 +160,12 @@
                             <div class="lr-title" style="font-size:.9rem">{{ $client->name }} <span class="faint tiny mono">{{ $client->client_id }}</span></div>
                             <div class="lr-sub">{{ __('Created') }} {{ $client->created_at->format('Y-m-d') }} · {{ implode(' · ', $client->abilities ?? []) }}@if($client->expires_at) · {{ __('Expires') }} {{ $client->expires_at->format('Y-m-d') }}@endif</div>
                         </div>
-                        <form method="POST" action="{{ route('api-clients.destroy', $client) }}" data-submit-loading>@csrf @method('DELETE')
-                            <button class="btn danger sm" type="submit" data-confirm="{{ __('Revoke this API client?') }}">{{ __('Revoke') }}</button>
-                        </form>
+                        <div class="row-flex" style="gap:6px;flex-wrap:nowrap">
+                            <form method="POST" action="{{ route('api-clients.rotate', $client) }}" data-submit-loading>@csrf<button class="btn secondary sm" type="submit" data-confirm="{{ __('Rotate this client secret? The current secret will stop working immediately.') }}">{{ __('Rotate secret') }}</button></form>
+                            <form method="POST" action="{{ route('api-clients.destroy', $client) }}" data-submit-loading>@csrf @method('DELETE')
+                                <button class="btn danger sm" type="submit" data-confirm="{{ __('Revoke this API client?') }}">{{ __('Revoke') }}</button>
+                            </form>
+                        </div>
                     </div>
                 @endforeach
             @endif
