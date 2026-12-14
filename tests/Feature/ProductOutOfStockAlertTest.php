@@ -6,6 +6,7 @@ use App\Models\EmailLog;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\BillingService;
+use App\Services\ProvisioningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
@@ -105,6 +106,51 @@ class ProductOutOfStockAlertTest extends TestCase
             ->assertSee('Unlimited');
 
         $this->assertNotNull($unlimited);
+    }
+
+    public function test_upgrade_onto_last_unit_alerts_for_target_product(): void
+    {
+        $this->product->update(['stock' => 1]);
+        $this->buyOne();
+
+        // The purchase itself alerted for the source product.
+        $this->assertEquals(1, EmailLog::query()->where('event', 'product.out_of_stock')->count());
+
+        $bigger = Product::query()->create([
+            'slug' => 'stock-big', 'name' => ['en' => 'Big', 'ar' => 'كبير'],
+            'server_type' => 'none', 'active' => true, 'stock' => 1, 'settings' => [],
+        ]);
+        $bigger->prices()->create(['cycle' => 'monthly', 'price' => 200]);
+
+        $service = $this->client->services()->latest('id')->firstOrFail();
+
+        $this->assertTrue(app(ProvisioningService::class)->upgradeServerNow($service, $bigger));
+
+        $this->assertEquals(0, $bigger->fresh()->stock);
+        $this->assertEquals(1, $this->product->fresh()->stock);
+
+        $logs = EmailLog::query()->where('event', 'product.out_of_stock')->orderBy('id')->get();
+        $this->assertCount(2, $logs);
+        $this->assertStringContainsString('Big', $logs->last()->subject);
+    }
+
+    public function test_upgrade_with_stock_remaining_sends_no_new_alert(): void
+    {
+        $this->product->update(['stock' => 5]);
+        $this->buyOne();
+
+        $bigger = Product::query()->create([
+            'slug' => 'stock-big', 'name' => ['en' => 'Big', 'ar' => 'كبير'],
+            'server_type' => 'none', 'active' => true, 'stock' => 5, 'settings' => [],
+        ]);
+        $bigger->prices()->create(['cycle' => 'monthly', 'price' => 200]);
+
+        $service = $this->client->services()->latest('id')->firstOrFail();
+
+        $this->assertTrue(app(ProvisioningService::class)->upgradeServerNow($service, $bigger));
+
+        $this->assertEquals(4, $bigger->fresh()->stock);
+        $this->assertEquals(0, EmailLog::query()->where('event', 'product.out_of_stock')->count());
     }
 
     public function test_out_of_stock_template_is_seeded(): void

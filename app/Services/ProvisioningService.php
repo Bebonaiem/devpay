@@ -28,6 +28,7 @@ class ProvisioningService
     public function __construct(
         protected ServerManager $servers,
         protected OutgoingWebhookService $webhooks,
+        protected NotificationService $notifications,
     ) {}
 
     /** @return array{settings: array, properties: array} */
@@ -482,6 +483,17 @@ class ProvisioningService
 
         if ($new && $new->stock !== null) {
             $new->newQuery()->whereKey($new->id)->whereNotNull('stock')->decrement('stock');
+            $new->refresh();
+
+            if ((int) $new->stock <= 0) {
+                $this->notifications->sendToAdmins('product.out_of_stock', ['product' => $new]);
+
+                $this->webhooks->dispatch('product.out_of_stock', [
+                    'product_id' => $new->id,
+                    'product_slug' => $new->slug,
+                    'product_name' => $new->name(),
+                ]);
+            }
         }
     }
 

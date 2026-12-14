@@ -814,13 +814,7 @@ class BillingService
     /** Alert admins (mail/chat + outgoing webhook) when a sale takes a tracked product to zero stock. */
     protected function notifyProductOutOfStock(Product $product): void
     {
-        $admins = User::query()
-            ->whereHas('roles', fn ($q) => $q->where('name', 'admin'))
-            ->get();
-
-        foreach ($admins as $admin) {
-            $this->notifications->send('product.out_of_stock', $admin, ['product' => $product]);
-        }
+        $this->notifications->sendToAdmins('product.out_of_stock', ['product' => $product]);
 
         $this->webhooks->dispatch('product.out_of_stock', [
             'product_id' => $product->id,

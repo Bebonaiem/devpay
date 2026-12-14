@@ -106,6 +106,24 @@ class NotificationService
         }
     }
 
+    /** Send an event to every admin (staff alerts: manual claims, stock-outs, ...). Returns how many were sent. */
+    public function sendToAdmins(string $event, array $context = []): int
+    {
+        $sent = 0;
+
+        $admins = User::query()
+            ->whereHas('roles', fn ($q) => $q->where('name', 'admin'))
+            ->get();
+
+        foreach ($admins as $admin) {
+            if ($this->send($event, $admin, $context)) {
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
     protected function logEmail(User $user, string $event, string $subject, string $status, ?string $error = null): void
     {
         try {
