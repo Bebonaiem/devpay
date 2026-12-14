@@ -169,6 +169,7 @@ class NotificationService
             'ticket_id' => (string) ($ticket?->id ?? ''),
             'subject' => (string) e($ticket?->subject ?? ''),
             'code' => (string) e($context['code'] ?? ''),
+            'product' => (string) e(($context['product'] ?? null)?->name() ?? ($context['product_name'] ?? '')),
             'decision' => (string) e($context['decision'] ?? ''),
             'count' => (string) ($context['count'] ?? ''),
             'reason' => (string) e($context['reason'] ?? ''),
@@ -210,6 +211,7 @@ class NotificationService
             'amount' => $context['amount'] ?? '',
             'from_name' => $context['from_name'] ?? '',
             'to_name' => $context['to_name'] ?? '',
+            'product' => str_replace(['@everyone', '@here'], '', ($context['product'] ?? null)?->name() ?? ($context['product_name'] ?? '')),
             'expires' => $context['expires'] ?? '',
         ];
 
@@ -219,6 +221,7 @@ class NotificationService
             'invoice.overdue' => $this->t('Hello :name, invoice #:id is overdue. Please pay to avoid suspension.', $r, $user),
             'invoice.payment_failed' => $this->t('Hello :name, payment for invoice #:id failed (:reason). Try another card.', $r, $user),
             'invoice.manual_claimed' => $this->t('Hello :name, a manual payment claim needs review for invoice #:id (:total :currency).', $r, $user),
+            'product.out_of_stock' => $this->t('Hello :name, :product just sold out. Restock it from the admin catalog.', $r, $user),
             'service.suspended' => $this->t('Hello :name, service #:service_id was suspended (invoice unpaid).', $r, $user),
             'service.expiring' => $this->t('Hello :name, service #:service_id expires on :date. Renew now!', $r, $user),
             'service.terminated' => $this->t('Hello :name, service #:service_id was terminated after the grace period.', $r, $user),
@@ -290,6 +293,22 @@ class NotificationService
                 actionUrl: route('admin.invoices.show', $context['invoice']),
                 actionLabel: $this->t('Review invoice', [], $user),
                 tag: 'MANUAL',
+                greeting: $hello,
+                mailLocale: $locale,
+                outro: $outro,
+            ),
+
+            'product.out_of_stock' => new DevliopayMail(
+                subjectLine: $this->t(':product is out of stock', ['product' => ($context['product'] ?? null)?->name() ?? ''], $user),
+                title: $this->t('A plan just sold out', [], $user),
+                lines: [$this->t(':product has no stock left and customers can no longer order it. Restock from the admin catalog.', ['product' => ($context['product'] ?? null)?->name() ?? ''], $user)],
+                rows: [
+                    [$this->t('Product', [], $user), ($context['product'] ?? null)?->name() ?? ''],
+                    [$this->t('Stock', [], $user), '0'],
+                ],
+                actionUrl: route('admin.products.index'),
+                actionLabel: $this->t('Open catalog', [], $user),
+                tag: 'STOCK',
                 greeting: $hello,
                 mailLocale: $locale,
                 outro: $outro,

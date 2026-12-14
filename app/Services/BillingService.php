@@ -771,10 +771,18 @@ class BillingService
                 $newlyCreated = true;
 
                 if ($item->product->stock !== null) {
-                    $item->product->newQuery()
+                    $decremented = $item->product->newQuery()
                         ->whereKey($item->product->id)
                         ->where('stock', '>', 0)
                         ->decrement('stock');
+
+                    if ($decremented === 1) {
+                        $item->product->refresh();
+
+                        if ((int) $item->product->stock === 0) {
+                            $this->notifyProductOutOfStock($item->product);
+                        }
+                    }
                 }
             }
 
@@ -801,6 +809,24 @@ class BillingService
         if ($shouldNotify) {
             $this->notifications->send('order.provisioned', $invoice->user, ['order' => $order]);
         }
+    }
+
+    /** Alert admins (mail/chat + outgoing webhook) when a sale takes a tracked product to zero stock. */
+    protected function notifyProductOutOfStock(Product $product): void
+    {
+        $admins = User::query()
+            ->whereHas('roles', fn ($q) => $q->where('name', 'admin'))
+            ->get();
+
+        foreach ($admins as $admin) {
+            $this->notifications->send('product.out_of_stock', $admin, ['product' => $product]);
+        }
+
+        $this->webhooks->dispatch('product.out_of_stock', [
+            'product_id' => $product->id,
+            'product_slug' => $product->slug,
+            'product_name' => $product->name(),
+        ]);
     }
 
     protected function fulfillRenewal(Invoice $invoice): void

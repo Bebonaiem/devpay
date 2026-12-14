@@ -21,7 +21,7 @@
         <span class="count" id="bulk-count"></span>
     </div>
 <table>
-    <thead><tr><th scope="col"><input type="checkbox" id="bulk-check-all-head" aria-label="{{ __('Select all on this page') }}"></th><th scope="col">{{ __('Image') }}</th><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Server') }}</th><th scope="col">{{ __('Cycles') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
+    <thead><tr><th scope="col"><input type="checkbox" id="bulk-check-all-head" aria-label="{{ __('Select all on this page') }}"></th><th scope="col">{{ __('Image') }}</th><th scope="col">{{ __('Product') }}</th><th scope="col">{{ __('Server') }}</th><th scope="col">{{ __('Cycles') }}</th><th scope="col">{{ __('Stock') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($products as $p)
         <tr>
             <td><input type="checkbox" name="ids[]" value="{{ $p->id }}" class="bulk-check" aria-label="{{ __('Select product :id', ['id' => $p->id]) }}"></td>
@@ -29,6 +29,7 @@
             <td class="rowlink"><a href="{{ route('admin.products.edit', $p) }}">{{ $p->name() }}</a><br><small class="mut mono">{{ $p->slug }}</small></td>
             <td><span class="badge">{{ $p->server_type }}</span></td>
             <td>@foreach($p->prices as $price)<span class="badge">{{ $price->cycle }} · {{ $price->price }}</span> @endforeach</td>
+            <td>@if($p->stock === null)<span class="mut">{{ __('Unlimited') }}</span>@elseif((int) $p->stock === 0)<span class="badge closed">{{ __('Out of stock') }}</span>@else<span class="mono">{{ $p->stock }}</span>@endif</td>
             <td><span class="badge {{ $p->active ? 'active' : 'closed' }}">{{ $p->active ? __('live') : __('hidden') }}</span></td>
             <td><a href="{{ route('admin.products.edit', $p) }}">{{ __('Edit') }}</a> @role('admin')<form class="inline" method="POST" action="{{ route('admin.products.duplicate', $p) }}" data-submit-loading>@csrf<button class="btn secondary sm" type="submit">{{ __('Duplicate') }}</button></form>@endrole</td>
         </tr>
