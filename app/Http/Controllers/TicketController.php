@@ -81,7 +81,12 @@ class TicketController extends Controller
     public function show(Ticket $ticket)
     {
         abort_unless($ticket->user_id === auth()->id(), 403);
-        $ticket->load(['service.product', 'replies.user', 'replies.attachments']);
+        $ticket->load([
+            'service.product',
+            'replies' => fn ($q) => $q->where('is_internal', false),
+            'replies.user',
+            'replies.attachments',
+        ]);
 
         return view('tickets.show', compact('ticket'));
     }

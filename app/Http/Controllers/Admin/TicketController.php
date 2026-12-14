@@ -34,23 +34,29 @@ class TicketController extends Controller
     {
         $data = $request->validate([
             'message' => ['required', 'string', 'max:5000'],
+            'internal' => ['nullable', 'boolean'],
             'attachments' => ['nullable', 'array', 'max:3'],
             'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,gif,webp,pdf,txt,log'],
         ]);
 
+        $internal = $request->boolean('internal');
+
         $reply = $ticket->replies()->create([
             'user_id' => auth()->id(),
             'message' => $data['message'],
+            'is_internal' => $internal,
         ]);
 
         $this->storeAttachments($request, $reply);
 
-        $ticket->update(['status' => 'answered']);
+        if (! $internal) {
+            $ticket->update(['status' => 'answered']);
 
-        $notifications->send('ticket.reply', $ticket->user, ['ticket' => $ticket]);
-        app(OutgoingWebhookService::class)->dispatch('ticket.reply', [
-            'ticket_id' => $ticket->id, 'subject' => $ticket->subject,
-        ]);
+            $notifications->send('ticket.reply', $ticket->user, ['ticket' => $ticket]);
+            app(OutgoingWebhookService::class)->dispatch('ticket.reply', [
+                'ticket_id' => $ticket->id, 'subject' => $ticket->subject,
+            ]);
+        }
 
         return back();
     }

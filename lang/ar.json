@@ -38,6 +38,8 @@
     "Transfer this service": "نقل ملكية هذه الخدمة",
     "View service": "عرض الخدمة",
     "Disk space": "مساحة القرص",
+    "Internal note": "ملاحظة داخلية",
+    "Internal note (customer will not see this)": "ملاحظة داخلية (العميل لن يراها)",
     "Rename failed on the panel. Please contact support.": "فشل إعادة التسمية على اللوحة. تواصل مع الدعم.",
     "Save name": "حفظ الاسم",
     "Server name": "اسم السيرفر",

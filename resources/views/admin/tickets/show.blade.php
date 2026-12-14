@@ -25,6 +25,7 @@
         <div class="card" style="background:var(--bg1);margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;align-items:center">
                 <strong>{{ $reply->user->name }}</strong>
+                @if($reply->is_internal)<span class="badge pending">{{ __('Internal note') }}</span>@endif
                 <small class="mut mono">{{ $reply->created_at->format('Y-m-d H:i') }}</small>
             </div>
             <p style="margin:8px 0 0;white-space:pre-wrap">{{ $reply->message }}</p>
@@ -70,6 +71,9 @@
                 <input id="admin-attachments" class="multi-file" type="file" name="attachments[]" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.log" style="display:block;margin-top:4px" data-max-files="3" data-max-message="{{ __('You can attach up to 3 files.') }}">
                 <div class="file-chips" data-file-chips data-remove-label="{{ __('Remove') }}"></div>
                 <p data-file-error style="color:var(--bad);font-size:.82rem;margin:6px 0 0" hidden></p>
+            </div>
+            <div style="margin-bottom:12px">
+                <label><input type="checkbox" name="internal" value="1"> {{ __('Internal note (customer will not see this)') }}</label>
             </div>
             <button class="btn" type="submit">{{ __('Reply') }}</button>
         </form>
