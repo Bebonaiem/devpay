@@ -179,6 +179,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tickets/{ticket}/attachments/{attachment}', [TicketController::class, 'attachment'])->name('tickets.attachments.show');
     Route::post('/tickets/{ticket}/reply', [TicketController::class, 'reply'])->middleware('throttle:forms')->name('tickets.reply');
     Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->middleware('throttle:forms')->name('tickets.close');
+    Route::post('/tickets/{ticket}/reopen', [TicketController::class, 'reopen'])->middleware('throttle:forms')->name('tickets.reopen');
 
     // API tokens (for Discord bots / external apps)
     Route::post('/api-tokens', function (Request $request) {

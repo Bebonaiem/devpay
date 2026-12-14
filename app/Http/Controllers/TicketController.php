@@ -121,6 +121,27 @@ class TicketController extends Controller
         return back();
     }
 
+    public function reopen(Request $request, Ticket $ticket, NotificationService $notifications)
+    {
+        abort_unless($ticket->user_id === auth()->id(), 403);
+
+        if ($ticket->status !== 'closed') {
+            return back()->withErrors(['ticket' => __('Only closed tickets can be reopened.')]);
+        }
+
+        $ticket->update(['status' => 'open']);
+
+        foreach (User::query()->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'support']))->get() as $staff) {
+            $notifications->send('ticket.reopened', $staff, ['ticket' => $ticket->fresh(), 'admin' => true]);
+        }
+
+        app(OutgoingWebhookService::class)->dispatch('ticket.reopened', [
+            'ticket_id' => $ticket->id, 'subject' => $ticket->subject,
+        ]);
+
+        return back()->with('status', __('Ticket reopened.'));
+    }
+
     public function close(Ticket $ticket)
     {
         abort_unless($ticket->user_id === auth()->id(), 403);

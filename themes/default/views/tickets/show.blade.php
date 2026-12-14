@@ -86,8 +86,11 @@
     @else
         <div class="notice info">
             <span class="eico">@include('partials.icon', ['name' => 'info'])</span>
-            <div>{{ __('This ticket is closed. Open a new ticket if you need further assistance.') }}</div>
+            <div>{{ __('This ticket is closed. Reopen it if you still need help.') }}</div>
         </div>
+        <form method="POST" action="{{ route('tickets.reopen', $ticket) }}" data-submit-loading>@csrf
+            <button class="btn" type="submit">{{ __('Reopen ticket') }}</button>
+        </form>
     @endif
 </section>
 @endsection

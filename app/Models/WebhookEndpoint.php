@@ -18,6 +18,7 @@ class WebhookEndpoint extends Model
         'service.transferred',
         'ticket.created',
         'ticket.reply',
+        'ticket.reopened',
     ];
 
     protected $fillable = [
