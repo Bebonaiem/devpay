@@ -30,7 +30,7 @@
             <td><span class="badge">{{ $p->server_type }}</span></td>
             <td>@foreach($p->prices as $price)<span class="badge">{{ $price->cycle }} · {{ $price->price }}</span> @endforeach</td>
             <td><span class="badge {{ $p->active ? 'active' : 'closed' }}">{{ $p->active ? __('live') : __('hidden') }}</span></td>
-            <td><a href="{{ route('admin.products.edit', $p) }}">{{ __('Edit') }}</a></td>
+            <td><a href="{{ route('admin.products.edit', $p) }}">{{ __('Edit') }}</a> @role('admin')<form class="inline" method="POST" action="{{ route('admin.products.duplicate', $p) }}" data-submit-loading>@csrf<button class="btn secondary sm" type="submit">{{ __('Duplicate') }}</button></form>@endrole</td>
         </tr>
     @endforeach
 </tbody></table>

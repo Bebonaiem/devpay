@@ -12,6 +12,7 @@ use App\Services\ServerManager;
 use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -166,6 +167,60 @@ class ProductController extends Controller
         return $failed > 0
             ? back()->withErrors(['bulk' => $summary])
             : back()->with('status', $summary);
+    }
+
+    /** Clone a product (prices, options, custom values) as a hidden draft. */
+    public function duplicate(Product $product)
+    {
+        $copy = $product->replicate();
+        $copy->active = false;
+        $copy->stock = null;
+
+        $baseSlug = $product->slug.'-copy';
+        $slug = $baseSlug;
+        $n = 2;
+
+        while (Product::query()->where('slug', $slug)->exists()) {
+            $slug = $baseSlug.'-'.$n++;
+        }
+
+        $copy->slug = $slug;
+
+        $names = [];
+
+        foreach ((array) ($product->name ?? []) as $locale => $value) {
+            $names[$locale] = rtrim((string) $value).' (Copy)';
+        }
+
+        $copy->name = $names !== [] ? $names : ['en' => $product->slug.' (Copy)'];
+
+        DB::transaction(function () use ($product, $copy) {
+            $copy->save();
+
+            foreach ($product->prices()->get() as $price) {
+                $priceCopy = $price->replicate();
+                $priceCopy->product_id = $copy->id;
+                $priceCopy->save();
+            }
+
+            $optionIds = DB::table('config_option_product')
+                ->where('product_id', $product->id)
+                ->pluck('config_option_id')
+                ->all();
+
+            $copy->configOptions()->sync($optionIds);
+
+            foreach ($product->customValues()->get() as $value) {
+                $valueCopy = $value->replicate();
+                $valueCopy->propertyable_id = $copy->id;
+                $valueCopy->save();
+            }
+        });
+
+        ActivityLog::record('product.duplicated', $copy, ['from_product_id' => $product->id]);
+
+        return redirect()->route('admin.products.edit', $copy)
+            ->with('status', __('Product duplicated as a hidden draft.'));
     }
 
     public function destroy(Product $product)

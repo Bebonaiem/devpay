@@ -45,6 +45,8 @@
     "Billing cycle changed. It applies from the next renewal.": "تغيّرت دورة الفوترة. ستُطبَّق من التجديد القادم.",
     "Change billing cycle": "تغيير دورة الفوترة",
     "Disk space": "مساحة القرص",
+    "Duplicate": "نسخ",
+    "Product duplicated as a hidden draft.": "تم نسخ المنتج كمسودة مخفية.",
     "Pay or cancel the pending renewal invoice first.": "ادفع أو ألغِ فاتورة التجديد المعلّقة أولًا.",
     "This plan does not offer that cycle.": "هذه الخطة لا توفر تلك الدورة.",
     "This service cannot change cycle right now.": "لا يمكن تغيير دورة هذه الخدمة الآن.",
