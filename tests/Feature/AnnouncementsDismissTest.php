@@ -79,6 +79,26 @@ class AnnouncementsDismissTest extends TestCase
             ->assertSee('Scheduled Maintenance Window');
     }
 
+    public function test_admin_announcements_index_shows_dismissal_count(): void
+    {
+        Role::findOrCreate('admin');
+        $admin = User::query()->create([
+            'name' => 'Admin', 'email' => 'admin@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $admin->assignRole('admin');
+
+        $this->actingAs($this->client)
+            ->post(route('announcements.dismiss', $this->announcement))
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get(route('admin.announcements.index'))
+            ->assertOk()
+            ->assertSee('Dismissals')
+            ->assertSee('>1<', false);
+    }
+
     public function test_guests_cannot_persist_a_dismissal(): void
     {
         $this->post(route('announcements.dismiss', $this->announcement))

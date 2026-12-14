@@ -53,6 +53,7 @@
     "Delivery failed again. See the deliveries log for details.": "فشل التوصيل مرة أخرى. راجع سجل التوصيلات للتفاصيل.",
     "Delivery succeeded.": "تم التوصيل بنجاح.",
     "Dismiss announcement": "تجاهل الإعلان",
+    "Dismissals": "عمليات التجاهل",
     "A plan just sold out": "نفدت إحدى الباقات",
     "Disk space": "مساحة القرص",
     "Hello :name, :product just sold out. Restock it from the admin catalog.": "مرحبًا :name، نفد مخزون :product. أعد تعبئته من كتالوج الأدمن.",

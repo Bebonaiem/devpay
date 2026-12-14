@@ -12,7 +12,7 @@ class AnnouncementController extends Controller
 {
     public function index()
     {
-        $announcements = Announcement::query()->latest()->paginate(20);
+        $announcements = Announcement::query()->withCount('dismissedBy')->latest()->paginate(20);
 
         return view('admin.announcements.index', compact('announcements'));
     }

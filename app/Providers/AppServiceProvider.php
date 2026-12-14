@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\CancellationRequest;
 use App\Models\Invoice;
+use App\Models\Product;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Services\ExtensionManager;
@@ -43,8 +44,8 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Pending-action counts for the admin sidebar badges: tickets
      * awaiting a reply, cancellations awaiting a decision, manual
-     * payment claims awaiting review, and services still pending
-     * provisioning.
+     * payment claims awaiting review, services still pending
+     * provisioning, and active products with low tracked stock.
      */
     protected function adminBadges(): void
     {
@@ -53,7 +54,7 @@ class AppServiceProvider extends ServiceProvider
         // view.paths) would freeze the finder on the default paths only.
         $this->app->booted(function () {
             View::composer('admin.layout', function ($view) {
-                $badges = ['tickets' => 0, 'cancellations' => 0, 'invoices' => 0, 'services' => 0, 'failed_jobs' => 0];
+                $badges = ['tickets' => 0, 'cancellations' => 0, 'invoices' => 0, 'services' => 0, 'failed_jobs' => 0, 'products' => 0];
 
                 try {
                     $badges['tickets'] = Ticket::open()->count();
@@ -64,6 +65,11 @@ class AppServiceProvider extends ServiceProvider
                         ->count();
                     $badges['services'] = Service::query()->where('status', Service::STATUS_PENDING)->count();
                     $badges['failed_jobs'] = DB::table('failed_jobs')->count();
+                    $badges['products'] = Product::query()
+                        ->where('active', true)
+                        ->whereNotNull('stock')
+                        ->where('stock', '<=', 5)
+                        ->count();
                 } catch (\Throwable) {
                     // Database not migrated yet (fresh install) — no badges.
                 }

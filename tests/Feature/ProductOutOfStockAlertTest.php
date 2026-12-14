@@ -153,6 +153,27 @@ class ProductOutOfStockAlertTest extends TestCase
         $this->assertEquals(0, EmailLog::query()->where('event', 'product.out_of_stock')->count());
     }
 
+    public function test_sidebar_badge_counts_low_stock_active_products(): void
+    {
+        $make = function (string $slug, ?int $stock, bool $active) {
+            return Product::query()->create([
+                'slug' => $slug, 'name' => ['en' => $slug, 'ar' => $slug],
+                'server_type' => 'none', 'active' => $active, 'stock' => $stock,
+            ]);
+        };
+
+        $make('empty-plan', 0, true);
+        $make('low-plan', 5, true);
+        $make('healthy-plan', 6, true);
+        $make('hidden-empty', 0, false);
+        $make('open-plan', null, true);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('<span class="nav-badge">2</span>', false);
+    }
+
     public function test_out_of_stock_template_is_seeded(): void
     {
         $this->assertDatabaseHas('notification_templates', ['event' => 'product.out_of_stock']);
