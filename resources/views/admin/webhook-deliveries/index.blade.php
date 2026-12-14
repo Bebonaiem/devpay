@@ -10,7 +10,7 @@
 </div>
 <div class="card flat">
 <table>
-    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Endpoint') }}</th><th scope="col">{{ __('Event') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Error') }}</th><th scope="col">{{ __('Time') }}</th></tr></thead><tbody>
+    <thead><tr><th scope="col">#</th><th scope="col">{{ __('Endpoint') }}</th><th scope="col">{{ __('Event') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Error') }}</th><th scope="col">{{ __('Time') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @forelse($deliveries as $d)
         <tr>
             <td class="mono mut">#{{ $d->id }}</td>
@@ -19,9 +19,10 @@
             <td><span class="badge {{ $d->success ? 'active' : 'closed' }}">{{ $d->status_code ?? ($d->success ? 'ok' : 'failed') }}</span></td>
             <td class="mut" style="max-width:360px">{{ $d->error ?? '—' }}</td>
             <td class="mono mut">{{ $d->created_at->format('Y-m-d H:i') }}</td>
+            <td>@if(! $d->success)<form class="inline" method="POST" action="{{ route('admin.webhook-deliveries.redeliver', $d) }}" data-submit-loading>@csrf<button class="btn secondary sm" type="submit">{{ __('Redeliver') }}</button></form>@endif</td>
         </tr>
     @empty
-        <tr><td colspan="6" class="mut">{{ __('No webhook deliveries yet.') }}</td></tr>
+        <tr><td colspan="7" class="mut">{{ __('No webhook deliveries yet.') }}</td></tr>
     @endforelse
 </tbody></table>
 </div>

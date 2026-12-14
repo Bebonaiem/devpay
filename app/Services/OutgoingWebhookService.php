@@ -101,7 +101,7 @@ class OutgoingWebhookService
         if (! self::isSafeUrl((string) $endpoint->url)) {
             Log::warning('Outgoing webhook blocked (unsafe URL)', ['endpoint' => $endpoint->id]);
             $endpoint->update(['last_status' => 'blocked', 'last_delivered_at' => now()]);
-            $this->record($endpoint, $event, false, null, 'Blocked: unsafe URL');
+            $this->record($endpoint, $event, false, null, 'Blocked: unsafe URL', $payload);
 
             return true;
         }
@@ -133,7 +133,8 @@ class OutgoingWebhookService
                 $event,
                 $response->successful(),
                 $response->status(),
-                $response->successful() ? null : 'HTTP '.$response->status()
+                $response->successful() ? null : 'HTTP '.$response->status(),
+                $payload
             );
 
             return $response->successful();
@@ -141,19 +142,20 @@ class OutgoingWebhookService
             Log::warning('Outgoing webhook failed', ['endpoint' => $endpoint->id, 'error' => $e->getMessage()]);
 
             $endpoint->update(['last_status' => 'failed', 'last_delivered_at' => now()]);
-            $this->record($endpoint, $event, false, null, Str::limit($e->getMessage(), 500));
+            $this->record($endpoint, $event, false, null, Str::limit($e->getMessage(), 500), $payload);
 
             return false;
         }
     }
 
     /** Persist one delivery attempt; logging must never break delivery. */
-    protected function record(WebhookEndpoint $endpoint, string $event, bool $success, ?int $statusCode, ?string $error): void
+    protected function record(WebhookEndpoint $endpoint, string $event, bool $success, ?int $statusCode, ?string $error, ?array $payload = null): void
     {
         try {
             WebhookDelivery::query()->create([
                 'webhook_endpoint_id' => $endpoint->id,
                 'event' => $event,
+                'payload' => $payload,
                 'status_code' => $statusCode,
                 'success' => $success,
                 'error' => $error,

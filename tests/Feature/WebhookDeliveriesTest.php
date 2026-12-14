@@ -165,4 +165,81 @@ class WebhookDeliveriesTest extends TestCase
         $this->assertDatabaseMissing('webhook_deliveries', ['id' => $old->id]);
         $this->assertDatabaseHas('webhook_deliveries', ['id' => $recent->id]);
     }
+
+    public function test_recorded_payload_is_stored_on_delivery(): void
+    {
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+        $endpoint = $this->makeEndpoint();
+
+        $this->assertTrue($this->deliver($endpoint));
+
+        $row = WebhookDelivery::query()->firstOrFail();
+        $this->assertEquals(1, $row->payload['invoice_id'] ?? null);
+    }
+
+    public function test_admin_redelivers_failed_delivery(): void
+    {
+        $endpoint = $this->makeEndpoint();
+        $failed = WebhookDelivery::query()->create([
+            'webhook_endpoint_id' => $endpoint->id,
+            'event' => 'invoice.paid',
+            'payload' => ['invoice_id' => 9],
+            'status_code' => 503,
+            'success' => false,
+            'error' => 'HTTP 503',
+        ]);
+
+        Http::fake(['hooks.example.com/*' => Http::response(['ok' => true], 200)]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.webhook-deliveries.redeliver', $failed))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Delivery succeeded.');
+
+        $this->assertEquals(2, WebhookDelivery::query()->where('webhook_endpoint_id', $endpoint->id)->count());
+        $this->assertTrue(WebhookDelivery::query()->latest('id')->firstOrFail()->success);
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'hooks.example.com')
+            && ($r->data()['invoice_id'] ?? null) === 9);
+    }
+
+    public function test_redeliver_guards_success_paused_and_support(): void
+    {
+        $endpoint = $this->makeEndpoint();
+        $succeeded = WebhookDelivery::query()->create([
+            'webhook_endpoint_id' => $endpoint->id,
+            'event' => 'invoice.paid',
+            'payload' => ['invoice_id' => 2],
+            'status_code' => 200,
+            'success' => true,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.webhook-deliveries.redeliver', $succeeded))
+            ->assertSessionHasErrors('delivery');
+
+        $paused = $this->makeEndpoint(['url' => 'https://hooks.example.com/paused', 'active' => false]);
+        $failedPaused = WebhookDelivery::query()->create([
+            'webhook_endpoint_id' => $paused->id,
+            'event' => 'invoice.paid',
+            'payload' => ['invoice_id' => 3],
+            'status_code' => 503,
+            'success' => false,
+            'error' => 'HTTP 503',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.webhook-deliveries.redeliver', $failedPaused))
+            ->assertSessionHasErrors('delivery');
+
+        $support = User::query()->create([
+            'name' => 'Support', 'email' => 'support@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $support->assignRole('support');
+
+        $this->actingAs($support)
+            ->post(route('admin.webhook-deliveries.redeliver', $failedPaused))
+            ->assertForbidden();
+    }
 }
