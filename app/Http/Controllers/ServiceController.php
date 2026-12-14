@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\CancellationRequest;
+use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceTransfer;
@@ -52,6 +53,46 @@ class ServiceController extends Controller
         }
 
         return view('services.show', compact('service', 'panelUrl', 'serviceActions'));
+    }
+
+    /** Change the billing cycle from the next renewal onward (no proration). */
+    public function changeCycle(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === auth()->id(), 403);
+
+        $data = $request->validate([
+            'cycle' => ['required', 'string', 'in:'.implode(',', array_keys(config('devliopay.cycles', [])))],
+        ]);
+
+        if (! in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED], true)) {
+            return back()->withErrors(['cycle' => __('This service cannot change cycle right now.')]);
+        }
+
+        if ($data['cycle'] === $service->cycle) {
+            return back()->withErrors(['cycle' => __('You are already on this cycle.')]);
+        }
+
+        $service->loadMissing('product');
+
+        if (! $service->product?->priceFor($data['cycle'])) {
+            return back()->withErrors(['cycle' => __('This plan does not offer that cycle.')]);
+        }
+
+        $pendingRenewal = $service->invoices()
+            ->where('type', Invoice::TYPE_RENEWAL)
+            ->whereIn('status', [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE])
+            ->exists();
+
+        if ($pendingRenewal) {
+            return back()->withErrors(['cycle' => __('Pay or cancel the pending renewal invoice first.')]);
+        }
+
+        $from = $service->cycle;
+        $service->update(['cycle' => $data['cycle']]);
+
+        ActivityLog::record('service.cycle_changed', $service, ['from' => $from, 'to' => $data['cycle']]);
+
+        return back()->with('status', __('Billing cycle changed. It applies from the next renewal.'));
     }
 
     /** Rename the service (panel first when provisioned, then local properties). */

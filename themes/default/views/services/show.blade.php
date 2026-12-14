@@ -122,6 +122,26 @@
                 @endif
             </div>
 
+            @if(in_array($service->status, ['active', 'suspended'], true))
+                <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Change billing cycle') }}</h2></div>
+                    <p class="mut small">{{ __('Applies from the next renewal. Any pending renewal invoice keeps its amount.') }}</p>
+                    <form method="POST" action="{{ route('services.cycle', $service) }}" data-submit-loading>@csrf
+                        <div class="field">
+                            <label class="lbl" for="cycle-select">{{ __('Billing cycle') }}</label>
+                            <select id="cycle-select" name="cycle">
+                                @foreach(array_keys(config('devliopay.cycles', [])) as $cycleCode)
+                                    @if($service->product->priceFor($cycleCode))
+                                        <option value="{{ $cycleCode }}" @selected($service->cycle === $cycleCode)>{{ \App\Services\BillingService::cycleLabel($cycleCode) }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                        </div>
+                        <button class="btn secondary" type="submit">{{ __('Change billing cycle') }}</button>
+                    </form>
+                </div>
+            @endif
+
             @if($service->status !== 'terminated')
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Server name') }}</h2></div>

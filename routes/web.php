@@ -132,6 +132,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/services/transfer/accept/{token}', [ServiceController::class, 'acceptTransfer'])->middleware('throttle:forms')->name('services.transfer.accept.post');
     Route::get('/services/{service}', [ServiceController::class, 'show'])->name('services.show');
     Route::post('/services/{service}/renew', [ServiceController::class, 'renew'])->name('services.renew');
+    Route::post('/services/{service}/cycle', [ServiceController::class, 'changeCycle'])->middleware('throttle:forms')->name('services.cycle');
     Route::get('/services/{service}/upgrade', [ServiceController::class, 'upgradeForm'])->name('services.upgrade');
     Route::post('/services/{service}/upgrade', [ServiceController::class, 'upgrade'])->name('services.upgrade.store');
     Route::post('/services/{service}/power', [ServiceController::class, 'power'])->middleware('throttle:forms')->name('services.power');
