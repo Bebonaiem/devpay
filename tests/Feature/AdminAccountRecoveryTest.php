@@ -170,4 +170,43 @@ class AdminAccountRecoveryTest extends TestCase
 
         $this->assertEquals('verified@test.com', $this->verified->fresh()->email);
     }
+
+    public function test_admin_can_correct_user_name(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.users.name', $this->verified), [
+                'first_name' => 'Corrected',
+                'last_name' => 'Person',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Name updated.');
+
+        $fresh = $this->verified->fresh();
+        $this->assertEquals('Corrected Person', $fresh->name);
+        $this->assertEquals('Corrected', $fresh->first_name);
+        $this->assertEquals('Person', $fresh->last_name);
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'user.name_updated',
+            'subject_id' => $this->verified->id,
+        ]);
+    }
+
+    public function test_name_validation_and_support_denial(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.users.name', $this->verified), ['first_name' => ''])
+            ->assertSessionHasErrors('first_name');
+
+        $support = User::query()->create([
+            'name' => 'Support', 'email' => 'support@test.com', 'password' => 'password',
+            'email_verified_at' => now(),
+        ]);
+        $support->assignRole('support');
+
+        $this->actingAs($support)
+            ->post(route('admin.users.name', $this->verified), ['first_name' => 'Hacked'])
+            ->assertForbidden();
+
+        $this->assertEquals('Verified', $this->verified->fresh()->first_name);
+    }
 }

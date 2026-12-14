@@ -160,6 +160,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->middleware('throttle:forms')->name('users.password-reset');
     Route::post('users/{user}/email', [UserController::class, 'changeEmail'])->middleware('throttle:forms')->name('users.email');
     Route::post('users/{user}/disable-2fa', [UserController::class, 'disableTwoFactor'])->middleware('throttle:forms')->name('users.disable-2fa');
+    Route::post('users/{user}/name', [UserController::class, 'updateName'])->middleware('throttle:forms')->name('users.name');
 
     // Extensions (gateway secrets + panel keys)
     Route::get('gateways', [GatewayController::class, 'index'])->name('gateways.index');

@@ -166,6 +166,31 @@ class UserController extends Controller
         return back()->with('status', __('Two-factor authentication disabled for this user.'));
     }
 
+    /** Correct a user's display name (registration typo fix). */
+    public function updateName(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $oldName = $user->name;
+        $first = trim($data['first_name']);
+        $last = trim((string) ($data['last_name'] ?? ''));
+
+        $user->update([
+            'first_name' => $first,
+            'last_name' => $last,
+            'name' => trim($first.' '.$last),
+        ]);
+
+        ActivityLog::record('user.name_updated', $user, ['from' => $oldName, 'to' => $user->name]);
+
+        return back()->with('status', __('Name updated.'));
+    }
+
     public function setRole(Request $request, User $user)
     {
         abort_unless($request->user()->hasRole('admin'), 403);

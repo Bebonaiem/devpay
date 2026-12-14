@@ -61,6 +61,13 @@
                 <button class="btn secondary" type="submit">{{ __('Change email') }}</button>
             </div>
         </form>
+        <form class="inline" method="POST" action="{{ route('admin.users.name', $user) }}" data-submit-loading style="margin-top:12px">@csrf
+            <div style="display:flex;gap:8px">
+                <input name="first_name" type="text" required maxlength="100" value="{{ $user->first_name }}" placeholder="{{ __('First name') }}" style="margin:0" aria-label="{{ __('First name') }}">
+                <input name="last_name" type="text" maxlength="100" value="{{ $user->last_name }}" placeholder="{{ __('Last name') }}" style="margin:0" aria-label="{{ __('Last name') }}">
+                <button class="btn secondary" type="submit">{{ __('Save name') }}</button>
+            </div>
+        </form>
     </div>
 <div class="grid2">
     <div class="card flat">
