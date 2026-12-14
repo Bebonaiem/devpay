@@ -7,6 +7,7 @@ use App\Models\Service;
 use App\Services\BillingService;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
 
 class GenerateRenewals extends Command
 {
@@ -16,6 +17,11 @@ class GenerateRenewals extends Command
 
     public function handle(BillingService $billing, NotificationService $notifications): int
     {
+        $overdueReminderDays = max(1, (int) config('devliopay.overdue_reminder_days', 7));
+
+        $reminded = $this->remindOverdueInvoices($notifications, $overdueReminderDays);
+        $this->info("Reminded {$reminded} overdue invoice(s).");
+
         $newlyOverdueIds = Invoice::query()
             ->where('status', Invoice::STATUS_PENDING)
             ->where('due_date', '<', now()->toDateString())
@@ -28,7 +34,9 @@ class GenerateRenewals extends Command
         $overdue = Invoice::query()->whereIn('id', $newlyOverdueIds)->with('user')->cursor();
 
         foreach ($overdue as $invoice) {
-            $notifications->send('invoice.overdue', $invoice->user, ['invoice' => $invoice]);
+            if ($notifications->send('invoice.overdue', $invoice->user, ['invoice' => $invoice])) {
+                $this->stampOverdueReminder($invoice);
+            }
         }
 
         $reminderDays = (int) config('devliopay.renewal_reminder_days', 3);
@@ -68,5 +76,60 @@ class GenerateRenewals extends Command
         $this->info("Auto-charged {$auto['charged']} renewal(s), {$auto['failed']} failed.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Re-notify customers whose invoices are still overdue, at most once
+     * every $repeatDays days. The last reminder (and count) lives in the
+     * invoice meta; legacy overdue invoices without a stamp become due
+     * $repeatDays after their due date.
+     */
+    protected function remindOverdueInvoices(NotificationService $notifications, int $repeatDays): int
+    {
+        $reminded = 0;
+        $today = today();
+        $cutoff = $today->copy()->subDays($repeatDays);
+
+        Invoice::query()
+            ->where('status', Invoice::STATUS_OVERDUE)
+            ->with('user')
+            ->chunkById(200, function ($invoices) use ($notifications, $cutoff, &$reminded) {
+                foreach ($invoices as $invoice) {
+                    $last = $invoice->meta['overdue_reminded_at'] ?? null;
+
+                    $isDue = false;
+
+                    if (is_string($last) && $last !== '') {
+                        try {
+                            $isDue = Carbon::parse($last)->startOfDay()->lte($cutoff);
+                        } catch (\Throwable) {
+                            $isDue = false;
+                        }
+                    } elseif ($invoice->due_date) {
+                        $isDue = $invoice->due_date->lte($cutoff);
+                    }
+
+                    if (! $isDue) {
+                        continue;
+                    }
+
+                    if ($notifications->send('invoice.overdue', $invoice->user, ['invoice' => $invoice])) {
+                        $this->stampOverdueReminder($invoice);
+                        $reminded++;
+                    }
+                }
+            });
+
+        return $reminded;
+    }
+
+    /** Record an overdue reminder in the invoice meta (date + running count). */
+    protected function stampOverdueReminder(Invoice $invoice): void
+    {
+        $meta = is_array($invoice->meta) ? $invoice->meta : [];
+        $meta['overdue_reminded_at'] = today()->toDateString();
+        $meta['overdue_reminder_count'] = (int) ($meta['overdue_reminder_count'] ?? 0) + 1;
+
+        $invoice->update(['meta' => $meta]);
     }
 }

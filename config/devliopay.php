@@ -31,6 +31,9 @@ return [
     // Days before expiry to generate a renewal invoice
     'renewal_reminder_days' => 3,
 
+    // Days between repeat overdue-invoice reminders (dunning)
+    'overdue_reminder_days' => 7,
+
     // Grace days after expiry before terminating the server
     'termination_grace_days' => 7,
 
