@@ -66,7 +66,11 @@ class GenerateRenewals extends Command
                         $created++;
                     }
 
-                    $notifications->send('service.expiring', $service->user, ['service' => $service]);
+                    if ($this->shouldSendExpiringReminder($service)) {
+                        if ($notifications->send('service.expiring', $service->user, ['service' => $service])) {
+                            $this->stampExpiringReminder($service);
+                        }
+                    }
                 }
             });
 
@@ -121,6 +125,33 @@ class GenerateRenewals extends Command
             });
 
         return $reminded;
+    }
+
+    /**
+     * The expiring-soon mail goes out once per expiry date: billing:renew
+     * runs daily inside the reminder window, so without this guard the
+     * customer would get the same mail on every run. A renewal moves
+     * expires_at, which re-arms the reminder for the next cycle.
+     */
+    protected function shouldSendExpiringReminder(Service $service): bool
+    {
+        $stamp = $service->properties['notifications']['expiring_reminder_for'] ?? null;
+
+        return $stamp !== $service->expires_at?->toDateString();
+    }
+
+    /** Record the expiring-soon reminder in the service properties (namespaced, driver-safe). */
+    protected function stampExpiringReminder(Service $service): void
+    {
+        $properties = is_array($service->properties) ? $service->properties : [];
+        $notifications = is_array($properties['notifications'] ?? null) ? $properties['notifications'] : [];
+
+        $notifications['expiring_reminded_at'] = today()->toDateString();
+        $notifications['expiring_reminder_for'] = $service->expires_at?->toDateString();
+
+        $properties['notifications'] = $notifications;
+
+        $service->update(['properties' => $properties]);
     }
 
     /** Record an overdue reminder in the invoice meta (date + running count). */
