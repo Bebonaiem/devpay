@@ -79,7 +79,7 @@ class EmailTest extends TestCase
         Mail::assertQueued(
             DevliopayMail::class,
             fn ($m) => $m->tag === 'INVOICE' && $m->hasTo('client@test.com')
-                && count($m->fileAttachments) === 0
+                && count($m->attachments) === 0
         );
 
         $billing->markInvoicePaid($order->invoices()->latest()->firstOrFail(), 'manual', 'tx', []);
@@ -101,11 +101,15 @@ class EmailTest extends TestCase
         $billing->markInvoicePaid($invoice, 'manual', 'tx-pdf', []);
 
         Mail::assertQueued(DevliopayMail::class, function ($m) use ($invoice) {
-            return $m->tag === 'RECEIPT'
-                && count($m->fileAttachments) === 1
-                && $m->fileAttachments[0]['name'] === 'invoice-'.$invoice->displayNumber().'.pdf'
-                && str_starts_with($m->fileAttachments[0]['bytes'], '%PDF')
-                && $m->fileAttachments[0]['mime'] === 'application/pdf';
+            if ($m->tag !== 'RECEIPT' || count($m->attachments) !== 1) {
+                return false;
+            }
+
+            $attachment = $m->attachments[0];
+
+            return ($attachment['options']['as'] ?? null) === 'invoice-'.$invoice->displayNumber().'.pdf'
+                && ($attachment['options']['mime'] ?? null) === 'application/pdf'
+                && str_starts_with((string) file_get_contents($attachment['file']), '%PDF');
         });
     }
 
@@ -122,6 +126,25 @@ class EmailTest extends TestCase
         $bytes = app(InvoicePdfService::class)->render($invoice);
 
         $this->assertStringStartsWith('%PDF', $bytes);
+    }
+
+    public function test_pdf_attachment_survives_queue_serialization(): void
+    {
+        $mail = new DevliopayMail(subjectLine: 'x', title: 'x');
+        $mail->attachPdf('%PDF-fake-binary-content', 'invoice.pdf');
+        $path = $mail->attachments[0]['file'];
+
+        try {
+            // Queued mailables must serialize to a JSON-safe payload:
+            // binary bytes in properties break queue encoding.
+            $serialized = serialize($mail);
+            $this->assertNotFalse(json_encode($serialized));
+
+            $restored = unserialize($serialized);
+            $this->assertCount(1, $restored->attachments);
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function test_wallet_topup_and_referral_send_emails(): void

@@ -224,6 +224,7 @@ class NotificationService
             'service.terminated' => $this->t('Hello :name, service #:service_id was terminated after the grace period.', $r, $user),
             'service.transfer_requested' => $this->t('Hello :name, :from_name offered you service #:service_id. Accept before :expires.', $r, $user),
             'service.transfer_completed' => $this->t('Hello :name, service #:service_id ownership changed from :from_name to :to_name.', $r, $user),
+            'service.transfer_cancelled' => $this->t('Hello :name, the service #:service_id transfer offer from :from_name was cancelled.', $r, $user),
             'order.provisioned' => $this->t('Hello :name, your order #:order_id is provisioned and active.', $r, $user),
             'ticket.created' => $this->t('Hello :name, we received your ticket #:ticket_id and will reply soon.', $r, $user),
             'ticket.reply' => $this->t('Hello :name, support replied to your ticket #:ticket_id.', $r, $user),
@@ -370,6 +371,16 @@ class NotificationService
                 outro: $outro,
             ),
 
+            'service.transfer_cancelled' => new DevliopayMail(
+                subjectLine: $this->t('Service #:id transfer cancelled', ['id' => $context['service']->id], $user),
+                title: $this->t('Transfer cancelled', [], $user),
+                lines: [$this->t('The transfer offer for service #:id from :from was cancelled by the sender.', ['id' => $context['service']->id, 'from' => $context['from_name']], $user)],
+                tag: 'TRANSFER',
+                greeting: $hello,
+                mailLocale: $locale,
+                outro: $outro,
+            ),
+
             'ticket.created' => new DevliopayMail(
                 subjectLine: $this->t('Ticket #:id received', ['id' => $context['ticket']->id], $user),
                 title: $this->t('We got your ticket', [], $user),
@@ -510,16 +521,7 @@ class NotificationService
         if ($attachPdf && $invoice instanceof Invoice) {
             try {
                 $pdf = app(InvoicePdfService::class);
-                $name = $pdf->filename($invoice);
-                $bytes = $pdf->render($invoice);
-                $mail->fileAttachments = [[
-                    'name' => $name,
-                    'bytes' => $bytes,
-                    'mime' => 'application/pdf',
-                ]];
-                $mail->attachments = [
-                    Attachment::fromData($bytes, $name)->withMime('application/pdf'),
-                ];
+                $mail->attachPdf($pdf->render($invoice), $pdf->filename($invoice));
             } catch (\Throwable $e) {
                 // The email must still go out (without the attachment)
                 // if PDF rendering fails for any reason.

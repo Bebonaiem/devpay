@@ -191,6 +191,15 @@ class ServiceController extends Controller
 
         $transfer->update(['cancelled_at' => now()]);
 
+        $recipient = $transfer->toUser;
+
+        if ($recipient) {
+            app(NotificationService::class)->send('service.transfer_cancelled', $recipient, [
+                'service' => $service,
+                'from_name' => auth()->user()->name,
+            ]);
+        }
+
         ActivityLog::record('service.transfer_cancelled', $service, ['to_user_id' => $transfer->to_user_id]);
 
         return back()->with('status', __('Transfer cancelled.'));

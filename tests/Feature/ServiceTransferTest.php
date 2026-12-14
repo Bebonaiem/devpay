@@ -279,6 +279,15 @@ class ServiceTransferTest extends TestCase
         $this->assertNotNull($transfer->fresh()->cancelled_at);
         $this->assertDatabaseHas('activity_logs', ['action' => 'service.transfer_cancelled', 'subject_id' => $service->id]);
 
+        // The recipient is told the offer was withdrawn (subject is
+        // localized, so accept either language's wording).
+        $transferMails = Mail::queued(DevliopayMail::class)
+            ->filter(fn ($m) => $m->tag === 'TRANSFER' && $m->hasTo('recipient@test.com'));
+
+        $this->assertTrue(
+            $transferMails->contains(fn ($m) => str_contains($m->subjectLine, 'cancelled') || str_contains($m->subjectLine, 'إلغاء'))
+        );
+
         // The acceptance link no longer works.
         $this->actingAs($this->recipient)
             ->get(route('services.transfer.accept', $token))
