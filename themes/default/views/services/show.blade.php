@@ -155,6 +155,14 @@
                 </div>
             @endif
 
+            @if($pendingTransfer ?? null)
+                <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Pending transfer') }}</h2></div>
+                    <p class="mut small">{{ $pendingTransfer->toUser->email }} · {{ __('Expires') }} {{ $pendingTransfer->expires_at->format('Y-m-d') }}</p>
+                    <form method="POST" action="{{ route('services.transfer.cancel', $service) }}" data-confirm="{{ __('Cancel this transfer offer? The acceptance link will stop working.') }}" data-submit-loading>@csrf<button class="btn danger sm" type="submit">{{ __('Cancel transfer') }}</button></form>
+                </div>
+            @endif
+
             @if(in_array($service->status, ['active', 'suspended'], true))
                 <div class="card" data-reveal>
                     <div class="card-head"><h2>{{ __('Transfer this service') }}</h2></div>

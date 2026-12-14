@@ -263,4 +263,71 @@ class ServiceTransferTest extends TestCase
         $this->assertEquals($this->owner->id, $service->fresh()->user_id);
         $this->assertNull(ServiceTransfer::query()->firstOrFail()->accepted_at);
     }
+
+    public function test_owner_can_cancel_pending_transfer_and_link_stops_working(): void
+    {
+        Mail::fake();
+        $service = $this->makeService($this->owner);
+        $token = $this->offerTransfer($service);
+
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.cancel', $service))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Transfer cancelled.');
+
+        $transfer = ServiceTransfer::query()->firstOrFail();
+        $this->assertNotNull($transfer->fresh()->cancelled_at);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'service.transfer_cancelled', 'subject_id' => $service->id]);
+
+        // The acceptance link no longer works.
+        $this->actingAs($this->recipient)
+            ->get(route('services.transfer.accept', $token))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHasErrors('transfer');
+
+        $this->assertEquals($this->owner->id, $service->fresh()->user_id);
+
+        // And a fresh offer can be made immediately afterwards.
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.request', $service), ['email' => 'recipient@test.com'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status');
+    }
+
+    public function test_cancel_without_pending_or_by_non_owner_is_rejected(): void
+    {
+        $service = $this->makeService($this->owner);
+
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.cancel', $service))
+            ->assertSessionHasErrors('transfer');
+
+        $this->actingAs($this->recipient)
+            ->post(route('services.transfer.cancel', $service))
+            ->assertForbidden();
+    }
+
+    public function test_accepted_transfer_cannot_be_cancelled(): void
+    {
+        Mail::fake();
+        $service = $this->makeService($this->owner);
+        $token = $this->offerTransfer($service);
+
+        $this->actingAs($this->recipient)
+            ->post(route('services.transfer.accept.post', $token))
+            ->assertRedirect(route('services.show', $service));
+
+        // The new owner has nothing pending to cancel.
+        $this->actingAs($this->recipient)
+            ->post(route('services.transfer.cancel', $service))
+            ->assertSessionHasErrors('transfer');
+
+        // The previous owner no longer owns the service at all.
+        $this->actingAs($this->owner)
+            ->post(route('services.transfer.cancel', $service))
+            ->assertForbidden();
+
+        $this->assertEquals($this->recipient->id, $service->fresh()->user_id);
+    }
 }

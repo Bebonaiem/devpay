@@ -52,7 +52,15 @@ class ServiceController extends Controller
             $serviceActions = [];
         }
 
-        return view('services.show', compact('service', 'panelUrl', 'serviceActions'));
+        $pendingTransfer = $service->transfers()
+            ->whereNull('accepted_at')
+            ->whereNull('cancelled_at')
+            ->where('expires_at', '>', now())
+            ->with('toUser')
+            ->latest()
+            ->first();
+
+        return view('services.show', compact('service', 'panelUrl', 'serviceActions', 'pendingTransfer'));
     }
 
     /** Change the billing cycle from the next renewal onward (no proration). */
@@ -138,6 +146,7 @@ class ServiceController extends Controller
 
         $pending = $service->transfers()
             ->whereNull('accepted_at')
+            ->whereNull('cancelled_at')
             ->where('expires_at', '>', now())
             ->exists();
 
@@ -162,6 +171,29 @@ class ServiceController extends Controller
         ]);
 
         return back()->with('status', __('Transfer offer sent to :email.', ['email' => $recipient->email]));
+    }
+
+    /** Withdraw a pending transfer offer (the acceptance link stops working immediately). */
+    public function cancelTransfer(Request $request, Service $service)
+    {
+        abort_unless($service->user_id === auth()->id(), 403);
+
+        $transfer = $service->transfers()
+            ->whereNull('accepted_at')
+            ->whereNull('cancelled_at')
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->first();
+
+        if (! $transfer) {
+            return back()->withErrors(['transfer' => __('No pending transfer to cancel.')]);
+        }
+
+        $transfer->update(['cancelled_at' => now()]);
+
+        ActivityLog::record('service.transfer_cancelled', $service, ['to_user_id' => $transfer->to_user_id]);
+
+        return back()->with('status', __('Transfer cancelled.'));
     }
 
     public function showTransferAccept(string $token)

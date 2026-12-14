@@ -128,6 +128,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/services', [ServiceController::class, 'index'])->name('services.index');
     Route::post('/services/{service}/rename', [ServiceController::class, 'rename'])->middleware('throttle:forms')->name('services.rename');
     Route::post('/services/{service}/transfer', [ServiceController::class, 'requestTransfer'])->middleware('throttle:forms')->name('services.transfer.request');
+    Route::post('/services/{service}/transfer/cancel', [ServiceController::class, 'cancelTransfer'])->middleware('throttle:forms')->name('services.transfer.cancel');
     Route::get('/services/transfer/accept/{token}', [ServiceController::class, 'showTransferAccept'])->name('services.transfer.accept');
     Route::post('/services/transfer/accept/{token}', [ServiceController::class, 'acceptTransfer'])->middleware('throttle:forms')->name('services.transfer.accept.post');
     Route::get('/services/{service}', [ServiceController::class, 'show'])->name('services.show');

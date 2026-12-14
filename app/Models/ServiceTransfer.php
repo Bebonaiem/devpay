@@ -8,12 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ServiceTransfer extends Model
 {
     protected $fillable = [
-        'service_id', 'from_user_id', 'to_user_id', 'token_hash', 'expires_at', 'accepted_at',
+        'service_id', 'from_user_id', 'to_user_id', 'token_hash', 'expires_at', 'accepted_at', 'cancelled_at',
     ];
 
     protected $casts = [
         'expires_at' => 'datetime',
         'accepted_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
     protected $hidden = ['token_hash'];
@@ -35,6 +36,6 @@ class ServiceTransfer extends Model
 
     public function isUsable(): bool
     {
-        return $this->accepted_at === null && $this->expires_at->isFuture();
+        return $this->accepted_at === null && $this->cancelled_at === null && $this->expires_at->isFuture();
     }
 }
