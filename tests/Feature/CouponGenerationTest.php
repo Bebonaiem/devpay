@@ -129,4 +129,40 @@ class CouponGenerationTest extends TestCase
 
         $this->assertEquals(0, Coupon::query()->count());
     }
+
+    public function test_generated_codes_carry_extra_constraints(): void
+    {
+        $startsAt = now()->addDays(2)->toDateString();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.coupons.generate'), [
+                'count' => 2,
+                'type' => 'fixed',
+                'value' => 15,
+                'max_uses_per_user' => 1,
+                'min_total' => 50,
+                'starts_at' => $startsAt,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $coupon = Coupon::query()->firstOrFail();
+        $this->assertEquals(1, $coupon->max_uses_per_user);
+        $this->assertEquals('50.00', (string) $coupon->min_total);
+        $this->assertEquals($startsAt.' 00:00:00', $coupon->starts_at->format('Y-m-d H:i:s'));
+
+        // Not usable before its start date.
+        $this->assertFalse($coupon->isUsable());
+    }
+
+    public function test_generation_rejects_negative_min_total(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.coupons.generate'), [
+                'count' => 1, 'type' => 'fixed', 'value' => 5, 'min_total' => -1,
+            ])
+            ->assertSessionHasErrors('min_total');
+
+        $this->assertEquals(0, Coupon::query()->count());
+    }
 }

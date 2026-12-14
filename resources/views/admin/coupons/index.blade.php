@@ -31,6 +31,9 @@
             </div>
         </div>
         <label for="gen-max-uses">{{ __('Max uses') }}</label><input id="gen-max-uses" name="max_uses" type="number" min="1">
+        <label for="gen-max-uses-per-user">{{ __('Max uses per user') }}</label><input id="gen-max-uses-per-user" name="max_uses_per_user" type="number" min="1">
+        <label for="gen-min-total">{{ __('Min total') }}</label><input id="gen-min-total" name="min_total" type="number" step="0.01" min="0">
+        <label for="gen-starts-at">{{ __('Starts at') }}</label><input id="gen-starts-at" name="starts_at" type="date">
         <label for="gen-expires">{{ __('Expires at') }}</label><input id="gen-expires" name="expires_at" type="date">
         <label><input type="checkbox" name="recurring" value="1"> {{ __('Recurring discount on renewals') }}</label>
         <button class="btn" type="submit">{{ __('Generate codes') }}</button>

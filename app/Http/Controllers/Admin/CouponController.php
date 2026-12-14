@@ -32,6 +32,9 @@ class CouponController extends Controller
                 }
             }],
             'max_uses' => ['nullable', 'integer', 'min:1'],
+            'max_uses_per_user' => ['nullable', 'integer', 'min:1'],
+            'min_total' => ['nullable', 'numeric', 'min:0'],
+            'starts_at' => ['nullable', 'date'],
             'expires_at' => ['nullable', 'date', 'after:today'],
             'recurring' => ['nullable', 'boolean'],
         ]);
@@ -56,6 +59,9 @@ class CouponController extends Controller
                 'value' => $data['value'],
                 'scope' => 'all',
                 'max_uses' => $data['max_uses'] ?? null,
+                'max_uses_per_user' => $data['max_uses_per_user'] ?? null,
+                'min_total' => $data['min_total'] ?? null,
+                'starts_at' => $data['starts_at'] ?? null,
                 'expires_at' => $data['expires_at'] ?? null,
                 'recurring' => $request->boolean('recurring'),
                 'active' => true,
