@@ -9,6 +9,7 @@
     </div>
     <div class="actions">
         @role('admin|accountant')<a class="btn secondary" href="{{ route('invoices.pdf', $invoice) }}">{{ __('Download PDF') }}</a>@endrole
+        @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.resend-email', $invoice) }}" data-submit-loading>@csrf<button class="btn secondary" type="submit">{{ __('Resend email') }}</button></form>@endrole
         @if($invoice->isPayable())
             @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.mark-paid', $invoice) }}">@csrf<button class="btn ok" type="submit">{{ __('Mark paid') }}</button></form>@endrole
             @role('admin|accountant')<form class="inline" method="POST" action="{{ route('admin.invoices.cancel', $invoice) }}">@csrf<button class="btn danger" type="submit">{{ __('Cancel') }}</button></form>@endrole

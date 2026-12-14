@@ -101,6 +101,28 @@ class ServiceController extends Controller
             : back()->with('status', $summary);
     }
 
+    /** Grant extra days onto the expiry (support compensation). Admin-only route group. */
+    public function extend(Request $request, Service $service)
+    {
+        $data = $request->validate([
+            'days' => ['required', 'integer', 'min:1', 'max:3650'],
+        ]);
+
+        if ($service->status === Service::STATUS_TERMINATED) {
+            return back()->withErrors(['service' => __('Terminated services cannot be extended.')]);
+        }
+
+        $base = $service->expires_at && $service->expires_at->isFuture()
+            ? $service->expires_at
+            : now();
+
+        $service->update(['expires_at' => $base->copy()->addDays((int) $data['days'])]);
+
+        ActivityLog::record('service.extended', $service, ['days' => (int) $data['days']]);
+
+        return back()->with('status', __('Service extended by :days day(s).', ['days' => (int) $data['days']]));
+    }
+
     public function terminate(Service $service, ProvisioningService $provisioning)
     {
         abort_unless(auth()->user()->hasRole('admin'), 403);

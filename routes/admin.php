@@ -86,6 +86,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin,account
     Route::post('invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid'])->name('invoices.mark-paid');
     Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
     Route::post('invoices/{invoice}/refund', [InvoiceController::class, 'refund'])->name('invoices.refund');
+    Route::post('invoices/{invoice}/resend-email', [InvoiceController::class, 'resendEmail'])->name('invoices.resend-email');
     Route::get('invoices/{invoice}/proof', [InvoiceController::class, 'proof'])->name('invoices.proof');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
@@ -145,6 +146,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     // Destructive service lifecycle
     Route::post('services/{service}/terminate', [ServiceController::class, 'terminate'])->name('services.terminate');
     Route::post('services/{service}/retry', [ServiceController::class, 'retry'])->name('services.retry');
+    Route::post('services/{service}/extend', [ServiceController::class, 'extend'])->name('services.extend');
 
     // Notification template editing (can silence critical mail)
     Route::get('notifications/{notificationTemplate}/edit', [NotificationTemplateController::class, 'edit'])->name('notifications.edit');

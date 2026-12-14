@@ -23,6 +23,7 @@
     <form class="inline" method="POST" action="{{ route('admin.services.suspend', $service) }}">@csrf<button class="btn danger" type="submit">{{ __('Suspend') }}</button></form>
     @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.retry', $service) }}">@csrf<button class="btn secondary" type="submit">{{ __('Retry provisioning') }}</button></form>@endrole
     <form class="inline" method="POST" action="{{ route('admin.services.sync', $service) }}">@csrf<button class="btn secondary" type="submit">{{ __('Sync from panel') }}</button></form>
+    @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.extend', $service) }}" data-submit-loading>@csrf<input type="number" name="days" value="30" min="1" max="3650" required style="width:84px;margin:0" aria-label="{{ __('Days') }}"><button class="btn secondary" type="submit">{{ __('Extend service') }}</button></form>@endrole
     @role('admin')<form class="inline" method="POST" action="{{ route('admin.services.terminate', $service) }}" data-confirm="{{ __('Terminate and delete the panel server?') }}">@csrf<button class="btn danger" type="submit">{{ __('Terminate') }}</button></form>@endrole
 </div>
 <div class="card flat">

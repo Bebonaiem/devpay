@@ -8,7 +8,9 @@ use App\Models\Invoice;
 use App\Models\WalletTransaction;
 use App\Services\BillingService;
 use App\Services\GatewayManager;
+use App\Services\NotificationService;
 use App\Services\WalletService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -73,6 +75,28 @@ class InvoiceController extends Controller
             $claim['proof_path'],
             $claim['proof_name'] ?? basename($claim['proof_path'])
         );
+    }
+
+    /** Re-send the invoice email to the customer (created notice or paid receipt). */
+    public function resendEmail(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->hasAnyRole(['admin', 'accountant']), 403);
+
+        $event = match ($invoice->status) {
+            Invoice::STATUS_PAID => 'invoice.paid',
+            Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE => 'invoice.created',
+            default => null,
+        };
+
+        if ($event === null) {
+            return back()->withErrors(['invoice' => __('This invoice cannot be re-sent.')]);
+        }
+
+        app(NotificationService::class)->send($event, $invoice->user, ['invoice' => $invoice]);
+
+        ActivityLog::record('invoice.email_resent', $invoice, ['event' => $event]);
+
+        return back()->with('status', __('Invoice email resent.'));
     }
 
     public function cancel(Invoice $invoice, WalletService $wallet)
