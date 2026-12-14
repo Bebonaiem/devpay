@@ -77,6 +77,36 @@ class InvoiceController extends Controller
         );
     }
 
+    /** Push the due date out by N days (dunning flexibility for pending/overdue invoices). */
+    public function extendDueDate(Request $request, Invoice $invoice)
+    {
+        abort_unless($request->user()->hasAnyRole(['admin', 'accountant']), 403);
+
+        $data = $request->validate([
+            'days' => ['required', 'integer', 'min:1', 'max:3650'],
+        ]);
+
+        if (! $invoice->isPayable()) {
+            return back()->withErrors(['invoice' => __('Only pending or overdue invoices can be extended.')]);
+        }
+
+        $base = $invoice->due_date && $invoice->due_date->isFuture()
+            ? $invoice->due_date
+            : today();
+
+        $invoice->update([
+            'due_date' => $base->copy()->addDays((int) $data['days']),
+            'status' => Invoice::STATUS_PENDING,
+        ]);
+
+        ActivityLog::record('invoice.due_date_extended', $invoice, [
+            'days' => (int) $data['days'],
+            'due_date' => $invoice->due_date->format('Y-m-d'),
+        ]);
+
+        return back()->with('status', __('Invoice due date extended by :days day(s).', ['days' => (int) $data['days']]));
+    }
+
     /** Re-send the invoice email to the customer (created notice or paid receipt). */
     public function resendEmail(Request $request, Invoice $invoice)
     {

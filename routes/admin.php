@@ -87,6 +87,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin,account
     Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
     Route::post('invoices/{invoice}/refund', [InvoiceController::class, 'refund'])->name('invoices.refund');
     Route::post('invoices/{invoice}/resend-email', [InvoiceController::class, 'resendEmail'])->name('invoices.resend-email');
+    Route::post('invoices/{invoice}/extend-due-date', [InvoiceController::class, 'extendDueDate'])->middleware('throttle:forms')->name('invoices.extend-due-date');
     Route::get('invoices/{invoice}/proof', [InvoiceController::class, 'proof'])->name('invoices.proof');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/export/{type}', [ReportController::class, 'export'])->name('reports.export');
