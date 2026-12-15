@@ -30,7 +30,8 @@ return new class extends Migration
             $table->text('value')->nullable();
             $table->timestamps();
 
-            $table->unique(['custom_property_id', 'propertyable_type', 'propertyable_id']);
+            // Short explicit name: the auto-generated one exceeds MySQL's 64-char identifier limit.
+            $table->unique(['custom_property_id', 'propertyable_type', 'propertyable_id'], 'properties_cp_pt_pid_unique');
         });
     }
 

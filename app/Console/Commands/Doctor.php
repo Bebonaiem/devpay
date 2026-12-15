@@ -212,7 +212,7 @@ class Doctor extends Command
         $configured = (bool) Setting::get('gateway.stripe.restricted_key');
 
         if (! $configured) {
-            $configured = GatewayInstance::query()->where('slug', 'stripe')->get()
+            $configured = GatewayInstance::query()->where('extension', 'stripe')->get()
                 ->contains(fn ($instance) => ! empty($instance->settings['restricted_key'] ?? null));
         }
 
@@ -223,7 +223,7 @@ class Doctor extends Command
 
     protected function paypalCheck(): array
     {
-        $instances = GatewayInstance::query()->where('slug', 'paypal')->get();
+        $instances = GatewayInstance::query()->where('extension', 'paypal')->get();
 
         $configured = (Setting::get('gateway.paypal.client_id') && Setting::get('gateway.paypal.client_secret'))
             || $instances->contains(fn ($instance) => ! empty($instance->settings['client_id'] ?? null) && ! empty($instance->settings['client_secret'] ?? null));
@@ -232,7 +232,7 @@ class Doctor extends Command
             return $this->result('ok', 'PayPal', 'client credentials configured');
         }
 
-        $enabled = Setting::get('gateway.paypal.enabled') === '1' || $instances->contains('active', true);
+        $enabled = Setting::get('gateway.paypal.enabled') === '1' || $instances->contains('enabled', true);
 
         return $enabled
             ? $this->result('warn', 'PayPal', 'enabled but client credentials are missing')

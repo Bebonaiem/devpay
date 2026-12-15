@@ -12,7 +12,14 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignId('order_id')->nullable()->constrained()->nullOnDelete();
-            $table->foreignId('service_id')->nullable()->constrained()->nullOnDelete();
+            // services is created later (030011): MySQL/MariaDB reject FKs to
+            // not-yet-existing tables (SQLite tolerates them). The FK is added
+            // by a later migration once services exists.
+            if (Schema::hasTable('services')) {
+                $table->foreignId('service_id')->nullable()->constrained()->nullOnDelete();
+            } else {
+                $table->unsignedBigInteger('service_id')->nullable()->index();
+            }
             // order | renewal | upgrade | wallet
             $table->string('type', 16)->default('order');
             // pending | paid | overdue | cancelled | refunded

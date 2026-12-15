@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\GatewayInstance;
 use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -74,6 +75,23 @@ class DoctorCommandTest extends TestCase
             ->expectsOutputToContain('[WARN] PayPal')
             ->expectsOutputToContain('[WARN] Chat notifications')
             ->expectsOutputToContain('[WARN] Turnstile')
+            ->assertExitCode(0);
+    }
+
+    public function test_doctor_reads_instance_credentials_by_extension(): void
+    {
+        GatewayInstance::query()->create([
+            'extension' => 'stripe', 'name' => 'Stripe', 'enabled' => true,
+            'settings' => ['restricted_key' => 'rk_test_x'],
+        ]);
+        GatewayInstance::query()->create([
+            'extension' => 'paypal', 'name' => 'PayPal', 'enabled' => true,
+            'settings' => ['client_id' => 'id', 'client_secret' => 'secret'],
+        ]);
+
+        $this->artisan('billing:doctor')
+            ->expectsOutputToContain('[OK] Stripe')
+            ->expectsOutputToContain('[OK] PayPal')
             ->assertExitCode(0);
     }
 
