@@ -30,6 +30,10 @@ class Doctor extends Command
             $this->check(fn () => $this->mailCheck()),
             $this->check(fn () => $this->panelCheck()),
             $this->check(fn () => $this->stripeCheck()),
+            $this->check(fn () => $this->paypalCheck()),
+            $this->check(fn () => $this->socialLoginCheck()),
+            $this->check(fn () => $this->chatNotifyCheck()),
+            $this->check(fn () => $this->turnstileCheck()),
         ];
 
         $failures = count(array_filter($checks, fn ($c) => $c['level'] === 'fail'));
@@ -142,6 +146,10 @@ class Doctor extends Command
             return $this->result('warn', 'Queue', "{$driver} driver, {$failed} failed job(s) waiting");
         }
 
+        if ($driver === 'sync' && config('app.env') === 'production') {
+            return $this->result('warn', 'Queue', 'sync driver in production — set QUEUE_CONNECTION=database and run a queue worker');
+        }
+
         if ($driver !== 'sync') {
             $pending = DB::table('jobs')->count();
             $oldest = $pending > 0 ? DB::table('jobs')->min('created_at') : null;
@@ -179,6 +187,10 @@ class Doctor extends Command
             return $this->result('warn', 'Mail', 'SMTP selected but host is empty');
         }
 
+        if ($driver === 'log' || $driver === 'array') {
+            return $this->result('warn', 'Mail', "{$driver} driver — emails are logged, not delivered; configure SMTP in Admin Settings > Mail");
+        }
+
         return $this->result('ok', 'Mail', "{$driver} driver");
     }
 
@@ -207,5 +219,79 @@ class Doctor extends Command
         return $configured
             ? $this->result('ok', 'Stripe', 'restricted key configured')
             : $this->result('warn', 'Stripe', 'no restricted key — card payments unavailable');
+    }
+
+    protected function paypalCheck(): array
+    {
+        $instances = GatewayInstance::query()->where('slug', 'paypal')->get();
+
+        $configured = (Setting::get('gateway.paypal.client_id') && Setting::get('gateway.paypal.client_secret'))
+            || $instances->contains(fn ($instance) => ! empty($instance->settings['client_id'] ?? null) && ! empty($instance->settings['client_secret'] ?? null));
+
+        if ($configured) {
+            return $this->result('ok', 'PayPal', 'client credentials configured');
+        }
+
+        $enabled = Setting::get('gateway.paypal.enabled') === '1' || $instances->contains('active', true);
+
+        return $enabled
+            ? $this->result('warn', 'PayPal', 'enabled but client credentials are missing')
+            : $this->result('ok', 'PayPal', 'not configured (optional)');
+    }
+
+    protected function socialLoginCheck(): array
+    {
+        $complete = [];
+        $partial = false;
+
+        foreach (['google', 'discord'] as $provider) {
+            $hasId = (bool) Setting::get("social.{$provider}_client_id");
+            $hasSecret = (bool) Setting::get("social.{$provider}_client_secret");
+
+            if ($hasId && $hasSecret) {
+                $complete[] = $provider;
+            } elseif ($hasId || $hasSecret) {
+                $partial = true;
+            }
+        }
+
+        if ($partial) {
+            return $this->result('warn', 'Social login', 'Google/Discord partially configured — client id and secret are both required');
+        }
+
+        return $complete !== []
+            ? $this->result('ok', 'Social login', 'configured for: '.implode(', ', $complete))
+            : $this->result('ok', 'Social login', 'not configured (optional)');
+    }
+
+    protected function chatNotifyCheck(): array
+    {
+        $hasDiscord = (bool) Setting::get('notify.discord_webhook');
+        $hasToken = (bool) Setting::get('notify.telegram_bot_token');
+        $hasChat = (bool) Setting::get('notify.telegram_chat_id');
+
+        if ($hasToken xor $hasChat) {
+            return $this->result('warn', 'Chat notifications', 'Telegram bot token and chat id must both be set');
+        }
+
+        if ($hasDiscord || $hasToken) {
+            return $this->result('ok', 'Chat notifications', 'configured');
+        }
+
+        return $this->result('ok', 'Chat notifications', 'not configured (optional)');
+    }
+
+    protected function turnstileCheck(): array
+    {
+        $hasSiteKey = (bool) Setting::get('site.turnstile_site_key');
+        $hasSecret = (bool) Setting::get('site.turnstile_secret');
+
+        if ($hasSiteKey xor $hasSecret) {
+            return $this->result('warn', 'Turnstile', 'site key and secret must both be set');
+        }
+
+        return ($hasSiteKey && $hasSecret)
+            ? $this->result('ok', 'Turnstile', 'configured')
+            : $this->result('ok', 'Turnstile', 'not configured (optional)');
     }
 }

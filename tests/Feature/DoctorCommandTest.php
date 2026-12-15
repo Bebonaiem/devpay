@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,34 @@ class DoctorCommandTest extends TestCase
 
         $this->artisan('billing:doctor')
             ->expectsOutputToContain('[WARN] Queue')
+            ->assertExitCode(0);
+    }
+
+    public function test_doctor_reports_optional_integrations_and_warns_on_log_mail(): void
+    {
+        config(['mail.default' => 'log']);
+
+        $this->artisan('billing:doctor')
+            ->expectsOutputToContain('[WARN] Mail')
+            ->expectsOutputToContain('[OK] PayPal')
+            ->expectsOutputToContain('[OK] Social login')
+            ->expectsOutputToContain('[OK] Chat notifications')
+            ->expectsOutputToContain('[OK] Turnstile')
+            ->assertExitCode(0);
+    }
+
+    public function test_doctor_warns_on_partial_or_broken_optional_config(): void
+    {
+        Setting::set('social.google_client_id', 'only-an-id');
+        Setting::set('gateway.paypal.enabled', '1');
+        Setting::set('notify.telegram_bot_token', 'only-a-token');
+        Setting::set('site.turnstile_secret', 'only-a-secret');
+
+        $this->artisan('billing:doctor')
+            ->expectsOutputToContain('[WARN] Social login')
+            ->expectsOutputToContain('[WARN] PayPal')
+            ->expectsOutputToContain('[WARN] Chat notifications')
+            ->expectsOutputToContain('[WARN] Turnstile')
             ->assertExitCode(0);
     }
 
