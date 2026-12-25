@@ -12,6 +12,28 @@ drop-in `gateways/` + `Servers/` + `themes/` extensions, Arabic + English.
 - A Pterodactyl panel + Application API key (for provisioning)
 - Stripe account with a **restricted key** (`rk_…`)
 
+## Quick Install (Ubuntu / Debian VPS)
+
+Copy and paste this single command on a fresh Ubuntu/Debian server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bebonaiem/devpay/master/install.sh | sudo bash
+```
+
+The interactive installer sets up **everything** automatically:
+- PHP 8.3 + required extensions, Composer 2, Nginx, Supervisor (queue worker), and Cron (scheduler)
+- Choice of **Domain** (with optional free **Let's Encrypt HTTPS SSL**) or **Server IP** (HTTP + custom port)
+- Choice of **MariaDB/MySQL** (auto-created with strong random password) or **SQLite**
+- Site name, default language (`en` / `ar`), base currency (`USD` / `EUR` / `EGP`)
+- Admin email & strong password (never stored in `.env`)
+- Optional company details (invoices), SEO meta, referral %, SMTP email, Pterodactyl panel, and Stripe keys
+- Runs migrations, seeds, caches config/routes/views, and executes `php artisan billing:doctor`
+
+> To install a specific release tag (e.g. `v1.0.0`):
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/Bebonaiem/devpay/v1.0.0/install.sh | sudo DEVLIOPAY_REF=v1.0.0 bash
+> ```
+
 ## Local setup
 
 ```bash
