@@ -25,6 +25,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\ThemeController;
 use App\Http\Controllers\Admin\TicketController;
+use App\Http\Controllers\Admin\UpdateController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebhookDeliveryController;
 use App\Http\Controllers\Admin\WebhookEndpointController;
@@ -210,6 +211,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
 
     // Audit
     Route::get('logs', [ActivityLogController::class, 'index'])->name('logs.index');
+
+    // One-click GitHub updater
+    Route::get('updates', [UpdateController::class, 'index'])->name('updates.index');
+    Route::post('updates/check', [UpdateController::class, 'check'])->middleware('throttle:forms')->name('updates.check');
+    Route::post('updates/apply', [UpdateController::class, 'apply'])->middleware('throttle:forms')->name('updates.apply');
 
     // Failed jobs (admin-only; enforced in controller)
     Route::get('failed-jobs', [FailedJobController::class, 'index'])->name('failed-jobs.index');
