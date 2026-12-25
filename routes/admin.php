@@ -2,13 +2,16 @@
 
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\CancellationController;
 use App\Http\Controllers\Admin\CannedReplyController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigOptionController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\CronController;
 use App\Http\Controllers\Admin\CustomFieldController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\EmailLogController;
 use App\Http\Controllers\Admin\ExtensionController;
 use App\Http\Controllers\Admin\FailedJobController;
 use App\Http\Controllers\Admin\FaqController;
@@ -16,6 +19,7 @@ use App\Http\Controllers\Admin\GatewayController;
 use App\Http\Controllers\Admin\HealthController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\NotificationTemplateController;
+use App\Http\Controllers\Admin\OAuthClientController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReportController;
@@ -209,8 +213,21 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::delete('settings/locales/{code}', [SettingController::class, 'destroyLocale'])->name('settings.locales.destroy');
     Route::post('settings/locales/default', [SettingController::class, 'defaultLocale'])->name('settings.locales.default');
 
-    // Audit
+    // Audit & monitoring
     Route::get('logs', [ActivityLogController::class, 'index'])->name('logs.index');
+    Route::get('email-logs', [EmailLogController::class, 'index'])->name('email-logs.index');
+    Route::delete('email-logs/{emailLog}', [EmailLogController::class, 'destroy'])->name('email-logs.destroy');
+    Route::get('cron', [CronController::class, 'index'])->name('cron.index');
+    Route::post('cron/run', [CronController::class, 'run'])->middleware('throttle:forms')->name('cron.run');
+
+    // Developer credentials (admin)
+    Route::get('api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
+    Route::post('api-keys', [ApiKeyController::class, 'store'])->middleware('throttle:forms')->name('api-keys.store');
+    Route::delete('api-keys/{id}', [ApiKeyController::class, 'destroy'])->whereNumber('id')->name('api-keys.destroy');
+    Route::get('oauth-clients', [OAuthClientController::class, 'index'])->name('oauth-clients.index');
+    Route::post('oauth-clients', [OAuthClientController::class, 'store'])->middleware('throttle:forms')->name('oauth-clients.store');
+    Route::post('oauth-clients/{client}/rotate', [OAuthClientController::class, 'rotate'])->middleware('throttle:forms')->name('oauth-clients.rotate');
+    Route::delete('oauth-clients/{client}', [OAuthClientController::class, 'destroy'])->name('oauth-clients.destroy');
 
     // One-click GitHub updater
     Route::get('updates', [UpdateController::class, 'index'])->name('updates.index');
