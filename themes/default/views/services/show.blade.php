@@ -97,12 +97,13 @@
                     <h2>{{ __('Invoices') }}</h2>
                     <a class="small" href="{{ route('invoices.index') }}">{{ __('All invoices') }}</a>
                 </div>
-                @if($service->invoices->count())
+                @php($invoiceList = $serviceInvoices ?? $service->invoices->sortByDesc('id'))
+                @if($invoiceList->count())
                     <div class="tblwrap" style="border:0;box-shadow:none;background:transparent">
                         <table class="tbl">
                             <thead><tr><th>#</th><th>{{ __('Type') }}</th><th>{{ __('Total') }}</th><th>{{ __('Status') }}</th><th>{{ __('Due Date') }}</th><th></th></tr></thead>
                             <tbody>
-                            @foreach($service->invoices->sortByDesc('id') as $invoice)
+                            @foreach($invoiceList as $invoice)
                                 <tr>
                                     <td data-th="#" class="mono">{{ $invoice->displayNumber() }}</td>
                                     <td data-th="{{ __('Type') }}">{{ ucfirst($invoice->type) }}</td>

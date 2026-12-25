@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\CancellationRequest;
 use App\Models\Invoice;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ServerInstance;
 use App\Models\Service;
@@ -36,6 +37,23 @@ class ServiceController extends Controller
         abort_unless($service->user_id === auth()->id(), 403);
         $service->load('product', 'invoices', 'serviceConfigs');
 
+        $serviceInvoices = $service->invoices;
+
+        if ($service->order_item_id) {
+            $orderId = OrderItem::query()->whereKey($service->order_item_id)->value('order_id');
+
+            if ($orderId) {
+                $orderInvoices = Invoice::query()
+                    ->where('user_id', $service->user_id)
+                    ->where('order_id', $orderId)
+                    ->get();
+
+                $serviceInvoices = $serviceInvoices->merge($orderInvoices)->unique('id');
+            }
+        }
+
+        $serviceInvoices = $serviceInvoices->sortByDesc('id')->values();
+
         $panelUrl = null;
         $serviceActions = [];
 
@@ -61,7 +79,7 @@ class ServiceController extends Controller
             ->latest()
             ->first();
 
-        return view('services.show', compact('service', 'panelUrl', 'serviceActions', 'pendingTransfer'));
+        return view('services.show', compact('service', 'serviceInvoices', 'panelUrl', 'serviceActions', 'pendingTransfer'));
     }
 
     /** Flip per-service saved-card auto-renewal on or off. */

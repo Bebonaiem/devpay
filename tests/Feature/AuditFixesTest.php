@@ -405,6 +405,60 @@ class AuditFixesTest extends TestCase
         );
     }
 
+    public function test_service_show_includes_initial_order_invoice_and_has_single_main_landmark(): void
+    {
+        $product = Product::query()->create([
+            'slug' => 'inv-link-plan',
+            'name' => ['en' => 'Link Plan'],
+            'server_type' => 'none',
+            'active' => true,
+        ]);
+
+        $order = $this->user->orders()->create([
+            'status' => 'paid',
+            'subtotal' => 10,
+            'total' => 10,
+            'currency' => 'USD',
+        ]);
+
+        $item = $order->items()->create([
+            'product_id' => $product->id,
+            'cycle' => 'monthly',
+            'price' => 10,
+            'setup_fee' => 0,
+        ]);
+
+        $orderInvoice = Invoice::query()->create([
+            'user_id' => $this->user->id,
+            'order_id' => $order->id,
+            'type' => Invoice::TYPE_ORDER,
+            'status' => Invoice::STATUS_PAID,
+            'number' => 'INV-2026-7777',
+            'subtotal' => 10,
+            'total' => 10,
+            'currency' => 'USD',
+            'paid_at' => now(),
+        ]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->user->id,
+            'product_id' => $product->id,
+            'order_item_id' => $item->id,
+            'cycle' => 'monthly',
+            'currency' => 'USD',
+            'status' => Service::STATUS_ACTIVE,
+            'server_type' => 'none',
+            'expires_at' => now()->addMonth(),
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->get(route('services.show', $service))
+            ->assertOk()
+            ->assertSee($orderInvoice->displayNumber());
+
+        $this->assertSame(1, substr_count(strtolower($response->getContent()), '<main'));
+    }
+
     protected function assertNoNestedForms(string $html): void
     {
         $depth = 0;

@@ -38,8 +38,8 @@
         </nav>
     </aside>
 
-    <main class="accmain">
+    <div class="accmain">
         @yield('acc')
-    </main>
+    </div>
 </div>
 @endsection

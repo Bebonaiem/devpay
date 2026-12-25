@@ -792,7 +792,7 @@ a.card:hover, .card.lift:hover {
 .notice code.addr { word-break: break-all; }
 
 .toasts {
-  position: fixed; top: 78px; inset-inline-end: 18px; z-index: 220;
+  position: fixed; bottom: 20px; inset-inline-end: 18px; z-index: 220;
   display: flex; flex-direction: column; gap: 10px; width: min(92vw, 420px);
   pointer-events: none;
 }
@@ -952,7 +952,7 @@ textarea.in { min-height: 128px; }.field.has-error input.in, .field.has-error se
   background: radial-gradient(60px 40px at 50% 0%, rgba(255, 178, 36, 0.18), transparent), var(--panel3);
   border: 1px solid var(--line); overflow: hidden;
 }
-.li-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.li-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 2px; }
 .li-main { flex: 1; min-width: 0; }
 .li-title { font-weight: 700; }
 .li-sub { font-size: 0.78rem; color: var(--dim); }
