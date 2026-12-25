@@ -1,0 +1,85 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to package and attach assets to (e.g. v1.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, zip, gd, bcmath, curl, xml, pdo, pdo_mysql, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Install production Composer dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-scripts
+
+      - name: Package release archive and checksum
+        run: |
+          mkdir -p dist
+          tar -czf dist/devliopay.tar.gz \
+            --exclude='./.git' \
+            --exclude='./.github' \
+            --exclude='./dist' \
+            --exclude='./tests' \
+            --exclude='./phpunit.xml' \
+            --exclude='./node_modules' \
+            --exclude='./.env' \
+            --exclude='./.env.backup' \
+            --exclude='./.env.production' \
+            --exclude='./.env.local' \
+            --exclude='./database/*.sqlite*' \
+            --exclude='./storage/logs/*' \
+            --exclude='./storage/framework/cache/*' \
+            --exclude='./storage/framework/sessions/*' \
+            --exclude='./storage/framework/views/*' \
+            --exclude='./bootstrap/cache/*.php' \
+            .
+          test -f .env.example
+          tar -tzf dist/devliopay.tar.gz | grep -q '^\./\.env\.example$'
+          (cd dist && sha256sum devliopay.tar.gz > checksum.txt)
+          ls -lh dist/
+          cat dist/checksum.txt
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/devliopay.tar.gz dist/checksum.txt --clobber
+          else
+            gh release create "$TAG" dist/devliopay.tar.gz dist/checksum.txt \
+              --title "$TAG" \
+              --generate-notes
+          fi
