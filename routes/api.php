@@ -8,15 +8,24 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/user', function (Request $request) {
     $actor = $request->user();
+    $user = $actor instanceof OAuthClient ? $actor->user : $actor;
+
+    $payload = [
+        'id' => $user->id,
+        'name' => $user->name,
+        'first_name' => $user->first_name,
+        'last_name' => $user->last_name,
+        'email' => $user->email,
+        'email_verified_at' => $user->email_verified_at,
+        'locale' => $user->locale,
+    ];
 
     if ($actor instanceof OAuthClient) {
-        return array_merge($actor->user->toArray(), [
-            'oauth_client_id' => $actor->client_id,
-            'oauth_client_name' => $actor->name,
-        ]);
+        $payload['oauth_client_id'] = $actor->client_id;
+        $payload['oauth_client_name'] = $actor->name;
     }
 
-    return $actor;
+    return $payload;
 })->middleware(['auth:sanctum', 'throttle:api']);
 
 Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api'])->group(function () {

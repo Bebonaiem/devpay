@@ -10,7 +10,7 @@
     <div class="actions">
         <form class="inline" method="POST" action="{{ route('admin.gateways.test', $slug) }}">@csrf<button class="btn secondary" type="submit">{{ __('Test connection') }}</button></form>
         @if($extra)
-            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" data-confirm="{{ __('Create a fresh webhook endpoint in Stripe and store its secret automatically?') }}">@csrf<button class="btn" type="submit">{{ __('Auto-create webhook + secret') }}</button></form>
+            <form class="inline" method="POST" action="{{ route('admin.gateways.webhook-auto', $slug) }}" data-confirm="{{ __('Create a fresh webhook endpoint in :gateway and store its secret automatically?', ['gateway' => $meta['name']]) }}">@csrf<button class="btn" type="submit">{{ __('Auto-create webhook + secret') }}</button></form>
         @endif
     </div>
 </div>
@@ -26,7 +26,7 @@
         </div>
     @endif
     <dl class="def">
-        <div><dt>{{ __('Webhook URL') }}</dt><dd class="mono" style="font-size:.78rem;word-break:break-all">{{ $extra['webhook_url'] }}</dd></div>
+        <div><dt>{{ __('Webhook URL') }}</dt><dd class="mono" style="font-size:.78rem;overflow-wrap:anywhere">{{ $extra['webhook_url'] }}</dd></div>
         <div><dt>{{ __('Endpoint') }}</dt><dd class="mono">{{ $extra['status']['endpoint_id'] ?? '—' }}</dd></div>
         <div><dt>{{ __('Secret') }}</dt><dd><span class="badge {{ $extra['status']['secret_set'] ? 'active' : 'closed' }}">{{ $extra['status']['secret_set'] ? __('stored') : __('missing') }}</span></dd></div>
         <div><dt>{{ __('Events') }}</dt><dd class="mono" style="font-size:.78rem">{{ implode(', ', $extra['events']) }}</dd></div>
@@ -54,6 +54,12 @@
             <label for="gw-{{ $field['name'] }}">{{ $field['label'] }}@if(!empty($field['help'])) <small class="mut">({{ $field['help'] }})</small>@endif</label>
             @if(($field['type'] ?? '') === 'textarea')
                 <textarea id="gw-{{ $field['name'] }}" name="{{ $field['name'] }}" rows="4">{{ old($field['name'], $values[$field['name']] ?? '') }}</textarea>
+            @elseif(($field['type'] ?? '') === 'select')
+                <select id="gw-{{ $field['name'] }}" name="{{ $field['name'] }}">
+                    @foreach(($field['options'] ?? []) as $optValue => $optLabel)
+                        <option value="{{ $optValue }}" @selected((string) old($field['name'], $values[$field['name']] ?? ($field['default'] ?? '')) === (string) $optValue)>{{ $optLabel }}</option>
+                    @endforeach
+                </select>
             @else
                 <input id="gw-{{ $field['name'] }}" type="{{ $field['type'] === 'password' ? 'password' : 'text' }}" name="{{ $field['name'] }}"
                     value="{{ ($field['type'] ?? '') === 'password' ? '' : old($field['name'], $values[$field['name']] ?? '') }}"

@@ -18,7 +18,7 @@
             <td class="mut">{{ \Illuminate\Support\Str::limit($t->text(), 80) }}</td>
             <td><span class="stars">@for($i = 0; $i < max(0, min(5, $t->rating)); $i++)@include('admin.partials.icon', ['name' => 'star'])@endfor</span></td>
             <td><span class="badge {{ $t->active ? 'active' : 'closed' }}">{{ $t->active ? __('on') : __('off') }}</span></td>
-            <td><a href="{{ route('admin.testimonials.edit', $t) }}">{{ __('Edit') }}</a></td>
+            <td>@role('admin|support')<a href="{{ route('admin.testimonials.edit', $t) }}">{{ __('Edit') }}</a>@else<span class="mut">—</span>@endrole</td>
         </tr>
     @endforeach
 </tbody></table>

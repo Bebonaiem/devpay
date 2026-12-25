@@ -43,6 +43,7 @@ class ServiceController extends Controller
     {
         abort_unless($request->user()->tokenCan('services:reinstall'), 403);
         abort_unless($service->user_id === $this->actingUser($request)->id && $service->ptero_server_id, 403);
+        abort_unless($service->isActive(), 422, 'Service is not active.');
 
         try {
             $client = $this->pteroClientFor($service);

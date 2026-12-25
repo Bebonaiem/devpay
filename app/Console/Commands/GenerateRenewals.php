@@ -8,6 +8,7 @@ use App\Services\BillingService;
 use App\Services\NotificationService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class GenerateRenewals extends Command
 {
@@ -59,17 +60,24 @@ class GenerateRenewals extends Command
             ->whereKey($expiringIds)
             ->chunkById(200, function ($services) use ($billing, $notifications, $alreadyInvoiced, &$created) {
                 foreach ($services as $service) {
-                    if (! isset($alreadyInvoiced[$service->id])) {
-                        // createRenewalInvoice emails the customer via
-                        // BillingService::createInvoice (invoice.created).
-                        $billing->createRenewalInvoice($service);
-                        $created++;
-                    }
-
-                    if ($this->shouldSendExpiringReminder($service)) {
-                        if ($notifications->send('service.expiring', $service->user, ['service' => $service])) {
-                            $this->stampExpiringReminder($service);
+                    try {
+                        if (! isset($alreadyInvoiced[$service->id])) {
+                            // createRenewalInvoice emails the customer via
+                            // BillingService::createInvoice (invoice.created).
+                            $billing->createRenewalInvoice($service);
+                            $created++;
                         }
+
+                        if ($this->shouldSendExpiringReminder($service)) {
+                            if ($notifications->send('service.expiring', $service->user, ['service' => $service])) {
+                                $this->stampExpiringReminder($service);
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        Log::error('Failed to process renewal for service', [
+                            'service_id' => $service->id,
+                            'error' => $e->getMessage(),
+                        ]);
                     }
                 }
             });

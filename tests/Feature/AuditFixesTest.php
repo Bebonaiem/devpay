@@ -18,8 +18,12 @@ use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WebhookEndpoint;
+use App\Services\BillingService;
 use App\Services\NotificationService;
 use App\Services\OutgoingWebhookService;
+use App\Services\SocialLoginService;
+use App\Services\WalletService;
+use Gateways\PayPal\Gateway as PayPalGateway;
 use Gateways\Stripe\Gateway as StripeGateway;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -457,6 +461,251 @@ class AuditFixesTest extends TestCase
             ->assertSee($orderInvoice->displayNumber());
 
         $this->assertSame(1, substr_count(strtolower($response->getContent()), '<main'));
+    }
+
+    public function test_verification_and_social_login_enforce_two_factor_and_refuse_provider_relink(): void
+    {
+        $twoFaUser = User::factory()->create([
+            'email' => 'tfa@example.com',
+            'email_verified_at' => null,
+            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+            'two_factor_confirmed_at' => now(),
+            'provider' => 'google',
+            'provider_id' => 'g-123',
+        ]);
+        $twoFaUser->assignRole('client');
+        $code = $twoFaUser->issueVerificationCode();
+
+        $this->post(route('verification.verify'), [
+            'email' => $twoFaUser->email,
+            'code' => $code,
+        ])->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+        $this->assertSame($twoFaUser->id, session('2fa:user_id'));
+
+        $result = app(SocialLoginService::class)->resolveUser('discord', [
+            'id' => 'd-999',
+            'email' => 'tfa@example.com',
+            'name' => 'Attacker',
+            'avatar' => null,
+            'email_verified' => true,
+        ]);
+
+        $this->assertSame('conflict', $result['status']);
+        $this->assertNull($result['user']);
+        $this->assertSame('google', $twoFaUser->fresh()->provider);
+    }
+
+    public function test_stripe_unpaid_checkout_webhook_and_paypal_incomplete_capture_are_ignored(): void
+    {
+        $invoice = Invoice::query()->create([
+            'user_id' => $this->user->id,
+            'type' => Invoice::TYPE_WALLET,
+            'status' => Invoice::STATUS_PENDING,
+            'number' => 'INV-2026-8801',
+            'subtotal' => 25,
+            'total' => 25,
+            'currency' => 'USD',
+        ]);
+
+        $stripe = new StripeGateway;
+        $event = (object) [
+            'type' => 'checkout.session.completed',
+            'data' => (object) [
+                'object' => (object) [
+                    'id' => 'cs_test_unpaid',
+                    'payment_status' => 'unpaid',
+                    'amount_total' => 2500,
+                    'currency' => 'usd',
+                    'metadata' => (object) ['invoice_id' => (string) $invoice->id],
+                ],
+            ],
+        ];
+
+        $stripe->handleEvent($event);
+        $this->assertSame(Invoice::STATUS_PENDING, $invoice->fresh()->status);
+
+        Setting::set('gateway.paypal.client_id', 'pp_id');
+        Setting::set('gateway.paypal.client_secret', 'pp_secret');
+        Setting::set('gateway.paypal.mode', 'sandbox');
+        Setting::flushCache();
+
+        Http::fake([
+            '*/v1/oauth2/token' => Http::response(['access_token' => 'tok_123', 'expires_in' => 3600], 200),
+            '*/v2/checkout/orders/ORD-1/capture' => Http::response([
+                'id' => 'ORD-1',
+                'purchase_units' => [[
+                    'reference_id' => (string) $invoice->id,
+                    'payments' => ['captures' => [[
+                        'id' => 'CAP-1',
+                        'status' => 'PENDING',
+                        'custom_id' => (string) $invoice->id,
+                        'amount' => ['value' => '25.00', 'currency_code' => 'USD'],
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        (new PayPalGateway)->captureOrder('ORD-1');
+        $this->assertSame(Invoice::STATUS_PENDING, $invoice->fresh()->status);
+    }
+
+    public function test_renewal_does_not_increment_coupon_used_and_refund_restores_wallet_paid(): void
+    {
+        $coupon = Coupon::query()->create([
+            'code' => 'RENEW10',
+            'type' => 'percent',
+            'value' => 10,
+            'scope' => 'all',
+            'max_uses' => 5,
+            'used' => 1,
+            'recurring' => true,
+            'active' => true,
+        ]);
+
+        $product = Product::query()->create([
+            'slug' => 'ren-plan',
+            'name' => ['en' => 'Renewal Plan'],
+            'server_type' => 'none',
+            'active' => true,
+        ]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->user->id,
+            'product_id' => $product->id,
+            'coupon_id' => $coupon->id,
+            'cycle' => 'monthly',
+            'currency' => 'USD',
+            'status' => Service::STATUS_ACTIVE,
+            'server_type' => 'none',
+            'expires_at' => now()->addMonth(),
+        ]);
+
+        $renewal = Invoice::query()->create([
+            'user_id' => $this->user->id,
+            'service_id' => $service->id,
+            'coupon_id' => $coupon->id,
+            'type' => Invoice::TYPE_RENEWAL,
+            'status' => Invoice::STATUS_PENDING,
+            'number' => 'INV-2026-8802',
+            'subtotal' => 20,
+            'discount' => 2,
+            'total' => 12,
+            'currency' => 'USD',
+            'meta' => ['wallet_paid' => 6.0],
+        ]);
+
+        app(BillingService::class)->markInvoicePaid($renewal, 'stripe', 'pi_test_8802', []);
+        $this->assertSame(1, (int) $coupon->fresh()->used);
+
+        app(BillingService::class)->applyRefund($renewal->fresh());
+        $this->assertSame(Invoice::STATUS_REFUNDED, $renewal->fresh()->status);
+        $this->assertSame(1, (int) $coupon->fresh()->used);
+        $this->assertEquals(6.0, app(WalletService::class)->balance($this->user->fresh(), 'USD'));
+    }
+
+    public function test_terminate_expired_skips_service_with_future_expiry(): void
+    {
+        $product = Product::query()->create([
+            'slug' => 'term-guard',
+            'name' => ['en' => 'Term Guard'],
+            'server_type' => 'none',
+            'active' => true,
+        ]);
+
+        $service = Service::query()->create([
+            'user_id' => $this->user->id,
+            'product_id' => $product->id,
+            'cycle' => 'monthly',
+            'currency' => 'USD',
+            'status' => Service::STATUS_SUSPENDED,
+            'server_type' => 'none',
+            'suspended_at' => now()->subDays(30),
+            'expires_at' => now()->addDays(10),
+        ]);
+
+        $this->artisan('billing:terminate-expired')->assertSuccessful();
+        $this->assertSame(Service::STATUS_SUSPENDED, $service->fresh()->status);
+    }
+
+    public function test_admin_invoice_search_is_grouped_and_supports_refunded_filter(): void
+    {
+        $inv1 = Invoice::query()->create([
+            'user_id' => $this->user->id,
+            'type' => Invoice::TYPE_WALLET,
+            'status' => Invoice::STATUS_REFUNDED,
+            'number' => 'INV-2026-9901',
+            'subtotal' => 15,
+            'total' => 15,
+            'currency' => 'USD',
+            'gateway' => 'stripe',
+        ]);
+
+        Invoice::query()->create([
+            'user_id' => $this->other->id,
+            'type' => Invoice::TYPE_WALLET,
+            'status' => Invoice::STATUS_PAID,
+            'number' => 'INV-2026-9901-OTHER',
+            'subtotal' => 15,
+            'total' => 15,
+            'currency' => 'USD',
+            'gateway' => 'paypal',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.invoices.index', ['q' => 'INV-2026-9901', 'gateway' => 'stripe', 'status' => 'refunded']))
+            ->assertOk()
+            ->assertSee($inv1->number)
+            ->assertDontSee('INV-2026-9901-OTHER');
+    }
+
+    public function test_admin_product_unchecks_flags_and_rejects_negative_price(): void
+    {
+        $product = Product::query()->create([
+            'slug' => 'flag-plan',
+            'name' => ['ar' => 'خطة', 'en' => 'Flag Plan'],
+            'server_type' => 'none',
+            'active' => true,
+            'featured' => true,
+        ]);
+
+        $this->actingAs($this->admin)->put(route('admin.products.update', $product), [
+            'trans' => ['ar' => ['name' => 'خطة']],
+            'server_type' => 'none',
+            'prices' => ['monthly' => -5],
+        ])->assertSessionHasErrors('prices.monthly');
+
+        $this->actingAs($this->admin)->put(route('admin.products.update', $product), [
+            'trans' => ['ar' => ['name' => 'خطة']],
+            'server_type' => 'none',
+            'prices' => ['monthly' => 10],
+        ])->assertRedirect();
+
+        $product->refresh();
+        $this->assertFalse((bool) $product->active);
+        $this->assertFalse((bool) $product->featured);
+    }
+
+    public function test_admin_settings_links_social_login_inputs_to_settings_form(): void
+    {
+        $html = $this->actingAs($this->admin)
+            ->get(route('admin.settings.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/id="set-google-client-id"[^>]*form="settings-form"/', $html);
+        $this->assertMatchesRegularExpression('/id="set-discord-client-secret"[^>]*form="settings-form"/', $html);
+    }
+
+    public function test_api_user_does_not_expose_internal_billing_fields(): void
+    {
+        $token = $this->user->createToken('bot', ['services:read'])->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonMissing(['ptero_user_id' => $this->user->ptero_user_id])
+            ->assertJsonStructure(['id', 'name', 'email']);
     }
 
     protected function assertNoNestedForms(string $html): void

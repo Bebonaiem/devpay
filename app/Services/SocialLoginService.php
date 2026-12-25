@@ -169,6 +169,10 @@ class SocialLoginService
                 return ['status' => 'conflict', 'user' => null, 'created' => false];
             }
 
+            if ($byEmail->provider !== null && $byEmail->provider !== $provider) {
+                return ['status' => 'conflict', 'user' => null, 'created' => false];
+            }
+
             $byEmail->forceFill([
                 'provider' => $provider,
                 'provider_id' => $profile['id'],

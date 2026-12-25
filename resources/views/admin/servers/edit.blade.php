@@ -20,6 +20,12 @@
             <label for="srv-{{ $field['name'] }}">{{ $field['label'] }}@if(!empty($field['help'])) <small class="mut">({{ $field['help'] }})</small>@endif</label>
             @if(($field['type'] ?? '') === 'textarea')
                 <textarea id="srv-{{ $field['name'] }}" name="{{ $field['name'] }}" rows="4">{{ old($field['name'], $values[$field['name']] ?? '') }}</textarea>
+            @elseif(($field['type'] ?? '') === 'select')
+                <select id="srv-{{ $field['name'] }}" name="{{ $field['name'] }}">
+                    @foreach(($field['options'] ?? []) as $optValue => $optLabel)
+                        <option value="{{ $optValue }}" @selected((string) old($field['name'], $values[$field['name']] ?? ($field['default'] ?? '')) === (string) $optValue)>{{ $optLabel }}</option>
+                    @endforeach
+                </select>
             @else
                 <input id="srv-{{ $field['name'] }}" type="{{ $field['type'] === 'password' ? 'password' : 'text' }}" name="{{ $field['name'] }}"
                     value="{{ ($field['type'] ?? '') === 'password' ? '' : old($field['name'], $values[$field['name']] ?? '') }}"

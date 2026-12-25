@@ -369,9 +369,16 @@ class ServiceController extends Controller
         $newProduct = Product::with('prices')->where('active', true)->findOrFail($data['product_id']);
 
         abort_unless($newProduct->server_type === $service->server_type, 422, 'New plan must be the same server type.');
+        abort_unless((int) ($newProduct->server_instance_id ?? 0) === (int) ($service->server_instance_id ?? 0), 422, 'New plan must be on the same server panel.');
         abort_unless($newProduct->priceFor($service->cycle), 422, 'New plan does not offer your billing cycle.');
 
         $invoice = $billing->createUpgradeInvoice($service, $newProduct);
+
+        if ((float) $invoice->total <= 0) {
+            $billing->markInvoicePaid($invoice, 'wallet', 'free-'.Str::random(10), ['settled' => 'zero_upgrade']);
+
+            return redirect()->route('services.show', $service)->with('status', __('Upgraded.'));
+        }
 
         // Wallet payment fulfills (and upgrades) immediately.
         if ($request->boolean('use_wallet') && $billing->payWithWallet($request->user(), $invoice)) {
@@ -440,6 +447,7 @@ class ServiceController extends Controller
     public function reinstall(Service $service)
     {
         abort_unless($service->user_id === auth()->id() && $service->ptero_server_id, 403);
+        abort_unless($service->isActive(), 422, __('Service is not active.'));
 
         try {
             if ($service->server_instance_id) {

@@ -35,15 +35,14 @@ class SuspendExpiredServices extends Command
             ->whereIn('service_id', $expired->pluck('id'))
             ->where('type', Invoice::TYPE_RENEWAL)
             ->where('status', Invoice::STATUS_PAID)
-            ->where('created_at', '>', $minDate)
-            ->get(['service_id', 'created_at'])
+            ->get(['service_id', 'created_at', 'meta'])
             ->groupBy('service_id');
 
         $toSuspend = $expired->reject(function ($s) use ($paidRenewals) {
             $cutoff = $s->expires_at->copy()->subDay();
 
             foreach ($paidRenewals->get($s->id, []) as $inv) {
-                if ($inv->created_at->gt($cutoff)) {
+                if (empty($inv->meta['renewal_applied_at']) || $inv->created_at->gt($cutoff)) {
                     return true;
                 }
             }

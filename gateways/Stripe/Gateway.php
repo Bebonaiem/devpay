@@ -14,6 +14,7 @@ use App\Services\GatewayManager;
 use App\Services\NotificationService;
 use App\Traits\InstanceConfigurable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Stripe\Exception\InvalidRequestException;
 use Stripe\StripeClient;
 use Stripe\StripeObject;
@@ -400,6 +401,10 @@ class Gateway implements PaymentGateway
             return;
         }
 
+        if (($session->payment_status ?? null) !== 'paid') {
+            return;
+        }
+
         if (! isset($meta['invoice_id'])) {
             return;
         }
@@ -540,7 +545,11 @@ class Gateway implements PaymentGateway
             return;
         }
 
-        $invoice = Invoice::query()->where('gateway_ref', $intentId)->orWhere('gateway_ref', $charge->id ?? '')->first();
+        $invoice = Payment::query()
+            ->where('gateway', 'stripe')
+            ->where('txn_id', $intentId)
+            ->first()?->invoice
+            ?? Invoice::query()->where('gateway_ref', $intentId)->orWhere('gateway_ref', $charge->id ?? '')->first();
 
         if ($invoice && $invoice->status === Invoice::STATUS_PAID) {
             app(BillingService::class)->applyRefund($invoice);
@@ -624,17 +633,27 @@ class Gateway implements PaymentGateway
                 ],
                 ['idempotency_key' => 'invoice-'.$invoice->id.'-'.$units.$currency]
             );
-
-            if ($intent->status === 'succeeded') {
-                app(BillingService::class)->markInvoicePaid($invoice, 'stripe', $intent->id, $intent->toArray());
-
-                return true;
-            }
-
-            $this->recordChargeFailure($invoice, $user, (string) $intent->id, 'Payment intent status: '.$intent->status);
         } catch (\Throwable $e) {
             $this->recordChargeFailure($invoice, $user, null, $e->getMessage(), $e);
+
+            return false;
         }
+
+        if ($intent->status === 'succeeded') {
+            try {
+                app(BillingService::class)->markInvoicePaid($invoice, 'stripe', $intent->id, $intent->toArray());
+            } catch (\Throwable $e) {
+                Log::error('Stripe charge succeeded but markInvoicePaid failed', [
+                    'invoice_id' => $invoice->id,
+                    'payment_intent' => $intent->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return true;
+        }
+
+        $this->recordChargeFailure($invoice, $user, (string) $intent->id, 'Payment intent status: '.$intent->status);
 
         return false;
     }

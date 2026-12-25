@@ -186,10 +186,6 @@ class ConfigOptionController extends Controller
                 ];
             }
 
-            if ($values === [] && $option && $request->missing('choices')) {
-                return $option->values;
-            }
-
             return $values;
         }
 

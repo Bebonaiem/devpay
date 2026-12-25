@@ -11,7 +11,8 @@
 <div data-trans data-default="{{ $default }}">
     <div class="trans-cards">
         @foreach($locales as $code => $meta)
-            <div class="card trans-card" data-locale="{{ $code }}" @if($code !== $default) hidden @endif>
+            @php($hasSaved = collect($fields)->contains(fn ($f) => trim((string) old("{$name}.{$code}.{$f['key']}", $values[$code][$f['key']] ?? '')) !== ''))
+            <div class="card trans-card" data-locale="{{ $code }}" @if($code !== $default && ! $hasSaved) hidden @endif>
                 <h2 style="display:flex;align-items:center;gap:8px">
                     {{ $meta['name'] }} <small class="mut mono">{{ $code }}</small>
                     @if($code === $default)<span class="badge">{{ __('default') }}</span>@endif
@@ -38,12 +39,10 @@
                 <label for="trans-add-{{ $name }}">{{ __('Add another language') }}</label>
                 <select id="trans-add-{{ $name }}" class="trans-add-select" style="margin:0">
                     @foreach($locales as $code => $meta)
-                        @if($code !== $default)
+                        @php($hasSavedOpt = collect($fields)->contains(fn ($f) => trim((string) old("{$name}.{$code}.{$f['key']}", $values[$code][$f['key']] ?? '')) !== ''))
+                        @if($code !== $default && ! $hasSavedOpt)
                             <option value="{{ $code }}" data-kind="shown">{{ $meta['name'] }} ({{ $code }})</option>
                         @endif
-                    @endforeach
-                    @foreach($extras as $code => $meta)
-                        <option value="{{ $code }}" data-kind="new">{{ $meta['name'] }} ({{ $code }})</option>
                     @endforeach
                 </select>
             </div>
@@ -89,7 +88,7 @@
                     var hasValues = Array.from(card.querySelectorAll('input, textarea'))
                         .some(function (el) { return el.value.trim() !== ''; });
                     if (hasValues && window.cfConfirm) {
-                        window.cfConfirm('{{ __('Remove this language and its content?') }}', function () { doRemove(card); }, {danger: true});
+                        window.cfConfirm(@js(__('Remove this language and its content?')), function () { doRemove(card); }, {danger: true});
                         return;
                     }
                     doRemove(card);

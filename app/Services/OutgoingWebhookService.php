@@ -15,29 +15,36 @@ use Illuminate\Support\Str;
  */
 class OutgoingWebhookService
 {
-    public static function isSafeUrl(string $url): bool
+    /**
+     * Resolve and validate a URL, returning safe public IPs for DNS pinning.
+     *
+     * @return array<int, string>|null null when unsafe
+     */
+    public static function resolveSafeIps(string $url): ?array
     {
         $parts = parse_url(trim($url));
 
         if (! is_array($parts)) {
-            return false;
+            return null;
         }
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         $host = strtolower((string) ($parts['host'] ?? ''));
 
         if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return false;
+            return null;
         }
 
         $host = trim($host, '[]');
 
         if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
-            return false;
+            return null;
         }
 
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false
+                ? [$host]
+                : null;
         }
 
         $ips = @gethostbynamel($host) ?: [];
@@ -50,16 +57,21 @@ class OutgoingWebhookService
         }
 
         if ($ips === []) {
-            return app()->runningUnitTests();
+            return app()->runningUnitTests() ? [] : null;
         }
 
         foreach ($ips as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return false;
+                return null;
             }
         }
 
-        return true;
+        return array_values(array_unique($ips));
+    }
+
+    public static function isSafeUrl(string $url): bool
+    {
+        return self::resolveSafeIps($url) !== null;
     }
 
     /**
@@ -98,7 +110,9 @@ class OutgoingWebhookService
             return true;
         }
 
-        if (! self::isSafeUrl((string) $endpoint->url)) {
+        $safeIps = self::resolveSafeIps((string) $endpoint->url);
+
+        if ($safeIps === null) {
             Log::warning('Outgoing webhook blocked (unsafe URL)', ['endpoint' => $endpoint->id]);
             $endpoint->update(['last_status' => 'blocked', 'last_delivered_at' => now()]);
             $this->record($endpoint, $event, false, null, 'Blocked: unsafe URL', $payload);
@@ -117,11 +131,27 @@ class OutgoingWebhookService
         }
 
         try {
-            $response = Http::timeout(10)->withoutRedirecting()->withHeaders([
+            $request = Http::timeout(10)->withoutRedirecting()->withHeaders([
                 'X-Devliopay-Event' => $event,
                 'X-Devliopay-Signature' => hash_hmac('sha256', (string) $body, $endpoint->secret),
                 'Content-Type' => 'application/json',
-            ])->withBody((string) $body, 'application/json')->post($endpoint->url);
+            ]);
+
+            // Pin the resolved public IP via CURLOPT_RESOLVE to prevent DNS rebinding SSRF.
+            if (! app()->runningUnitTests() && $safeIps !== []) {
+                $parts = parse_url((string) $endpoint->url);
+                $host = trim(strtolower((string) ($parts['host'] ?? '')), '[]');
+                if ($host !== '' && filter_var($host, FILTER_VALIDATE_IP) === false) {
+                    $port = (int) ($parts['port'] ?? (strtolower((string) ($parts['scheme'] ?? '')) === 'https' ? 443 : 80));
+                    $pinnedIp = $safeIps[0];
+                    $formattedIp = str_contains($pinnedIp, ':') ? "[{$pinnedIp}]" : $pinnedIp;
+                    $request = $request->withOptions([
+                        'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$formattedIp}"]],
+                    ]);
+                }
+            }
+
+            $response = $request->withBody((string) $body, 'application/json')->post($endpoint->url);
 
             $endpoint->update([
                 'last_status' => $response->successful() ? 'ok' : 'failed',

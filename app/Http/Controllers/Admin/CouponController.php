@@ -14,7 +14,7 @@ class CouponController extends Controller
 {
     public function index()
     {
-        $coupons = Coupon::query()->latest()->paginate(20);
+        $coupons = Coupon::query()->with('products:id')->latest()->paginate(20);
 
         return view('admin.coupons.index', compact('coupons'));
     }

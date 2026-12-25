@@ -22,6 +22,7 @@ class TerminateExpiredServices extends Command
             ->with('user')
             ->where('status', Service::STATUS_SUSPENDED)
             ->where('suspended_at', '<', now()->subDays($grace))
+            ->where('expires_at', '<', now())
             ->cursor();
 
         foreach ($services as $service) {

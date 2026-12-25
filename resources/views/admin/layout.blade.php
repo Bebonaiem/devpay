@@ -144,7 +144,7 @@
         }
         .iconbtn:hover { color: var(--bad); border-color: rgba(240,86,98,.5); background: rgba(240,86,98,.08); }
         .navtoggle { display: none; }
-        main { flex: 1; padding: 28px 30px 70px; min-width: 0; animation: rise .35s ease; }
+        main { flex: 1; padding: 28px 30px 96px; min-width: 0; animation: rise .35s ease; }
         @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
         /* ---------- page header ---------- */
@@ -350,6 +350,7 @@
           .grid2 { grid-template-columns: 1fr; }
         }
         @media (max-width: 860px) {
+          html, body { overflow-x: clip; }
           body { flex-direction: column; }
           #sidebar {
             position: fixed; inset-inline-start: 0; top: 0; bottom: 0; height: 100dvh;
@@ -526,7 +527,7 @@
           -webkit-backdrop-filter: blur(16px) saturate(1.3);
           box-shadow: 0 14px 36px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06);
         }
-        main { padding: 24px 26px 70px; }
+        main { padding: 24px 26px 96px; }
         @media (max-width: 860px) { .topbar { margin: 10px 12px 0; } }
         .phead h1 { font-size: 1.7rem; font-weight: 800; letter-spacing: -.02em; }
         .phead .crumbs { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
@@ -654,12 +655,12 @@
     <div class="sec">{{ __('System') }}</div>
     <a class="lnk {{ str_starts_with($r, 'admin.notifications') ? 'on' : '' }}" href="{{ route('admin.notifications.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>{{ __('Notifications') }}</a>
     @role('admin|accountant')<a class="lnk {{ str_starts_with($r, 'admin.reports') ? 'on' : '' }}" href="{{ route('admin.reports.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 13v4M12 9v8M17 5v12"/></svg></span>{{ __('Reports') }}</a>@endrole
-    <a class="lnk {{ str_starts_with($r, 'admin.gateways') ? 'on' : '' }}" href="{{ route('admin.gateways.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>{{ __('Gateways') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.servers') ? 'on' : '' }}" href="{{ route('admin.servers.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>{{ __('Servers') }}</a>
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.gateways') ? 'on' : '' }}" href="{{ route('admin.gateways.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>{{ __('Gateways') }}</a>@endrole
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.servers') ? 'on' : '' }}" href="{{ route('admin.servers.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg></span>{{ __('Servers') }}</a>@endrole
     <a class="lnk {{ str_starts_with($r, 'admin.themes') ? 'on' : '' }}" href="{{ route('admin.themes.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span>{{ __('Themes') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.extensions') ? 'on' : '' }}" href="{{ route('admin.extensions.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M14 3v4a2 2 0 0 0 2 2h4"/><path d="M18 21H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6l6 6v4"/><path d="M14 3v4h4"/></svg></span>{{ __('Extensions') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.settings') ? 'on' : '' }}" href="{{ route('admin.settings.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>{{ __('Settings') }}</a>
-    <a class="lnk {{ str_starts_with($r, 'admin.logs') ? 'on' : '' }}" href="{{ route('admin.logs.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>{{ __('Activity Log') }}</a>
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.extensions') ? 'on' : '' }}" href="{{ route('admin.extensions.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M14 3v4a2 2 0 0 0 2 2h4"/><path d="M18 21H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6l6 6v4"/><path d="M14 3v4h4"/></svg></span>{{ __('Extensions') }}</a>@endrole
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.settings') ? 'on' : '' }}" href="{{ route('admin.settings.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>{{ __('Settings') }}</a>@endrole
+    @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.logs') ? 'on' : '' }}" href="{{ route('admin.logs.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>{{ __('Activity Log') }}</a>@endrole
     <a class="lnk {{ str_starts_with($r, 'admin.health') ? 'on' : '' }}" href="{{ route('admin.health.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>{{ __('Health') }}</a>
     @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.failed-jobs') ? 'on' : '' }}" href="{{ route('admin.failed-jobs.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg></span>{{ __('Failed jobs') }}@if(($adminBadges['failed_jobs'] ?? 0) > 0)<span class="nav-badge">{{ $adminBadges['failed_jobs'] }}</span>@endif</a>@endrole
     @role('admin')<a class="lnk {{ str_starts_with($r, 'admin.webhook-deliveries') ? 'on' : '' }}" href="{{ route('admin.webhook-deliveries.index') }}"><span class="ic-tile"><svg class="ic" viewBox="0 0 24 24" {!! $ic !!}><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>{{ __('Webhook deliveries') }}</a>@endrole

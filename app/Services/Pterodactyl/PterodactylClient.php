@@ -2,6 +2,8 @@
 
 namespace App\Services\Pterodactyl;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
@@ -34,9 +36,25 @@ class PterodactylClient
             ->timeout(10)
             ->connectTimeout(5);
 
-        // Retrying a non-idempotent POST (create user/server) after a lost
-        // response can duplicate panel records, so callers opt out there.
-        return $retry ? $pending->retry(3, 200, throw: false) : $pending;
+        // Only retry safe/idempotent requests on transport errors, 429, or 5xx.
+        return $retry ? $pending->retry(
+            3,
+            200,
+            when: function (\Throwable $e): bool {
+                if ($e instanceof ConnectionException) {
+                    return true;
+                }
+
+                if ($e instanceof RequestException && $e->response !== null) {
+                    $status = $e->response->status();
+
+                    return $status === 429 || $status >= 500;
+                }
+
+                return false;
+            },
+            throw: false,
+        ) : $pending;
     }
 
     protected function unwrap(Response $response): mixed
@@ -57,7 +75,7 @@ class PterodactylClient
     }
 
     /** @return array<string, mixed> */
-    protected function post(string $path, array $data = [], bool $retry = true): mixed
+    protected function post(string $path, array $data = [], bool $retry = false): mixed
     {
         return $this->unwrap($this->client($retry)->post($this->base.'/api/application'.$path, $data));
     }
@@ -88,12 +106,12 @@ class PterodactylClient
 
     protected function patch(string $path, array $data = []): mixed
     {
-        return $this->unwrap($this->client()->patch($this->base.'/api/application'.$path, $data));
+        return $this->unwrap($this->client(false)->patch($this->base.'/api/application'.$path, $data));
     }
 
     protected function delete(string $path): void
     {
-        $response = $this->client()->delete($this->base.'/api/application'.$path);
+        $response = $this->client(false)->delete($this->base.'/api/application'.$path);
 
         if ($response->failed()) {
             throw new \RuntimeException('Pterodactyl API error '.$response->status().': '.$response->body());
@@ -240,15 +258,13 @@ class PterodactylClient
      */
     public function serverByExternalId(string $externalId): ?array
     {
-        try {
-            $found = $this->get('/servers/external/'.rawurlencode($externalId));
-        } catch (\Throwable $e) {
-            if (str_contains($e->getMessage(), ' 404')) {
-                return null;
-            }
+        $response = $this->client()->get($this->base.'/api/application/servers/external/'.rawurlencode($externalId));
 
-            throw $e;
+        if ($response->status() === 404) {
+            return null;
         }
+
+        $found = $this->unwrap($response);
 
         if (! is_array($found)) {
             return null;

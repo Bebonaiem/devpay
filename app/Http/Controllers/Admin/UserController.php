@@ -53,9 +53,9 @@ class UserController extends Controller
             $wallet->debit($user, -$amount, WalletTransaction::REASON_ADJUST, null, $code);
         }
 
-        if ($amount !== 0.0) {
+        if ($amount > 0) {
             app(NotificationService::class)->send('wallet.credited', $user->fresh(), [
-                'amount' => ($amount > 0 ? '+' : '').$amount.' '.$code,
+                'amount' => '+'.$amount.' '.$code,
                 'balance' => $wallet->balance($user->fresh(), $code).' '.$code,
             ]);
         }
@@ -107,23 +107,31 @@ class UserController extends Controller
     {
         abort_unless($request->user()->hasRole('admin'), 403);
 
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+
         $data = $request->validate([
             'email' => [
                 'required', 'email', 'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
-                Rule::notIn([$user->email]),
+                Rule::notIn([strtolower($user->email)]),
             ],
         ]);
 
         $old = $user->email;
 
         $user->forceFill([
-            'email' => strtolower(trim($data['email'])),
+            'email' => $data['email'],
             'email_verified_at' => null,
             'remember_token' => Str::random(60),
         ])->save();
 
         $user->tokens()->delete();
+
+        try {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        } catch (\Throwable) {
+            // Session driver is not database-backed.
+        }
 
         $code = $user->issueVerificationCode();
         app(NotificationService::class)->send('user.verify', $user, ['code' => $code]);

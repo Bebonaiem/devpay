@@ -37,7 +37,7 @@
         <label style="margin-bottom:10px"><input type="checkbox" name="remove_avatar" value="1"> {{ __('Remove') }}</label>
     @endif
     @php($avatarUrlValue = str_starts_with((string) ($testimonial->avatar ?? ''), 'testimonials/') ? '' : ($testimonial->avatar ?? ''))
-    <div><label for="f-avatar-url">{{ __('Photo URL') }}</label><input id="f-avatar-url" name="avatar" type="url" dir="ltr" placeholder="https://…" value="{{ old('avatar', $avatarUrlValue) }}"></div>
+    <div><label for="f-avatar-url">{{ __('Photo URL') }}</label><input id="f-avatar-url" name="avatar" type="text" dir="ltr" placeholder="https://… or /images/…" value="{{ old('avatar', $avatarUrlValue) }}"></div>
     @php($transValues = [])
     @foreach(array_keys($testimonial->text ?? []) as $lc)
         @php($transValues[$lc] = ['text' => ($testimonial->text ?? [])[$lc] ?? ''])
@@ -82,7 +82,7 @@
         preview.appendChild(img);
         var tag = document.createElement('span');
         tag.className = 'imgdrop-tag new';
-        tag.textContent = '{{ __('New — saved on submit') }}';
+        tag.textContent = @js(__('New — saved on submit'));
         preview.appendChild(tag);
     }
 })();

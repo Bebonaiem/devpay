@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ServerInstance;
 use App\Models\Setting;
 use App\Services\Pterodactyl\PterodactylClient;
 use Illuminate\Support\Facades\DB;
@@ -28,17 +29,22 @@ class HealthController extends Controller
         });
 
         $checks[] = $this->check('Queue', function () {
-            if (config('queue.default') === 'sync') {
+            $driver = (string) config('queue.default');
+            if ($driver === 'sync') {
                 return 'sync driver (no worker needed)';
             }
 
-            $pending = DB::table('jobs')->count();
             $failed = Schema::hasTable('failed_jobs') ? DB::table('failed_jobs')->count() : 0;
 
             if ($failed > 0) {
                 throw new \RuntimeException("{$failed} failed jobs need attention");
             }
 
+            if ($driver !== 'database') {
+                return "{$driver} driver, {$failed} failed";
+            }
+
+            $pending = DB::table('jobs')->count();
             $oldest = $pending > 0 ? DB::table('jobs')->min('created_at') : null;
             $oldestMin = $oldest ? (int) floor((time() - (int) $oldest) / 60) : 0;
 
@@ -69,11 +75,25 @@ class HealthController extends Controller
         });
 
         $checks[] = $this->check('Pterodactyl panel', function () {
-            if (Setting::get('server.pterodactyl.enabled', '0') !== '1') {
+            $defaultEnabled = Setting::get('server.pterodactyl.enabled', '0') === '1';
+            $instances = ServerInstance::query()->where('extension', 'pterodactyl')->where('enabled', true)->get();
+
+            if (! $defaultEnabled && $instances->isEmpty()) {
                 return 'integration disabled';
             }
 
-            (new PterodactylClient)->nodes();
+            if ($defaultEnabled) {
+                (new PterodactylClient)->nodes();
+            }
+
+            foreach ($instances as $instance) {
+                $url = (string) ($instance->settings['url'] ?? '');
+                $key = (string) ($instance->settings['key'] ?? '');
+                if ($url === '' || $key === '') {
+                    throw new \RuntimeException("Instance {$instance->name} is missing URL or API key");
+                }
+                (new PterodactylClient($url, $key))->nodes();
+            }
 
             return true;
         });

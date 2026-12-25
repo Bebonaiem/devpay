@@ -10,6 +10,7 @@ use App\Services\BillingService;
 use App\Services\GatewayManager;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CheckoutController extends Controller
@@ -82,7 +83,11 @@ class CheckoutController extends Controller
         }
 
         if ((float) $invoice->total <= 0) {
-            return redirect()->route('invoices.show', $invoice);
+            if ($invoice->isPayable()) {
+                $billing->markInvoicePaid($invoice, 'wallet', 'wallet-'.Str::random(10), ['settled' => 'zero_or_wallet']);
+            }
+
+            return redirect()->route('invoices.show', $invoice)->with('status', __('Paid from wallet.'));
         }
 
         $requested = (string) ($data['gateway'] ?? '');

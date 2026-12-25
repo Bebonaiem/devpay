@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Login;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
@@ -31,11 +32,21 @@ class VerificationController extends Controller
 
         $user->markEmailVerified();
 
+        $notifications->send('user.welcome', $user);
+
+        if ($user->hasTwoFactor()) {
+            session(['2fa:user_id' => $user->id, '2fa:remember' => false]);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         Auth::login($user);
         $request->session()->regenerate();
         CartController::restoreFor($user);
 
-        $notifications->send('user.welcome', $user);
+        Login::query()->create([
+            'user_id' => $user->id, 'ip' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 500),
+        ]);
 
         return redirect()->intended(
             $user->isStaff() ? route('admin.dashboard') : route('dashboard')

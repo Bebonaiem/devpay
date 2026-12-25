@@ -186,10 +186,10 @@
     <div class="card" data-tab-panel="social" hidden>
         <h2>{{ __('Social login') }}</h2>
         <p class="mut">{{ __('Empty = off. Buttons appear on login/register when both fields are set.') }}</p>
-        <label for="set-google-client-id">{{ __('Google client ID') }}</label><input id="set-google-client-id" name="social[google_client_id]" value="{{ old('social.google_client_id', $settings['social.google_client_id'] ?? '') }}">
-        <label for="set-google-client-secret">{{ __('Google client secret') }}</label><input id="set-google-client-secret" name="social[google_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
-        <label for="set-discord-client-id">{{ __('Discord client ID') }}</label><input id="set-discord-client-id" name="social[discord_client_id]" value="{{ old('social.discord_client_id', $settings['social.discord_client_id'] ?? '') }}">
-        <label for="set-discord-client-secret">{{ __('Discord client secret') }}</label><input id="set-discord-client-secret" name="social[discord_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+        <label for="set-google-client-id">{{ __('Google client ID') }}</label><input id="set-google-client-id" form="settings-form" name="social[google_client_id]" value="{{ old('social.google_client_id', $settings['social.google_client_id'] ?? '') }}">
+        <label for="set-google-client-secret">{{ __('Google client secret') }}</label><input id="set-google-client-secret" form="settings-form" name="social[google_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
+        <label for="set-discord-client-id">{{ __('Discord client ID') }}</label><input id="set-discord-client-id" form="settings-form" name="social[discord_client_id]" value="{{ old('social.discord_client_id', $settings['social.discord_client_id'] ?? '') }}">
+        <label for="set-discord-client-secret">{{ __('Discord client secret') }}</label><input id="set-discord-client-secret" form="settings-form" name="social[discord_client_secret]" type="password" placeholder="{{ __('•••••• (blank = keep)') }}" value="">
         <p class="mut mono" style="font-size:.78rem">
             {{ __('Redirect URI to register with the provider:') }}<br>
             Google: <span dir="ltr">{{ route('social.callback', 'google') }}</span><br>

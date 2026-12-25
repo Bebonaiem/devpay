@@ -194,6 +194,13 @@ class UploadExtensionService
                 continue;
             }
 
+            if (is_subclass_of($fqcn, GameServer::class) || is_subclass_of($fqcn, PaymentGateway::class) || is_subclass_of($fqcn, Extension::class)) {
+                $className = $cm[1];
+                if (in_array(strtolower($className), ['pterodactyl', 'stripe', 'paypal', 'manual', 'gateway', 'server', 'extension'], true)) {
+                    throw new \RuntimeException('Extension class name is reserved: '.$className);
+                }
+            }
+
             if (is_subclass_of($fqcn, GameServer::class)) {
                 return ['server', $cm[1]];
             }
@@ -242,11 +249,41 @@ class UploadExtensionService
         }
 
         try {
+            $maxEntries = 500;
+            $maxTotalBytes = 50 * 1024 * 1024;
+            $totalBytes = 0;
+
+            if ($zip->numFiles > $maxEntries) {
+                throw new \RuntimeException('Zip archive contains too many entries (max '.$maxEntries.').');
+            }
+
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string) $zip->getNameIndex($i);
 
-                if (str_starts_with($name, '/') || str_contains($name, '..')) {
+                if (
+                    str_starts_with($name, '/')
+                    || str_contains($name, '\\')
+                    || str_contains($name, '..')
+                    || preg_match('/^[A-Za-z]:/', $name) === 1
+                ) {
                     throw new \RuntimeException('Unsafe path in zip entry: '.$name);
+                }
+
+                $stat = $zip->statIndex($i);
+                if (is_array($stat)) {
+                    $totalBytes += (int) ($stat['size'] ?? 0);
+                    if ($totalBytes > $maxTotalBytes) {
+                        throw new \RuntimeException('Zip archive exceeds maximum uncompressed size (50 MB).');
+                    }
+
+                    $extAttrs = 0;
+                    $opsys = 0;
+                    if ($zip->getExternalAttributesIndex($i, $opsys, $extAttrs) && $opsys === \ZipArchive::OPSYS_UNIX) {
+                        $mode = ($extAttrs >> 16) & 0170000;
+                        if ($mode === 0120000) {
+                            throw new \RuntimeException('Symlinks are not allowed in extension archives: '.$name);
+                        }
+                    }
                 }
             }
 

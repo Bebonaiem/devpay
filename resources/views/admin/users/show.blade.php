@@ -19,6 +19,7 @@
     <div><dt>{{ __('Panel user') }}</dt><dd class="mono">{{ $user->ptero_user_id ?? '—' }}</dd></div>
     <div><dt>{{ __('Last login') }}</dt><dd class="mono">{{ $user->lastLogin?->created_at->format('Y-m-d H:i') ?? '—' }} @if($user->lastLogin)<small class="mut">{{ $user->lastLogin->ip }}</small>@endif</dd></div>
 </dl>
+@role('admin')
 <div class="grid2">
     <div class="card">
         <h2>{{ __('Adjust balance') }}</h2>
@@ -69,6 +70,7 @@
             </div>
         </form>
     </div>
+@endrole
 <div class="grid2">
     <div class="card flat">
         <h2>{{ __('Services') }}</h2>

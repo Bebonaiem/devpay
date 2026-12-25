@@ -1562,5 +1562,7 @@
     "Search services": "ابحث في الخدمات",
     "Server instance is no longer available.": "نسخة السيرفر لم تعد متاحة.",
     "You can change your email from": "تقدر تغيّر إيميلك من صفحة",
-    "Edit product": "تعديل المنتج"
+    "Edit product": "تعديل المنتج",
+    "Only paid invoices can be refunded.": "الفواتير المدفوعة فقط هي التي يمكن استردادها.",
+    "Create a fresh webhook endpoint in :gateway and store its secret automatically?": "إنشاء رابط Webhook جديد في :gateway وحفظ السر الخاص به تلقائيًا؟"
 }

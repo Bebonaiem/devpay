@@ -9,6 +9,7 @@
     </div>
 </div>
 <div class="grid2">
+    @role('admin|support')
     <div class="card">
         <h2>{{ __('Add reply') }}</h2>
         <form method="POST" action="{{ route('admin.canned.store') }}">
@@ -18,13 +19,14 @@
             <button class="btn" type="submit">{{ __('Add reply') }}</button>
         </form>
     </div>
+    @endrole
     <div class="card flat">
         <h2>{{ __('Saved') }}</h2>
         <table>
             <thead><tr><th scope="col">{{ __('Title') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
             @forelse($replies as $reply)
                 <tr><td><b>{{ $reply->title }}</b><br><small class="mut">{{ \Illuminate\Support\Str::limit($reply->body, 90) }}</small></td>
-                <td><form class="inline" method="POST" action="{{ route('admin.canned.destroy', $reply) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form></td></tr>
+                <td>@role('admin|support')<form class="inline" method="POST" action="{{ route('admin.canned.destroy', $reply) }}" data-confirm="{{ __('Delete?') }}">@csrf @method('DELETE')<button class="btn danger" type="submit">{{ __('Delete') }}</button></form>@else<span class="mut">—</span>@endrole</td></tr>
             @empty
                 <tr><td colspan="2"><div class="empty">@include('admin.partials.icon', ['name' => 'chat']){{ __('No canned replies yet.') }}</div></td></tr>
             @endforelse

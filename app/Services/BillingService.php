@@ -518,6 +518,8 @@ class BillingService
         $amount = round($amount, $exp);
         $rate = Currency::rateFor($code) ?? 1.0;
 
+        $baseAmount = round($rate > 0 ? $amount / $rate : $amount, 2);
+
         return $this->createInvoice($user, [
             'type' => Invoice::TYPE_WALLET,
             'subtotal' => $amount,
@@ -530,7 +532,7 @@ class BillingService
             'meta' => ['fx' => [
                 'rate' => $rate,
                 'base_currency' => Currency::baseCode(),
-                'base' => ['subtotal' => $amount, 'setup_fee' => 0, 'discount' => 0, 'tax' => 0, 'total' => round($rate > 0 ? $amount / $rate : $amount, 2)],
+                'base' => ['subtotal' => $baseAmount, 'setup_fee' => 0, 'discount' => 0, 'tax' => 0, 'total' => $baseAmount],
             ]],
         ]);
     }
@@ -544,21 +546,34 @@ class BillingService
             return false;
         }
 
-        $user->refresh();
+        $paid = DB::transaction(function () use ($user, $invoice) {
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->first();
 
-        if ($this->wallet->balance($user, (string) $invoice->currency) < (float) $invoice->total) {
+            if (! $locked || ! $locked->isPayable() || $locked->user_id !== $user->id) {
+                return false;
+            }
+
+            $freshUser = $user->fresh();
+            $total = (float) $locked->total;
+
+            if ($total > 0 && $this->wallet->balance($freshUser, (string) $locked->currency) < $total) {
+                return false;
+            }
+
+            if ($total > 0) {
+                $this->wallet->debit($freshUser, $total, WalletTransaction::REASON_PURCHASE, $locked, (string) $locked->currency);
+            }
+
+            return $locked;
+        });
+
+        if (! $paid instanceof Invoice) {
             return false;
         }
 
-        return DB::transaction(function () use ($user, $invoice) {
-            if ((float) $invoice->total > 0) {
-                $this->wallet->debit($user, (float) $invoice->total, WalletTransaction::REASON_PURCHASE, $invoice, (string) $invoice->currency);
-            }
+        $this->markInvoicePaid($paid, 'wallet', 'wallet-'.Str::random(10), []);
 
-            $this->markInvoicePaid($invoice->fresh(), 'wallet', 'wallet-'.Str::random(10), []);
-
-            return true;
-        });
+        return true;
     }
 
     /**
@@ -592,11 +607,12 @@ class BillingService
                 'raw' => ['partial' => true],
             ]);
 
+            $exp = Currency::exponent((string) $locked->currency);
             $meta = $locked->meta ?? [];
-            $meta['wallet_paid'] = round((float) ($meta['wallet_paid'] ?? 0) + $credit, 2);
+            $meta['wallet_paid'] = round((float) ($meta['wallet_paid'] ?? 0) + $credit, $exp);
 
             $locked->update([
-                'total' => round((float) $locked->total - $credit, 2),
+                'total' => round((float) $locked->total - $credit, $exp),
                 'meta' => $meta,
             ]);
 
@@ -668,7 +684,7 @@ class BillingService
                 return ['invoice' => $locked->fresh(), 'fresh' => false];
             }
 
-            if ($locked->coupon_id) {
+            if ($locked->coupon_id && $locked->type !== Invoice::TYPE_RENEWAL) {
                 Coupon::query()->whereKey($locked->coupon_id)
                     ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('used', '<', 'max_uses'))
                     ->increment('used');
@@ -799,9 +815,8 @@ class BillingService
                 }
             }
 
-            if ($service->status === Service::STATUS_PENDING && $this->provisioning->createServer($service)) {
-                $shouldNotify = true;
-            } elseif ($newlyCreated) {
+            if ($newlyCreated) {
+                $this->provisioning->createServer($service);
                 $shouldNotify = true;
             }
         }
@@ -884,6 +899,10 @@ class BillingService
 
     protected function fulfillUpgrade(Invoice $invoice): void
     {
+        if (! empty($invoice->meta['upgrade_applied_at'])) {
+            return;
+        }
+
         $service = $invoice->service;
         $targetId = $invoice->meta['upgrade_to_product_id'] ?? null;
 
@@ -893,8 +912,10 @@ class BillingService
 
         $product = Product::with('prices')->find($targetId);
 
-        if ($product) {
-            $this->provisioning->upgradeServer($service, $product);
+        if ($product && $this->provisioning->upgradeServer($service, $product)) {
+            $invoice->update([
+                'meta' => array_merge($invoice->meta ?? [], ['upgrade_applied_at' => now()->toIso8601String()]),
+            ]);
         }
     }
 
@@ -991,10 +1012,15 @@ class BillingService
 
             $locked->payments()
                 ->where('status', 'succeeded')
-                ->where('gateway', $locked->gateway)
+                ->whereIn('gateway', array_filter([$locked->gateway, 'wallet']))
                 ->update(['status' => 'refunded']);
 
-            if ($locked->coupon_id) {
+            $walletPaid = (float) ($locked->meta['wallet_paid'] ?? 0);
+            if ($walletPaid > 0 && $locked->user && $locked->gateway !== 'wallet') {
+                $this->wallet->credit($locked->user, $walletPaid, WalletTransaction::REASON_REFUND, $locked, (string) $locked->currency);
+            }
+
+            if ($locked->coupon_id && $locked->type !== Invoice::TYPE_RENEWAL) {
                 Coupon::query()->whereKey($locked->coupon_id)->where('used', '>', 0)->decrement('used');
             }
 
@@ -1010,7 +1036,7 @@ class BillingService
                     ->where('user_id', $locked->user_id)
                     ->where('type', Invoice::TYPE_ORDER)
                     ->where('status', Invoice::STATUS_PAID)
-                    ->where('paid_at', '<', $locked->paid_at)
+                    ->where('id', '!=', $locked->id)
                     ->exists();
 
                 if (! $earlierPaid) {
@@ -1018,9 +1044,16 @@ class BillingService
 
                     if ($referral && $referral->status === 'credited' && $referral->referrer) {
                         $rewardCurrency = strtoupper((string) ($referral->currency ?: Currency::baseCode()));
-                        $clawback = min($this->wallet->balance($referral->referrer->fresh(), $rewardCurrency), (float) $referral->reward);
+                        $available = $this->wallet->balance($referral->referrer->fresh(), $rewardCurrency);
+                        $expected = (float) $referral->reward;
+                        $clawback = min($available, $expected);
                         if ($clawback > 0) {
                             $this->wallet->debit($referral->referrer, round($clawback, Currency::exponent($rewardCurrency)), WalletTransaction::REASON_REFUND, $referral, $rewardCurrency);
+                        }
+                        if ($clawback < $expected) {
+                            Log::warning('Referral clawback capped by balance', [
+                                'referral' => $referral->id, 'expected' => $expected, 'clawed_back' => $clawback, 'currency' => $rewardCurrency,
+                            ]);
                         }
                         $referral->update(['status' => 'revoked']);
                     }
@@ -1088,7 +1121,8 @@ class BillingService
             }
 
             $percent = (float) Setting::get('referral.percent', (string) config('devliopay.referral_percent', 10));
-            $reward = round((float) $invoice->total * $percent / 100, Currency::exponent((string) $invoice->currency));
+            $orderValue = (float) $invoice->total + (float) ($invoice->meta['wallet_paid'] ?? 0);
+            $reward = round($orderValue * $percent / 100, Currency::exponent((string) $invoice->currency));
 
             if ($reward <= 0) {
                 return null;

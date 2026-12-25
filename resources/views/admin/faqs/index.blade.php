@@ -14,9 +14,9 @@
     <thead><tr><th scope="col">{{ __('Question') }}</th><th scope="col">{{ __('Status') }}</th><th scope="col">{{ __('Actions') }}</th></tr></thead><tbody>
     @foreach($faqs as $faq)
         <tr>
-            <td class="rowlink"><a href="{{ route('admin.faqs.edit', $faq) }}">{{ $faq->question() }}</a></td>
+            <td class="rowlink">@role('admin|support')<a href="{{ route('admin.faqs.edit', $faq) }}">{{ $faq->question() }}</a>@else{{ $faq->question() }}@endrole</td>
             <td><span class="badge {{ $faq->active ? 'active' : 'closed' }}">{{ $faq->active ? __('on') : __('off') }}</span></td>
-            <td><a href="{{ route('admin.faqs.edit', $faq) }}">{{ __('Edit') }}</a></td>
+            <td>@role('admin|support')<a href="{{ route('admin.faqs.edit', $faq) }}">{{ __('Edit') }}</a>@else<span class="mut">—</span>@endrole</td>
         </tr>
     @endforeach
 </tbody></table>

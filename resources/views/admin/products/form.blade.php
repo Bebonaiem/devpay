@@ -215,15 +215,24 @@ if (instanceSel) {
 const nestSel = document.getElementById('f-nest_id');
 const eggSel = document.getElementById('f-egg_id');
 if (nestSel && eggSel) {
+    var loadingLabel = @js(__('Loading…'));
+    var selectLabel = @js(__('— Select —'));
+    var eggsUrl = @js(route('admin.products.eggs'));
     nestSel.addEventListener('change', function () {
-        eggSel.innerHTML = '<option value="">' + "{{ __('Loading…') }}" + '</option>';
+        eggSel.innerHTML = '';
+        var loadOpt = document.createElement('option');
+        loadOpt.value = '';
+        loadOpt.textContent = loadingLabel;
+        eggSel.appendChild(loadOpt);
         if (!this.value) { eggSel.innerHTML = '<option value="">—</option>'; return; }
-        fetch("{{ route('admin.products.eggs') }}?nest_id=" + encodeURIComponent(this.value))
+        var params = new URLSearchParams({ nest_id: this.value });
+        if (instanceSel && instanceSel.value) { params.set('server_instance_id', instanceSel.value); }
+        fetch(eggsUrl + '?' + params.toString())
             .then(r => r.json()).then(d => {
                 eggSel.innerHTML = '';
                 const none = document.createElement('option');
                 none.value = '';
-                none.textContent = "{{ __('— Select —') }}";
+                none.textContent = selectLabel;
                 eggSel.appendChild(none);
                 (Array.isArray(d) ? d : []).forEach(function (egg) {
                     const o = document.createElement('option');

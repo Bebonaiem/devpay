@@ -49,16 +49,20 @@
 <script>
 (function () {
     var boxes = Array.prototype.slice.call(document.querySelectorAll('.bulk-check'));
-    var all = document.getElementById('bulk-check-all-head');
+    var alls = [document.getElementById('bulk-check-all'), document.getElementById('bulk-check-all-head')].filter(Boolean);
     var count = document.getElementById('bulk-count');
+    var selectedLabel = @js(__('selected'));
     function sync() {
         var checked = boxes.filter(function (b) { return b.checked; }).length;
-        if (count) count.textContent = checked ? (checked + ' {{ __('selected') }}') : '';
-        if (all) all.checked = boxes.length > 0 && checked === boxes.length;
+        if (count) count.textContent = checked ? (checked + ' ' + selectedLabel) : '';
+        alls.forEach(function (all) { all.checked = boxes.length > 0 && checked === boxes.length; });
     }
-    if (all) all.addEventListener('change', function () {
-        boxes.forEach(function (b) { b.checked = all.checked; });
-        sync();
+    alls.forEach(function (all) {
+        all.addEventListener('change', function () {
+            var state = all.checked;
+            boxes.forEach(function (b) { b.checked = state; });
+            sync();
+        });
     });
     boxes.forEach(function (b) { b.addEventListener('change', sync); });
     sync();

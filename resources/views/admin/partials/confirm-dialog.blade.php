@@ -32,7 +32,7 @@
     function openDialog(o) {
         msgEl.textContent = o.message || '';
         titleEl.textContent = o.title || dlg.dataset.cfDefaultTitle || 'Are you sure?';
-        actionBtn.textContent = o.action || "{{ __('Confirm') }}";
+        actionBtn.textContent = o.action || @js(__('Confirm'));
         actionBtn.classList.toggle('danger', !!o.danger);
         pending = o.onConfirm || null;
         dlg.hidden = false;

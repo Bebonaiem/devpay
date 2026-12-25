@@ -12,6 +12,7 @@ use App\Services\NotificationService;
 use App\Services\OutgoingWebhookService;
 use App\Services\WalletService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class InvoiceController extends Controller
@@ -76,6 +77,10 @@ class InvoiceController extends Controller
         }
 
         if ((float) $invoice->total <= 0) {
+            if ($invoice->isPayable()) {
+                $billing->markInvoicePaid($invoice, 'wallet', 'wallet-'.Str::random(10), ['settled' => 'zero_or_wallet']);
+            }
+
             return redirect()->route('invoices.show', $invoice)->with('status', __('Paid from wallet.'));
         }
 

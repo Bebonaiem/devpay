@@ -259,8 +259,35 @@ class Server implements GameServer
 
         // Retry safety: if a previous attempt already created the panel
         // server (e.g. the response was lost after creation), reuse it
-        // instead of creating a duplicate.
+        // instead of creating a duplicate — but verify ownership and that
+        // no other local service on this instance already owns it.
         $created = $client->serverByExternalId((string) $service->id);
+
+        if ($created && isset($created['id'])) {
+            $ownerMatches = (int) ($created['user'] ?? 0) === (int) $pteroUser['id'];
+            $claimedElsewhere = Service::query()
+                ->where('ptero_server_id', (int) $created['id'])
+                ->where('id', '!=', $service->id)
+                ->where(function ($q) use ($service) {
+                    if ($service->server_instance_id === null) {
+                        $q->whereNull('server_instance_id');
+                    } else {
+                        $q->where('server_instance_id', $service->server_instance_id);
+                    }
+                })
+                ->exists();
+
+            if (! $ownerMatches || $claimedElsewhere) {
+                Log::warning('Refusing to adopt Pterodactyl server with external_id collision', [
+                    'service_id' => $service->id,
+                    'ptero_server_id' => $created['id'],
+                    'expected_user' => $pteroUser['id'],
+                    'actual_user' => $created['user'] ?? null,
+                    'claimed_elsewhere' => $claimedElsewhere,
+                ]);
+                throw new \RuntimeException('Panel already has a different server with external_id '.$service->id.'.');
+            }
+        }
 
         // Remember which allocation is primary: build updates on the
         // panel require allocation.default, and the panel API does not
@@ -448,7 +475,9 @@ class Server implements GameServer
     protected function resolvePanelUser(PterodactylClient $client, Service $service): ?array
     {
         $siteUser = $service->user;
-        $storedId = (int) ($service->ptero_user_id ?? $siteUser->ptero_user_id ?? 0);
+        $serviceStoredId = (int) ($service->ptero_user_id ?? 0);
+        $globalStoredId = (int) ($siteUser->ptero_user_id ?? 0);
+        $storedId = $serviceStoredId > 0 ? $serviceStoredId : $globalStoredId;
 
         if ($storedId > 0) {
             try {
@@ -458,15 +487,29 @@ class Server implements GameServer
             }
 
             if (isset($found['id'])) {
-                if (($found['email'] ?? null) !== $siteUser->email) {
+                $emailMatches = strcasecmp((string) ($found['email'] ?? ''), (string) $siteUser->email) === 0;
+
+                if ($emailMatches) {
+                    return $found;
+                }
+
+                // Service-scoped IDs belong to this panel instance and survive
+                // email changes; global user IDs may point to another instance.
+                if ($serviceStoredId > 0) {
                     Log::info('Panel user email differs from site email; keeping panel data untouched.', [
                         'service_id' => $service->id,
                         'user_id' => $siteUser->id,
                         'ptero_user_id' => $found['id'],
                     ]);
+
+                    return $found;
                 }
 
-                return $found;
+                Log::warning('Ignoring global ptero_user_id whose panel email does not match site user.', [
+                    'service_id' => $service->id,
+                    'user_id' => $siteUser->id,
+                    'ptero_user_id' => $found['id'],
+                ]);
             }
         }
 
@@ -920,7 +963,7 @@ class Server implements GameServer
             'threads' => ! empty($merged['cpu_pinning']) ? (string) $merged['cpu_pinning'] : null,
             'feature_limits' => [
                 'databases' => (int) ($merged['databases'] ?? 0),
-                'allocations' => (int) ($merged['allocations'] ?? 0),
+                'allocations' => max(1, (int) ($merged['allocations'] ?? 0) + 1),
                 'backups' => (int) ($merged['backups'] ?? 0),
             ],
         ];

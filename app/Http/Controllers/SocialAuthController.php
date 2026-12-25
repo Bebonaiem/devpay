@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
+use App\Models\Login;
 use App\Services\NotificationService;
 use App\Services\SocialLoginService;
 use Illuminate\Http\RedirectResponse;
@@ -73,12 +74,25 @@ class SocialAuthController extends Controller
                 ->with('status', __('Account created. Enter the code we emailed you.'));
         }
 
+        if ($user->hasTwoFactor()) {
+            session(['2fa:user_id' => $user->id, '2fa:remember' => false]);
+
+            return redirect()->route('two-factor.challenge');
+        }
+
         Auth::login($user);
         $request->session()->regenerate();
+        CartController::restoreFor($user);
+
+        Login::query()->create([
+            'user_id' => $user->id, 'ip' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 500),
+        ]);
 
         ActivityLog::record('user.social_login', $user, ['provider' => $provider]);
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(
+            $user->isStaff() ? route('admin.dashboard') : route('dashboard')
+        );
     }
 
     protected function failed(string $message): RedirectResponse

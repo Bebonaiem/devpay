@@ -45,7 +45,7 @@
     @foreach($coupons as $c)
         <tr>
             <td class="mono"><b>{{ $c->code }}</b></td>
-            <td>{{ __($c->type) }}@if($c->scope === 'product') <small class="mut">#{{ $c->product_id }}</small>@endif</td>
+            <td>{{ __($c->type) }}@if($c->scope === 'product' && $c->products->isNotEmpty()) <small class="mut">#{{ $c->products->pluck('id')->implode(', #') }}</small>@endif</td>
             <td class="mono">{{ $c->value }}</td>
             <td class="mono">{{ $c->used }}{{ $c->max_uses ? '/'.$c->max_uses : '' }}</td>
             <td class="mono mut">{{ $c->expires_at?->format('Y-m-d') ?? '—' }}</td>

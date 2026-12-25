@@ -1134,9 +1134,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .card:focus-within
     white-space: nowrap; padding: 9px 13px; border: 1px solid var(--line);
     border-radius: 999px; background: rgba(255, 255, 255, 0.02); box-shadow: none !important;
   }
-  .accside nav a.acc-link.on { background: rgba(255, 178, 36, 0.1); border-color: rgba(255, 178, 36, 0.4); }
+  .accside nav a.acc-link.on { background: linear-gradient(135deg, #7c3aed, #a78bfa); color: #fff; border-color: transparent; }
   .accside .acc-sec, .accside a.hide-sm { display: none; }
-  .toasts { top: 72px; inset-inline: 12px; width: auto; }
+  .toasts { top: auto; bottom: 16px; inset-inline: 12px; width: auto; }
 }
 
 @media (max-width: 640px) {
@@ -2017,9 +2017,12 @@ body:has(.wrap.acc) .topbar .wrap.topbar-in { padding-inline: 18px; }
   box-shadow: 0 6px 16px rgba(19, 26, 46, 0.28);
 }
 .dd-menu {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.99);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-color: var(--line2);
   box-shadow: 0 24px 60px rgba(38, 44, 82, 0.18);
+  z-index: 200;
 }
 .kicker {
   color: #92400e;
@@ -2135,11 +2138,13 @@ select.in option, select option { background: #ffffff; color: var(--txt); }
   border: 1px solid transparent;
   white-space: nowrap;
 }
+.accside nav a.acc-link.on,
+.accside nav a.on,
 .accside a.acc-link.on {
   background: linear-gradient(135deg, #7c3aed, #a78bfa);
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.32);
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.32) !important;
 }
 .tbl th { background: #eef1f8; }
 .tbl tbody tr:hover { background: rgba(38, 44, 82, 0.04); }
@@ -2317,9 +2322,10 @@ input[type="radio"],
 .bill-ico.overdue,
 .bill-ico.cancelled { color: #b42318; background: rgba(217, 45, 32, 0.1); border-color: rgba(217, 45, 32, 0.3); }
 .bill-ico.refunded { color: #0369a1; background: rgba(3, 105, 161, 0.1); border-color: rgba(3, 105, 161, 0.3); }
+[dir="rtl"] .accside nav a.acc-link.on,
 [dir="rtl"] .accside nav a.on,
 [dir="rtl"] .accside a.acc-link.on {
-  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.32);
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.32) !important;
 }
 @media (max-width: 960px) {
   .accside { position: static; }

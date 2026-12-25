@@ -25,14 +25,16 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::query()->with('user')
             ->when($q !== '', function ($query) use ($q) {
-                $query->where('id', $q)
-                    ->orWhere('number', 'like', "%{$q}%")
-                    ->orWhere('status', $q)
-                    ->orWhere('type', $q)
-                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"));
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('id', $q)
+                        ->orWhere('number', 'like', "%{$q}%")
+                        ->orWhere('status', $q)
+                        ->orWhere('type', $q)
+                        ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"));
+                });
             })
             ->when($gateway !== '', fn ($query) => $query->where('gateway', $gateway))
-            ->when(in_array($status, [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE, Invoice::STATUS_PAID, Invoice::STATUS_CANCELLED], true), fn ($query) => $query->where('status', $status))
+            ->when(in_array($status, [Invoice::STATUS_PENDING, Invoice::STATUS_OVERDUE, Invoice::STATUS_PAID, Invoice::STATUS_REFUNDED, Invoice::STATUS_CANCELLED], true), fn ($query) => $query->where('status', $status))
             ->when($claimed, fn ($query) => $query->whereNotNull('meta->manual_claim->claimed_at'))
             ->latest()->paginate(20)->withQueryString();
 
@@ -172,6 +174,10 @@ class InvoiceController extends Controller
     {
         abort_unless(auth()->user()->hasAnyRole(['admin', 'accountant']), 403);
 
+        if ($invoice->status !== Invoice::STATUS_PAID) {
+            return back()->withErrors(['invoice' => __('Only paid invoices can be refunded.')]);
+        }
+
         $driver = $invoice->gateway_instance_id
             ? $gateways->findByInstanceId((int) $invoice->gateway_instance_id)
             : $gateways->find((string) ($invoice->gateway ?? ''));
@@ -181,11 +187,12 @@ class InvoiceController extends Controller
         }
 
         $result = $driver->refund($invoice);
-        ActivityLog::record('invoice.refunded', $invoice, ['ok' => $result['ok']]);
 
         if (! $result['ok']) {
             return back()->withErrors(['invoice' => $result['message']]);
         }
+
+        ActivityLog::record('invoice.refunded', $invoice, ['ok' => true]);
 
         return back()->with('status', $result['message']);
     }

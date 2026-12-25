@@ -418,17 +418,22 @@ class Gateway implements PaymentGateway
             if ($response->successful()) {
                 $data = $response->json();
                 $units = $data['purchase_units'] ?? [];
-                $customId = $units[0]['payments']['captures'][0]['custom_id']
+                $capture = $units[0]['payments']['captures'][0] ?? [];
+                $customId = $capture['custom_id']
                     ?? $units[0]['reference_id']
                     ?? null;
-                $captureId = $units[0]['payments']['captures'][0]['id'] ?? $orderId;
-                $captureValue = (string) ($units[0]['payments']['captures'][0]['amount']['value'] ?? '');
-                $captureCurrency = strtoupper((string) ($units[0]['payments']['captures'][0]['amount']['currency_code'] ?? ''));
+                $captureId = $capture['id'] ?? $orderId;
+                $captureStatus = strtoupper((string) ($capture['status'] ?? ''));
+                $captureValue = (string) ($capture['amount']['value'] ?? '');
+                $captureCurrency = strtoupper((string) ($capture['amount']['currency_code'] ?? ''));
 
-                if ($customId) {
+                $orderStatus = strtoupper((string) ($data['status'] ?? ''));
+                $captureCompleted = $captureStatus === 'COMPLETED' || ($captureStatus === '' && $orderStatus === 'COMPLETED');
+
+                if ($customId && $captureCompleted) {
                     $invoice = Invoice::query()->find($customId);
                     if ($invoice && $invoice->isPayable()) {
-                        if ($captureValue !== '' && ! $this->amountsMatch($captureValue, $captureCurrency, $invoice)) {
+                        if ($captureValue === '' || ! $this->amountsMatch($captureValue, $captureCurrency, $invoice)) {
                             Log::warning('PayPal capture amount mismatch', [
                                 'invoice' => $invoice->id, 'value' => $captureValue, 'currency' => $captureCurrency,
                             ]);

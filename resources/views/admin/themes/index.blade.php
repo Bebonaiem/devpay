@@ -17,7 +17,7 @@
             </div>
             <p class="mut mono" style="font-size:.78rem">v{{ $theme['version'] }} · {{ __('by :author', ['author' => $theme['author'] ?: '—']) }} · <code>{{ $theme['slug'] }}</code></p>
             @unless($theme['active'])
-                <form class="inline" method="POST" action="{{ route('admin.themes.activate', $theme['slug']) }}">@csrf<button class="btn" type="submit">{{ __('Activate') }}</button></form>
+                @role('admin')<form class="inline" method="POST" action="{{ route('admin.themes.activate', $theme['slug']) }}">@csrf<button class="btn" type="submit">{{ __('Activate') }}</button></form>@endrole
             @endunless
         </div>
     @endforeach

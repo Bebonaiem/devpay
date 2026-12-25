@@ -140,32 +140,53 @@ class BackupDatabase extends Command
     private function dumpMysql(string $connection): ?string
     {
         $cfg = config("database.connections.{$connection}");
-        $host = $cfg['host'] ?? '127.0.0.1';
-        $port = $cfg['port'] ?? 3306;
-        $user = $cfg['username'] ?? '';
-        $pass = $cfg['password'] ?? '';
-        $db = $cfg['database'] ?? '';
+        $host = (string) ($cfg['host'] ?? '127.0.0.1');
+        $port = (string) ($cfg['port'] ?? 3306);
+        $user = (string) ($cfg['username'] ?? '');
+        $pass = (string) ($cfg['password'] ?? '');
+        $db = (string) ($cfg['database'] ?? '');
 
         $cmd = sprintf(
-            'mysqldump --host=%s --port=%s --user=%s %s %s 2>&1',
+            'mysqldump --host=%s --port=%s --user=%s %s',
             escapeshellarg($host),
             escapeshellarg($port),
             escapeshellarg($user),
-            $pass !== '' ? '--password='.escapeshellarg($pass) : '',
             escapeshellarg($db)
         );
 
-        $output = [];
-        $code = 0;
-        exec($cmd, $output, $code);
+        $env = $_ENV;
+        if ($pass !== '') {
+            $env['MYSQL_PWD'] = $pass;
+        }
 
-        if ($code !== 0) {
-            $this->error('mysqldump failed: '.implode("\n", array_slice($output, -3)));
+        $pipes = [];
+        $process = proc_open($cmd, [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ], $pipes, null, $env);
+
+        if (! is_resource($process)) {
+            $this->error('Could not start mysqldump process.');
 
             return null;
         }
 
-        return implode("\n", $output)."\n";
+        fclose($pipes[0]);
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $code = proc_close($process);
+
+        if ($code !== 0) {
+            $lines = array_filter(explode("\n", trim($stderr)));
+            $this->error('mysqldump failed: '.implode("\n", array_slice($lines, -3)));
+
+            return null;
+        }
+
+        return $stdout;
     }
 
     private function prune($disk, int $keep): void

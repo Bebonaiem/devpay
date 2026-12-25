@@ -96,7 +96,7 @@ class CustomFieldController extends Controller
             'type' => $data['type'],
             'options' => $options,
             'required' => $request->boolean('required'),
-            'active' => $request->boolean('active', true),
+            'active' => $existing ? $request->boolean('active') : ($request->has('active') ? $request->boolean('active') : true),
             'sort' => (int) ($data['sort'] ?? 0),
         ];
     }

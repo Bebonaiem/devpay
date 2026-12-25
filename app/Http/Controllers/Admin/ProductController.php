@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
@@ -239,9 +240,13 @@ class ProductController extends Controller
     /** AJAX: eggs for a nest (product form). */
     public function eggs(Request $request, ServerManager $servers)
     {
-        $request->validate(['nest_id' => ['required', 'integer']]);
+        $request->validate([
+            'nest_id' => ['required', 'integer'],
+            'server_instance_id' => ['nullable', 'integer'],
+        ]);
 
-        $driver = $servers->find('pterodactyl');
+        $instanceId = $request->integer('server_instance_id') ?: null;
+        $driver = $servers->find('pterodactyl', false, $instanceId);
         abort_if(! $driver || ! method_exists($driver, 'eggsForNest'), 422);
 
         try {
@@ -256,9 +261,13 @@ class ProductController extends Controller
     /** AJAX: allocations for a node (product form). */
     public function allocations(Request $request, ServerManager $servers)
     {
-        $request->validate(['node_id' => ['required', 'integer']]);
+        $request->validate([
+            'node_id' => ['required', 'integer'],
+            'server_instance_id' => ['nullable', 'integer'],
+        ]);
 
-        $driver = $servers->find('pterodactyl');
+        $instanceId = $request->integer('server_instance_id') ?: null;
+        $driver = $servers->find('pterodactyl', false, $instanceId);
         abort_if(! $driver || ! method_exists($driver, 'allocationsForNode'), 422);
 
         try {
@@ -377,7 +386,8 @@ class ProductController extends Controller
 
         if ($type !== '' && $type !== 'none') {
             try {
-                $driver = app(ServerManager::class)->find($type);
+                $instanceId = ! empty($data['server_instance_id']) ? (int) $data['server_instance_id'] : null;
+                $driver = app(ServerManager::class)->find($type, false, $instanceId);
 
                 if ($driver && method_exists($driver, 'getProductConfig')) {
                     $dynamic = [];
@@ -444,7 +454,7 @@ class ProductController extends Controller
             $customRules[$key] = match ($def->type) {
                 'checkbox' => [$base, 'boolean'],
                 'number' => [$base, 'numeric'],
-                'select' => [$base, 'string', 'max:2000', 'in:'.implode(',', $def->options ?? [])],
+                'select' => [$base, 'string', 'max:2000', Rule::in($def->options ?? [])],
                 default => [$base, 'string', 'max:2000'],
             };
         }
@@ -457,6 +467,8 @@ class ProductController extends Controller
 
         $data['setup_fee'] = (float) ($data['setup_fee'] ?? 0);
         $data['sort'] = (int) ($data['sort'] ?? 0);
+        $data['active'] = $request->boolean('active');
+        $data['featured'] = $request->boolean('featured');
 
         return $data;
     }
@@ -535,7 +547,10 @@ class ProductController extends Controller
 
     protected function syncPrices(Product $product, Request $request): void
     {
-        $prices = $request->validate(['prices' => ['nullable', 'array']])['prices'] ?? [];
+        $prices = $request->validate([
+            'prices' => ['nullable', 'array'],
+            'prices.*' => ['nullable', 'numeric', 'min:0'],
+        ])['prices'] ?? [];
 
         foreach ($prices as $cycle => $amount) {
             if (! array_key_exists($cycle, config('devliopay.cycles', []))) {

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\GatewayInstance;
+use App\Models\ServerInstance;
 use App\Models\Setting;
 use Illuminate\Console\Command;
 use Illuminate\Console\Scheduling\Schedule;
@@ -150,7 +151,7 @@ class Doctor extends Command
             return $this->result('warn', 'Queue', 'sync driver in production — set QUEUE_CONNECTION=database and run a queue worker');
         }
 
-        if ($driver !== 'sync') {
+        if ($driver === 'database') {
             $pending = DB::table('jobs')->count();
             $oldest = $pending > 0 ? DB::table('jobs')->min('created_at') : null;
             $oldestMin = $oldest ? (int) floor((time() - (int) $oldest) / 60) : 0;
@@ -196,11 +197,17 @@ class Doctor extends Command
 
     protected function panelCheck(): array
     {
-        if (! Setting::get('server.pterodactyl.key')) {
+        $instances = ServerInstance::query()->where('extension', 'pterodactyl')->where('enabled', true)->get();
+        $hasKey = (bool) Setting::get('server.pterodactyl.key')
+            || $instances->contains(fn ($i) => ! empty($i->settings['key'] ?? null));
+        $hasClientKey = (bool) Setting::get('server.pterodactyl.client_key')
+            || $instances->contains(fn ($i) => ! empty($i->settings['client_key'] ?? null));
+
+        if (! $hasKey) {
             return $this->result('warn', 'Pterodactyl application key', 'not configured — provisioning disabled');
         }
 
-        if (! Setting::get('server.pterodactyl.client_key')) {
+        if (! $hasClientKey) {
             return $this->result('warn', 'Pterodactyl client key', 'missing — customer power actions disabled');
         }
 

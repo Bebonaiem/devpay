@@ -63,6 +63,7 @@ class StripeWebhookTest extends TestCase
             'type' => 'checkout.session.completed',
             'data' => (object) ['object' => (object) [
                 'id' => 'cs_test_1',
+                'payment_status' => 'paid',
                 'payment_intent' => 'pi_123',
                 'metadata' => ['invoice_id' => (string) $this->invoice->id, 'type' => 'payment'],
             ]],
