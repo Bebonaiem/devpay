@@ -24,6 +24,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name', 'first_name', 'last_name', 'email', 'password', 'lang', 'country',
         'referral_code', 'referred_by', 'provider', 'provider_id', 'avatar', 'password_set_by_user',
+        'discord_webhook_url', 'discord_alerts_enabled', 'telegram_chat_id', 'telegram_alerts_enabled',
     ];
 
     /**
@@ -55,12 +56,15 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'banned_at' => 'datetime',
             'email_code_expires_at' => 'datetime',
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'password' => 'hashed',
             'password_set_by_user' => 'boolean',
+            'discord_alerts_enabled' => 'boolean',
+            'telegram_alerts_enabled' => 'boolean',
             'balance' => 'decimal:2',
         ];
     }
@@ -93,6 +97,21 @@ class User extends Authenticatable
         // Single-word names (e.g. the seeded admin) prefill with the
         // word itself so the required profile field is completable.
         return $name === '' ? $value : ($rest === $name ? Str::before($name, ' ') : $rest);
+    }
+
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null;
+    }
+
+    public function inAppNotifications(): HasMany
+    {
+        return $this->hasMany(InAppNotification::class)->latest();
+    }
+
+    public function sharedServices(): HasMany
+    {
+        return $this->hasMany(ServiceMember::class);
     }
 
     public function hasTwoFactor(): bool

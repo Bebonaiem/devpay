@@ -27,15 +27,24 @@ class ServiceController extends Controller
 {
     public function index()
     {
-        $services = auth()->user()->services()->with('product')->latest()->paginate(15);
+        $user = auth()->user();
+        $sharedIds = $user->sharedServices()->pluck('service_id');
+
+        $services = Service::query()
+            ->with('product')
+            ->where(fn ($q) => $q->where('user_id', $user->id)->when($sharedIds->isNotEmpty(), fn ($s) => $s->orWhereIn('id', $sharedIds)))
+            ->latest()
+            ->paginate(15);
 
         return view('services.index', compact('services'));
     }
 
     public function show(Service $service)
     {
-        abort_unless($service->user_id === auth()->id(), 403);
-        $service->load('product', 'invoices', 'serviceConfigs');
+        $isOwner = $service->user_id === auth()->id();
+        abort_unless($isOwner || $service->allowsMember(auth()->user(), 'view'), 403);
+        $service->load('product', 'invoices', 'serviceConfigs', 'members.user');
+        $memberAccess = $isOwner ? null : $service->memberFor(auth()->user());
 
         $serviceInvoices = $service->invoices;
 
@@ -79,7 +88,7 @@ class ServiceController extends Controller
             ->latest()
             ->first();
 
-        return view('services.show', compact('service', 'serviceInvoices', 'panelUrl', 'serviceActions', 'pendingTransfer'));
+        return view('services.show', compact('service', 'serviceInvoices', 'panelUrl', 'serviceActions', 'pendingTransfer', 'isOwner', 'memberAccess'));
     }
 
     /** Flip per-service saved-card auto-renewal on or off. */
@@ -141,7 +150,7 @@ class ServiceController extends Controller
     /** Rename the service (panel first when provisioned, then local properties). */
     public function rename(Request $request, Service $service, ProvisioningService $provisioning)
     {
-        abort_unless($service->user_id === auth()->id(), 403);
+        abort_unless($service->allowsMember(auth()->user(), 'rename'), 403);
 
         if ($service->status === Service::STATUS_TERMINATED) {
             return back()->withErrors(['rename' => __('This service cannot be renamed right now.')]);
@@ -406,7 +415,7 @@ class ServiceController extends Controller
 
     public function power(Request $request, Service $service)
     {
-        abort_unless($service->user_id === auth()->id(), 403);
+        abort_unless($service->allowsMember(auth()->user(), 'power'), 403);
         abort_unless($service->isActive(), 422, __('Service is not active.'));
 
         $data = $request->validate([
@@ -446,7 +455,7 @@ class ServiceController extends Controller
 
     public function reinstall(Service $service)
     {
-        abort_unless($service->user_id === auth()->id() && $service->ptero_server_id, 403);
+        abort_unless($service->allowsMember(auth()->user(), 'reinstall') && $service->ptero_server_id, 403);
         abort_unless($service->isActive(), 422, __('Service is not active.'));
 
         try {

@@ -43,6 +43,11 @@
             </div>
 
             @auth
+                @php($bellUnread = auth()->user()->inAppNotifications()->whereNull('read_at')->count())
+                <a class="cart-btn" href="{{ route('notifications.index') }}#inbox" aria-label="{{ __('Notifications') }} ({{ $bellUnread }})" title="{{ __('Notifications') }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    @if($bellUnread > 0)<span class="cart-count">{{ $bellUnread > 99 ? '99+' : $bellUnread }}</span>@endif
+                </a>
                 <div class="dd" data-profile>
                     <button class="dd-btn" type="button" aria-haspopup="true" aria-expanded="false">
                         <span class="avatar" aria-hidden="true">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>

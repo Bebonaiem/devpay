@@ -91,6 +91,32 @@
         <form method="POST" action="{{ route('tickets.reopen', $ticket) }}" data-submit-loading>@csrf
             <button class="btn" type="submit">{{ __('Reopen ticket') }}</button>
         </form>
+
+        <div class="card mt-16" data-reveal>
+            <div class="card-head"><h2>{{ __('Rate our support') }}</h2></div>
+            @if($ticket->csat_rating)
+                <p class="mut small" style="margin:0">{{ __('You rated this ticket :n / 5.', ['n' => $ticket->csat_rating]) }} @if($ticket->csat_comment) — "{{ $ticket->csat_comment }}"@endif</p>
+            @else
+                <form method="POST" action="{{ route('tickets.rate', $ticket) }}" data-submit-loading>
+                    @csrf
+                    <div class="field">
+                        <label class="lbl" for="csat-rating">{{ __('Rating (1-5)') }}</label>
+                        <select class="in" id="csat-rating" name="rating" style="max-width:160px">
+                            <option value="5">5 — {{ __('Excellent') }}</option>
+                            <option value="4">4 — {{ __('Good') }}</option>
+                            <option value="3">3 — {{ __('Okay') }}</option>
+                            <option value="2">2 — {{ __('Poor') }}</option>
+                            <option value="1">1 — {{ __('Bad') }}</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="lbl" for="csat-comment">{{ __('Comment (optional)') }}</label>
+                        <input class="in" id="csat-comment" type="text" name="comment" maxlength="500" placeholder="{{ __('Tell us how we did…') }}">
+                    </div>
+                    <button class="btn dark sm" type="submit">{{ __('Submit rating') }}</button>
+                </form>
+            @endif
+        </div>
     @endif
 </section>
 @endsection

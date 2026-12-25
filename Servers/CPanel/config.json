@@ -1,0 +1,12 @@
+{
+    "slug": "cpanel",
+    "name": "cPanel / WHM",
+    "version": "1.0.0",
+    "author": "Devliopay",
+    "class": "Servers\\CPanel\\Server",
+    "fields": [
+        { "name": "url", "label": "WHM URL", "type": "text", "help": "https://whm.example.com:2087" },
+        { "name": "username", "label": "WHM Username", "type": "text", "help": "Usually root" },
+        { "name": "api_token", "label": "WHM API Token", "type": "password" }
+    ]
+}

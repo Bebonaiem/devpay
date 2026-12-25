@@ -1,0 +1,13 @@
+{
+    "slug": "proxmox",
+    "name": "Proxmox VE",
+    "version": "1.0.0",
+    "author": "Devliopay",
+    "class": "Servers\\Proxmox\\Server",
+    "fields": [
+        { "name": "url", "label": "Proxmox URL", "type": "text", "help": "https://pve.example.com:8006" },
+        { "name": "node", "label": "Default Node", "type": "text", "help": "e.g. pve" },
+        { "name": "token_id", "label": "API Token ID", "type": "text", "help": "root@pam!devliopay" },
+        { "name": "token_secret", "label": "API Token Secret", "type": "password" }
+    ]
+}

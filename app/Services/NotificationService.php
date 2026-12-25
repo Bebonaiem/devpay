@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\DeliverChannelNotification;
 use App\Mail\DevliopayMail;
 use App\Models\EmailLog;
+use App\Models\InAppNotification;
 use App\Models\Invoice;
 use App\Models\NotificationPreference;
 use App\Models\NotificationTemplate;
@@ -73,6 +74,11 @@ class NotificationService
                 }
             }
 
+            if ($message !== null && $user !== null) {
+                $this->recordInApp($user, $event, $message, $context);
+                $this->dispatchUserChatAlerts($user, $message);
+            }
+
             if ($message !== null) {
                 if ($webhook = Setting::get('notify.discord_webhook')) {
                     try {
@@ -124,6 +130,48 @@ class NotificationService
         }
 
         return $sent;
+    }
+
+    protected function recordInApp(User $user, string $event, string $message, array $context): void
+    {
+        try {
+            $url = match (true) {
+                isset($context['ticket']) => ! empty($context['admin']) ? route('admin.tickets.show', $context['ticket']) : route('tickets.show', $context['ticket']),
+                isset($context['invoice']) => route('invoices.show', $context['invoice']),
+                isset($context['service']) => route('services.show', $context['service']),
+                isset($context['order']) => route('orders.show', $context['order']),
+                default => route('dashboard'),
+            };
+
+            InAppNotification::query()->create([
+                'user_id' => $user->id,
+                'event' => $event,
+                'title' => mb_substr($message, 0, 255),
+                'body' => null,
+                'url' => $url,
+            ]);
+        } catch (\Throwable) {
+            // Non-blocking: in-app logging must never disrupt email/chat delivery.
+        }
+    }
+
+    protected function dispatchUserChatAlerts(User $user, string $message): void
+    {
+        if ($user->discord_alerts_enabled && $user->discord_webhook_url && OutgoingWebhookService::isSafeUrl($user->discord_webhook_url)) {
+            try {
+                DeliverChannelNotification::dispatch('discord', $user->discord_webhook_url, '', $message);
+            } catch (\Throwable $e) {
+                Log::warning('Customer Discord alert failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        if ($user->telegram_alerts_enabled && $user->telegram_chat_id && Setting::get('notify.telegram_bot_token')) {
+            try {
+                DeliverChannelNotification::dispatch('telegram', $user->telegram_chat_id, '', $message);
+            } catch (\Throwable $e) {
+                Log::warning('Customer Telegram alert failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+            }
+        }
     }
 
     protected function logEmail(User $user, string $event, string $subject, string $status, ?string $error = null): void

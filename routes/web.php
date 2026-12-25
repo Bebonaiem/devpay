@@ -14,6 +14,7 @@ use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\ServiceMemberController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\SocialAuthController;
 use App\Http\Controllers\ThemeAssetController;
@@ -172,6 +173,13 @@ Route::middleware('auth')->group(function () {
     // Notification preferences
     Route::get('/notifications', [NotificationPreferenceController::class, 'index'])->name('notifications.index');
     Route::post('/notifications', [NotificationPreferenceController::class, 'update'])->middleware('throttle:forms')->name('notifications.update');
+    Route::post('/notifications/channels', [NotificationPreferenceController::class, 'updateChannels'])->middleware('throttle:forms')->name('notifications.channels');
+    Route::post('/notifications/read-all', [NotificationPreferenceController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/read', [NotificationPreferenceController::class, 'markRead'])->name('notifications.read');
+
+    // Service sub-users / teams
+    Route::post('/services/{service}/members', [ServiceMemberController::class, 'store'])->middleware('throttle:forms')->name('services.members.store');
+    Route::delete('/services/{service}/members/{member}', [ServiceMemberController::class, 'destroy'])->name('services.members.destroy');
 
     // Tickets
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
@@ -182,6 +190,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/tickets/{ticket}/reply', [TicketController::class, 'reply'])->middleware('throttle:forms')->name('tickets.reply');
     Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->middleware('throttle:forms')->name('tickets.close');
     Route::post('/tickets/{ticket}/reopen', [TicketController::class, 'reopen'])->middleware('throttle:forms')->name('tickets.reopen');
+    Route::post('/tickets/{ticket}/rate', [TicketController::class, 'rate'])->middleware('throttle:forms')->name('tickets.rate');
 
     // API tokens (for Discord bots / external apps)
     Route::post('/api-tokens', function (Request $request) {

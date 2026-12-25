@@ -14,12 +14,29 @@
             @endif
         </p>
     </div>
-    <div class="actions">
+    <div class="actions" style="align-items:center">
+        <form class="inline" method="POST" action="{{ route('admin.tickets.assign', $ticket) }}" style="display:flex;gap:6px;align-items:center">
+            @csrf
+            <select name="assigned_to" aria-label="{{ __('Assignee') }}" style="margin:0;width:auto">
+                <option value="">{{ __('Unassigned') }}</option>
+                @foreach($staff as $member)
+                    <option value="{{ $member->id }}" @selected((int) $ticket->assigned_to === (int) $member->id)>{{ $member->name }}</option>
+                @endforeach
+            </select>
+            <button class="btn secondary" type="submit">{{ __('Assign') }}</button>
+        </form>
         @if($ticket->status !== 'closed')
             <form class="inline" method="POST" action="{{ route('admin.tickets.close', $ticket) }}">@csrf<button class="btn secondary" type="submit">{{ __('Close ticket') }}</button></form>
         @endif
     </div>
 </div>
+@if($ticket->firstResponseMinutes() !== null || $ticket->csat_rating)
+    <dl class="def">
+        <div><dt>{{ __('First response time') }}</dt><dd class="mono">{{ $ticket->firstResponseMinutes() !== null ? $ticket->firstResponseMinutes().' min' : '—' }}</dd></div>
+        <div><dt>{{ __('Assigned to') }}</dt><dd>{{ $ticket->assignee?->name ?? __('Unassigned') }}</dd></div>
+        <div><dt>{{ __('CSAT rating') }}</dt><dd class="mono">{{ $ticket->csat_rating ? $ticket->csat_rating.' / 5' : '—' }}@if($ticket->csat_comment) <small class="mut">({{ $ticket->csat_comment }})</small>@endif</dd></div>
+    </dl>
+@endif
 <div class="card">
     @foreach($ticket->replies as $reply)
         <div class="card" style="background:var(--bg1);margin-bottom:12px">

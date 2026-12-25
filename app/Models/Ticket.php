@@ -10,7 +10,25 @@ class Ticket extends Model
 {
     public const DEPARTMENTS = ['billing', 'technical', 'sales', 'other'];
 
-    protected $fillable = ['user_id', 'assigned_to', 'service_id', 'department', 'subject', 'priority', 'status'];
+    protected $fillable = [
+        'user_id', 'assigned_to', 'service_id', 'department', 'subject', 'priority', 'status',
+        'first_staff_reply_at', 'closed_at', 'csat_rating', 'csat_comment',
+    ];
+
+    protected $casts = [
+        'first_staff_reply_at' => 'datetime',
+        'closed_at' => 'datetime',
+        'csat_rating' => 'integer',
+    ];
+
+    public function firstResponseMinutes(): ?int
+    {
+        if (! $this->first_staff_reply_at || ! $this->created_at) {
+            return null;
+        }
+
+        return max(0, (int) round($this->created_at->diffInMinutes($this->first_staff_reply_at)));
+    }
 
     public function user(): BelongsTo
     {

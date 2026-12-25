@@ -1,0 +1,12 @@
+{
+    "slug": "virtualizor",
+    "name": "Virtualizor",
+    "version": "1.0.0",
+    "author": "Devliopay",
+    "class": "Servers\\Virtualizor\\Server",
+    "fields": [
+        { "name": "url", "label": "Virtualizor URL", "type": "text", "help": "https://vps.example.com:4085" },
+        { "name": "api_key", "label": "Admin API Key", "type": "text" },
+        { "name": "api_pass", "label": "Admin API Pass", "type": "password" }
+    ]
+}

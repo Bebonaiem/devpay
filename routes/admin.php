@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\ApiKeyController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CancellationController;
 use App\Http\Controllers\Admin\CannedReplyController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -11,13 +12,16 @@ use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CronController;
 use App\Http\Controllers\Admin\CustomFieldController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeveloperDocController;
 use App\Http\Controllers\Admin\EmailLogController;
 use App\Http\Controllers\Admin\ExtensionController;
 use App\Http\Controllers\Admin\FailedJobController;
 use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GatewayController;
 use App\Http\Controllers\Admin\HealthController;
+use App\Http\Controllers\Admin\ImporterController;
 use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\MassMailController;
 use App\Http\Controllers\Admin\NotificationTemplateController;
 use App\Http\Controllers\Admin\OAuthClientController;
 use App\Http\Controllers\Admin\OrderController;
@@ -25,6 +29,7 @@ use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ServerAdminController;
 use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\SessionController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\TestimonialController;
 use App\Http\Controllers\Admin\ThemeController;
@@ -68,6 +73,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff', 'throttle:a
     // Support
     Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
     Route::get('tickets/{ticket}', [TicketController::class, 'show'])->name('tickets.show');
+    Route::post('tickets/{ticket}/assign', [TicketController::class, 'assign'])->name('tickets.assign');
     Route::post('tickets/{ticket}/reply', [TicketController::class, 'reply'])->name('tickets.reply');
     Route::post('tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
@@ -165,6 +171,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::post('users/{user}/password-reset', [UserController::class, 'sendPasswordReset'])->middleware('throttle:forms')->name('users.password-reset');
     Route::post('users/{user}/email', [UserController::class, 'changeEmail'])->middleware('throttle:forms')->name('users.email');
     Route::post('users/{user}/disable-2fa', [UserController::class, 'disableTwoFactor'])->middleware('throttle:forms')->name('users.disable-2fa');
+    Route::post('users/{user}/ban', [UserController::class, 'ban'])->middleware('throttle:forms')->name('users.ban');
+    Route::post('users/{user}/unban', [UserController::class, 'unban'])->middleware('throttle:forms')->name('users.unban');
     Route::post('users/{user}/name', [UserController::class, 'updateName'])->middleware('throttle:forms')->name('users.name');
 
     // Extensions (gateway secrets + panel keys)
@@ -233,6 +241,27 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::get('updates', [UpdateController::class, 'index'])->name('updates.index');
     Route::post('updates/check', [UpdateController::class, 'check'])->middleware('throttle:forms')->name('updates.check');
     Route::post('updates/apply', [UpdateController::class, 'apply'])->middleware('throttle:forms')->name('updates.apply');
+
+    // Backups & Restore
+    Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::post('backups', [BackupController::class, 'store'])->middleware('throttle:forms')->name('backups.store');
+    Route::get('backups/{filename}/download', [BackupController::class, 'download'])->name('backups.download');
+    Route::post('backups/{filename}/restore', [BackupController::class, 'restore'])->middleware('throttle:forms')->name('backups.restore');
+    Route::delete('backups/{filename}', [BackupController::class, 'destroy'])->name('backups.destroy');
+
+    // Active sessions
+    Route::get('sessions', [SessionController::class, 'index'])->name('sessions.index');
+    Route::delete('sessions/{id}', [SessionController::class, 'destroy'])->name('sessions.destroy');
+    Route::delete('users/{user}/sessions', [SessionController::class, 'destroyForUser'])->name('users.sessions.destroy');
+
+    // Mass mail / newsletter
+    Route::get('mass-mail', [MassMailController::class, 'index'])->name('mass-mail.index');
+    Route::post('mass-mail', [MassMailController::class, 'send'])->middleware('throttle:forms')->name('mass-mail.send');
+
+    // Contributor docs & Importer (Paymenter / WHMCS)
+    Route::get('developer-docs', [DeveloperDocController::class, 'index'])->name('developer-docs.index');
+    Route::get('importer', [ImporterController::class, 'index'])->name('importer.index');
+    Route::post('importer', [ImporterController::class, 'import'])->middleware('throttle:forms')->name('importer.import');
 
     // Failed jobs (admin-only; enforced in controller)
     Route::get('failed-jobs', [FailedJobController::class, 'index'])->name('failed-jobs.index');

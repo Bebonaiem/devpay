@@ -65,6 +65,33 @@ class Service extends Model
         return $this->hasMany(ServiceTransfer::class)->latest();
     }
 
+    public function members(): HasMany
+    {
+        return $this->hasMany(ServiceMember::class)->with('user');
+    }
+
+    public function memberFor(?User $user): ?ServiceMember
+    {
+        if (! $user) {
+            return null;
+        }
+
+        return $this->members()->where('user_id', $user->id)->first();
+    }
+
+    public function allowsMember(?User $user, string $permission): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        if ($this->user_id === $user->id || $user->isStaff()) {
+            return true;
+        }
+
+        return $this->memberFor($user)?->allows($permission) ?? false;
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;

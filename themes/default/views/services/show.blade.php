@@ -188,6 +188,43 @@
                 </div>
             @endif
 
+            @if($isOwner ?? ($service->user_id === auth()->id()))
+                <div class="card" data-reveal>
+                    <div class="card-head"><h2>{{ __('Team access (sub-users)') }}</h2></div>
+                    <p class="mut small">{{ __('Grant another Devliopay account access to manage this server without sharing your password.') }}</p>
+                    @forelse($service->members as $member)
+                        <div class="list-row" style="padding:8px 0">
+                            <div class="lr-main">
+                                <div class="lr-title" style="font-size:.9rem">{{ $member->user?->name ?? '—' }}</div>
+                                <div class="lr-sub mono">{{ $member->user?->email ?? '' }} · {{ implode(', ', $member->permissions ?? []) }}</div>
+                            </div>
+                            <form method="POST" action="{{ route('services.members.destroy', [$service, $member]) }}">
+                                @csrf @method('DELETE')
+                                <button class="btn danger sm" type="submit" data-confirm="{{ __('Remove this team member?') }}">{{ __('Remove') }}</button>
+                            </form>
+                        </div>
+                    @empty
+                        <p class="mut small" style="margin:0 0 12px">{{ __('No team members yet.') }}</p>
+                    @endforelse
+                    <form method="POST" action="{{ route('services.members.store', $service) }}" data-submit-loading>
+                        @csrf
+                        <div class="field">
+                            <label class="lbl" for="tm-email">{{ __('Member email') }}</label>
+                            <input class="in" id="tm-email" type="email" name="email" required placeholder="teammate@example.com">
+                        </div>
+                        <div class="row-flex" style="gap:10px;margin-bottom:12px">
+                            @foreach(\App\Models\ServiceMember::PERMISSIONS as $perm)
+                                <label class="chip" style="cursor:pointer">
+                                    <input type="checkbox" name="permissions[]" value="{{ $perm }}" @checked($perm === 'view')>
+                                    <span>{{ __($perm) }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <button class="btn ghost sm" type="submit">{{ __('Add member') }}</button>
+                    </form>
+                </div>
+            @endif
+
             @if(! in_array($service->status, ['terminated', 'pending'], true))
                 <div class="card danger-zone" data-reveal>
                     <div class="grow">

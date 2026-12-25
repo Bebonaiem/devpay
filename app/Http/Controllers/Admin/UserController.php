@@ -212,4 +212,50 @@ class UserController extends Controller
 
         return back()->with('status', __('Role updated.'));
     }
+
+    /** Ban / suspend a client account, revoking all sessions and API tokens immediately. */
+    public function ban(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+        abort_if($user->id === $request->user()->id, 422, __('You cannot ban your own account.'));
+
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $reason = trim((string) ($data['reason'] ?? '')) ?: null;
+
+        $user->forceFill([
+            'banned_at' => now(),
+            'ban_reason' => $reason,
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $user->tokens()->delete();
+
+        try {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        } catch (\Throwable) {
+            // Session driver is not database-backed.
+        }
+
+        ActivityLog::record('user.banned', $user, ['reason' => $reason]);
+
+        return back()->with('status', __('User account suspended.'));
+    }
+
+    /** Lift a ban/suspension on a user account. */
+    public function unban(Request $request, User $user)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        $user->forceFill([
+            'banned_at' => null,
+            'ban_reason' => null,
+        ])->save();
+
+        ActivityLog::record('user.unbanned', $user);
+
+        return back()->with('status', __('User account reactivated.'));
+    }
 }

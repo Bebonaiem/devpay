@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureNotBanned;
 use App\Http\Middleware\EnsureStaff;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -19,9 +20,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SetLocale::class,
             SecurityHeaders::class,
+            EnsureNotBanned::class,
         ]);
         $middleware->api(append: [
             SecurityHeaders::class,
+            EnsureNotBanned::class,
         ]);
         $middleware->preventRequestForgery(except: [
             'webhooks/*',

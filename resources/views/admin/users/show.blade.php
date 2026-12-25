@@ -69,6 +69,18 @@
                 <button class="btn secondary" type="submit">{{ __('Save name') }}</button>
             </div>
         </form>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);align-items:center">
+            @if($user->isBanned())
+                <span class="badge closed">{{ __('Banned') }}: {{ $user->ban_reason ?: __('No reason specified') }}</span>
+                <form class="inline" method="POST" action="{{ route('admin.users.unban', $user) }}">@csrf<button class="btn ok" type="submit">{{ __('Unban account') }}</button></form>
+            @elseif($user->id !== auth()->id())
+                <form class="inline" method="POST" action="{{ route('admin.users.ban', $user) }}" data-confirm="{{ __('Ban this account and terminate all active sessions?') }}" style="display:flex;gap:8px;flex:1;min-width:260px">@csrf
+                    <input name="reason" type="text" maxlength="500" placeholder="{{ __('Suspension reason (optional)') }}" style="margin:0" aria-label="{{ __('Suspension reason') }}">
+                    <button class="btn danger" type="submit">{{ __('Ban account') }}</button>
+                </form>
+            @endif
+            <form class="inline" method="POST" action="{{ route('admin.users.sessions.destroy', $user) }}" data-confirm="{{ __('Terminate all active sessions for this user?') }}">@csrf @method('DELETE')<button class="btn secondary" type="submit">{{ __('Revoke all sessions') }}</button></form>
+        </div>
     </div>
 @endrole
 <div class="grid2">

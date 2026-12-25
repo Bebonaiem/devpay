@@ -34,6 +34,14 @@ class AuthController extends Controller
 
         $user = User::query()->where('email', $credentials['email'])->firstOrFail();
 
+        if ($user->isBanned()) {
+            $msg = $user->ban_reason
+                ? __('Your account has been suspended: :reason', ['reason' => $user->ban_reason])
+                : __('Your account has been suspended.');
+
+            return back()->withErrors(['email' => $msg])->onlyInput('email');
+        }
+
         if (! $user->isVerified()) {
             if (! $user->email_code || ($user->email_code_expires_at && $user->email_code_expires_at->isPast())) {
                 $code = $user->issueVerificationCode();

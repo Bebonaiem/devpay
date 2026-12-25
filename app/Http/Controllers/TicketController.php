@@ -129,7 +129,7 @@ class TicketController extends Controller
             return back()->withErrors(['ticket' => __('Only closed tickets can be reopened.')]);
         }
 
-        $ticket->update(['status' => 'open']);
+        $ticket->update(['status' => 'open', 'closed_at' => null]);
 
         foreach (User::query()->whereHas('roles', fn ($q) => $q->whereIn('name', ['admin', 'support']))->get() as $staff) {
             $notifications->send('ticket.reopened', $staff, ['ticket' => $ticket->fresh(), 'admin' => true]);
@@ -146,9 +146,28 @@ class TicketController extends Controller
     {
         abort_unless($ticket->user_id === auth()->id(), 403);
 
-        $ticket->update(['status' => 'closed']);
+        $ticket->update(['status' => 'closed', 'closed_at' => now()]);
 
         return back()->with('status', __('Ticket closed.'));
+    }
+
+    /** Customer CSAT rating after a ticket is closed. */
+    public function rate(Request $request, Ticket $ticket)
+    {
+        abort_unless($ticket->user_id === auth()->id(), 403);
+        abort_unless($ticket->status === 'closed', 422, __('Only closed tickets can be rated.'));
+
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'comment' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $ticket->update([
+            'csat_rating' => (int) $data['rating'],
+            'csat_comment' => trim((string) ($data['comment'] ?? '')) ?: null,
+        ]);
+
+        return back()->with('status', __('Thanks for rating our support!'));
     }
 
     /** Serve a ticket attachment: owner or staff only (files are private). */
