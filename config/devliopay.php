@@ -7,7 +7,7 @@ return [
     | Release version & GitHub self-updater repository
     |--------------------------------------------------------------------------
     */
-    'version' => env('DEVLIOPAY_VERSION', '1.0.0'),
+    'version' => env('DEVLIOPAY_VERSION', '1.1.0'),
     'github_repo' => env('DEVLIOPAY_GITHUB_REPO', 'Bebonaiem/devpay'),
 
     /*

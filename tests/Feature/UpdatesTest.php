@@ -145,6 +145,7 @@ class UpdatesTest extends TestCase
         $this->assertSame('{"name":"Custom"}', File::get($destDir.'/themes/custom/theme.json'));
 
         File::deleteDirectory($tempRoot);
+        config(['devliopay.version' => '1.0.0']);
         $this->assertSame('1.0.0', app(UpdateService::class)->currentVersion());
         Setting::set('system.version', '1.2.3');
         $this->assertSame('1.2.3', app(UpdateService::class)->currentVersion());
