@@ -31,7 +31,7 @@ The interactive installer sets up **everything** automatically:
 
 > To install a specific release tag (e.g. `v1.0.0`):
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/Bebonaiem/devpay/v1.0.0/install.sh | sudo DEVLIOPAY_REF=v1.0.0 bash
+> curl -fsSL https://raw.githubusercontent.com/Bebonaiem/devpay/master/install.sh | sudo DEVLIOPAY_REF=v1.0.0 bash
 > ```
 
 ## Local setup
