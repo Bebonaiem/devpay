@@ -815,8 +815,7 @@ class BillingService
                 }
             }
 
-            if ($newlyCreated) {
-                $this->provisioning->createServer($service);
+            if ($newlyCreated && $this->provisioning->createServer($service)) {
                 $shouldNotify = true;
             }
         }
