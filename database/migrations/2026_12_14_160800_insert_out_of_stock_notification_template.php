@@ -1,0 +1,31 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        DB::table('notification_templates')->insertOrIgnore([
+            'event' => 'product.out_of_stock',
+            'name' => 'Product out of stock',
+            'mail_enabled' => true,
+            'channels_enabled' => true,
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        DB::table('notification_templates')->where('event', 'product.out_of_stock')->delete();
+    }
+};

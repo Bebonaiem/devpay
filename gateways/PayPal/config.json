@@ -1,0 +1,42 @@
+{
+  "slug": "paypal",
+  "name": "PayPal",
+  "version": "1.0.0",
+  "author": "Devliopay",
+  "class": "Gateways\\PayPal\\Gateway",
+  "fields": [
+    {
+      "name": "client_id",
+      "label": "Client ID",
+      "type": "text",
+      "required": true,
+      "help": "PayPal REST App Client ID from developer.paypal.com"
+    },
+    {
+      "name": "client_secret",
+      "label": "Client Secret",
+      "type": "password",
+      "required": true,
+      "encrypted": true,
+      "help": "PayPal REST App Secret"
+    },
+    {
+      "name": "mode",
+      "label": "Environment",
+      "type": "select",
+      "required": true,
+      "options": {
+        "sandbox": "Sandbox (Testing)",
+        "live": "Live (Production)"
+      },
+      "help": "Select Sandbox for testing, Live for real customer payments."
+    },
+    {
+      "name": "webhook_id",
+      "label": "Webhook ID",
+      "type": "text",
+      "required": false,
+      "help": "PayPal webhook ID (from developer.paypal.com → Webhooks). Required to verify webhook signatures."
+    }
+  ]
+}

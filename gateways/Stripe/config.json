@@ -1,0 +1,17 @@
+{
+  "slug": "stripe",
+  "name": "Stripe",
+  "version": "2.0.0",
+  "author": "Devliopay",
+  "class": "Gateways\\Stripe\\Gateway",
+  "fields": [
+    {
+      "name": "restricted_key",
+      "label": "Restricted Key",
+      "type": "password",
+      "required": true,
+      "encrypted": true,
+      "help": "rk_test_... or rk_live_... — Dashboard → API keys → Create restricted key"
+    }
+  ]
+}

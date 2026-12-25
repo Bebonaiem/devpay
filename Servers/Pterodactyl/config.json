@@ -1,0 +1,32 @@
+{
+  "slug": "pterodactyl",
+  "name": "Pterodactyl",
+  "version": "1.0.0",
+  "author": "Devliopay",
+  "class": "Servers\\Pterodactyl\\Server",
+  "fields": [
+    {
+      "name": "url",
+      "label": "Panel URL",
+      "type": "url",
+      "required": true,
+      "help": "https://panel.yourdomain.com (no trailing slash)"
+    },
+    {
+      "name": "key",
+      "label": "Application API Key",
+      "type": "password",
+      "required": true,
+      "encrypted": true,
+      "help": "Panel Admin → Application API → New Key (Read & Write)"
+    },
+    {
+      "name": "client_key",
+      "label": "Client API Key (Optional)",
+      "type": "password",
+      "required": false,
+      "encrypted": true,
+      "help": "Panel Account → API Credentials → Account API Key (for power controls)"
+    }
+  ]
+}
