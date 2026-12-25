@@ -187,6 +187,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff:admin', 'thro
     Route::post('servers/{slug}/instances/{instance}/test', [ServerAdminController::class, 'instanceTest'])->name('servers.instances.test');
     Route::get('extensions', [ExtensionController::class, 'index'])->name('extensions.index');
     Route::post('extensions/upload', [ExtensionController::class, 'upload'])->name('extensions.upload');
+    Route::post('extensions/staged/{id}/install', [ExtensionController::class, 'installStaged'])->whereAlphaNumeric('id')->name('extensions.staged.install');
+    Route::delete('extensions/staged/{id}', [ExtensionController::class, 'destroyStaged'])->whereAlphaNumeric('id')->name('extensions.staged.destroy');
+    Route::delete('extensions/installed/{type}/{slug}', [ExtensionController::class, 'destroyInstalled'])->whereIn('type', ['gateway', 'server'])->name('extensions.installed.destroy');
     Route::post('extensions/{slug}/toggle', [ExtensionController::class, 'toggle'])->name('extensions.toggle');
     Route::delete('extensions/{slug}', [ExtensionController::class, 'destroy'])->name('extensions.destroy');
     Route::post('themes/{slug}/activate', [ThemeController::class, 'activate'])->name('themes.activate');

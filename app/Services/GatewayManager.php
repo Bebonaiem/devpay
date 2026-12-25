@@ -103,7 +103,14 @@ class GatewayManager
                 $class = $meta['class'];
 
                 if (! class_exists($class)) {
-                    require_once $meta['dir'].'/Gateway.php';
+                    $defaultFile = $meta['dir'].'/Gateway.php';
+                    $namedFile = $meta['dir'].'/'.class_basename($class).'.php';
+
+                    if (is_file($defaultFile)) {
+                        require_once $defaultFile;
+                    } elseif (is_file($namedFile)) {
+                        require_once $namedFile;
+                    }
                 }
 
                 if (! class_exists($class)) {
