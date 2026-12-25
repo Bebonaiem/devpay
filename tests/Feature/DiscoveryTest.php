@@ -9,6 +9,7 @@ use App\Services\GatewayManager;
 use App\Services\ServerManager;
 use App\Services\ThemeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 class DiscoveryTest extends TestCase
@@ -51,27 +52,37 @@ class DiscoveryTest extends TestCase
         $this->assertEquals('default', $themes->active());
     }
 
-    public function test_aurora_theme_is_discovered_and_activatable(): void
+    public function test_custom_theme_is_discovered_and_activatable(): void
     {
-        $themes = app(ThemeService::class);
+        $slug = 'qa-temp-theme';
+        $dir = base_path('themes/'.$slug);
 
-        $meta = $themes->metaFor('aurora');
-        $this->assertNotNull($meta);
-        $this->assertEquals('Aurora Glass', $meta['name']);
-        $this->assertContains('aurora', $themes->all()->pluck('slug'));
+        File::makeDirectory($dir.'/assets/css', 0755, true);
+        File::put($dir.'/theme.json', json_encode([
+            'name' => 'QA Temp Theme',
+            'version' => '1.0.0',
+            'author' => 'Devliopay',
+        ]));
+        File::put($dir.'/assets/css/app.css', '/* qa temp theme */');
 
-        $this->assertTrue($themes->activate('aurora'));
-        $this->assertEquals('aurora', $themes->active());
-        $this->assertStringContainsString('aurora', $themes->asset('css/app.css'));
+        try {
+            $themes = app(ThemeService::class);
+            $meta = $themes->metaFor($slug);
 
-        $this->get(route('theme.asset', ['slug' => 'aurora', 'path' => 'css/app.css']))
-            ->assertOk()
-            ->assertHeader('Content-Type', 'text/css; charset=utf-8');
+            $this->assertNotNull($meta);
+            $this->assertEquals('QA Temp Theme', $meta['name']);
+            $this->assertContains($slug, $themes->all()->pluck('slug'));
 
-        $this->assertStringContainsString(
-            'aurora glass identity',
-            (string) file_get_contents(base_path('themes/aurora/assets/css/app.css'))
-        );
+            $this->assertTrue($themes->activate($slug));
+            $this->assertEquals($slug, $themes->active());
+            $this->assertStringContainsString($slug, $themes->asset('css/app.css'));
+
+            $this->get(route('theme.asset', ['slug' => $slug, 'path' => 'css/app.css']))
+                ->assertOk()
+                ->assertHeader('Content-Type', 'text/css; charset=utf-8');
+        } finally {
+            File::deleteDirectory($dir);
+        }
     }
 
     public function test_product_without_upload_falls_back_to_bundled_artwork(): void

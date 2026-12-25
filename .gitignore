@@ -55,3 +55,7 @@ venv/
 /AGENTS.md
 /CLAUDE.md
 /.npmrc
+
+# Only track the default theme (keep experimental themes local)
+/themes/*
+!/themes/default/
